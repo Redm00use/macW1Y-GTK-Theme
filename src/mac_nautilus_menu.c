@@ -94,16 +94,16 @@ static GList *mac_app_get_file_items (NautilusMenuProvider *provider G_GNUC_UNUS
     GList *items = NULL;
 
     NautilusMenuItem *item_show = nautilus_menu_item_new ("MacApp::ShowReal",
-                                                          mac_tr("show_original", "Показати оригінал"),
-                                                          mac_tr("show_original_desc", "Відкрити каталог із оригінальним файлом програми"),
+                                                          mac_tr("show_original", "Show Original"),
+                                                          mac_tr("show_original_desc", "Open directory containing original app file"),
                                                           "folder-symbolic");
     g_signal_connect_data (item_show, "activate", G_CALLBACK (on_show_real_activate),
                            g_strdup (path), (GClosureNotify) g_free, 0);
     items = g_list_append (items, item_show);
 
     NautilusMenuItem *item_del = nautilus_menu_item_new ("MacApp::Uninstall",
-                                                         mac_tr("uninstall_app", "Видалити програму з системи…"),
-                                                         mac_tr("uninstall_app_desc", "Деінсталювати або видалити цей додаток"),
+                                                         mac_tr("uninstall_app", "Remove application from system…"),
+                                                         mac_tr("uninstall_app_desc", "Uninstall or remove this application"),
                                                          "user-trash-symbolic");
     g_signal_connect_data (item_del, "activate", G_CALLBACK (on_uninstall_activate),
                            g_strdup (path), (GClosureNotify) g_free, 0);

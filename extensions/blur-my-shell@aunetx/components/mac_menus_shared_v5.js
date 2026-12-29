@@ -522,7 +522,7 @@ export function populateUniversalWifiContent(container, options = {}) {
         });
         const backBtn = new St.Button({
             style_class: 'mac-cc-back-btn',
-            label: t('back', '◀ Назад'),
+            label: t('back', '◀ Back'),
             reactive: true,
             can_focus: true,
             track_hover: true,
@@ -585,7 +585,7 @@ export function populateUniversalWifiContent(container, options = {}) {
     if (isEnabled && wifiDevice) {
 
         if (activeSsid) {
-            const knownHeader = createMacSectionHeader(t('known_network', 'Відома мережа'));
+            const knownHeader = createMacSectionHeader(t('known_network', 'Known Network'));
             addItemToContainer(container, knownHeader);
 
             const activeItem = new PopupMenu.PopupBaseMenuItem({
@@ -632,7 +632,7 @@ export function populateUniversalWifiContent(container, options = {}) {
         }
 
 
-        const otherHeader = createMacSectionHeader(t('other_networks', 'Інші мережі'));
+        const otherHeader = createMacSectionHeader(t('other_networks', 'Other Networks'));
         addItemToContainer(container, otherHeader);
 
         const aps = wifiDevice.get_access_points() || [];
@@ -655,7 +655,7 @@ export function populateUniversalWifiContent(container, options = {}) {
         const sortedAps = Array.from(apMap.values()).sort((a, b) => b.strength - a.strength);
 
         if (sortedAps.length === 0) {
-            const noAps = createMacStatusText(t('no_networks_found', 'Мереж не знайдено'));
+            const noAps = createMacStatusText(t('no_networks_found', 'No networks found'));
             addItemToContainer(container, noAps);
         } else {
             for (const info of sortedAps.slice(0, 6)) {
@@ -723,7 +723,7 @@ export function populateUniversalWifiContent(container, options = {}) {
     addItemToContainer(container, createMacSeparator());
 
 
-    const settingsItem = createMacFooterButton(t('wifi_settings', 'Параметри Wi-Fi...'), () => {
+    const settingsItem = createMacFooterButton(t('wifi_settings', 'Wi-Fi Settings…'), () => {
         if (onClose) onClose();
         if (onOpenSettings) onOpenSettings('wifi');
     }, isControlCenter);
@@ -772,7 +772,7 @@ export function populateUniversalBluetoothContent(container, options = {}) {
         });
         const backBtn = new St.Button({
             style_class: 'mac-cc-back-btn',
-            label: t('back', '◀ Назад'),
+            label: t('back', '◀ Back'),
             reactive: true,
             can_focus: true,
             track_hover: true,
@@ -852,7 +852,7 @@ export function populateUniversalBluetoothContent(container, options = {}) {
         }
 
         if (devList.length === 0) {
-            const emptyItem = createMacStatusText(t('no_devices_found', 'Пристроїв не знайдено'));
+            const emptyItem = createMacStatusText(t('no_devices_found', 'No devices found'));
             addItemToContainer(container, emptyItem);
         } else {
             for (const dev of devList) {
@@ -865,7 +865,7 @@ export function populateUniversalBluetoothContent(container, options = {}) {
                     });
                     setupMacMenuItem(devItem);
 
-                    const devName = dev.name || dev.alias || t('device', 'Пристрій');
+                    const devName = dev.name || dev.alias || t('device', 'Device');
                     const iconName = getBluetoothDeviceIcon(dev.icon, devName);
 
                     const badgeBox = createCircleBadge(iconName, isConnected, 14);
@@ -917,7 +917,7 @@ export function populateUniversalBluetoothContent(container, options = {}) {
     }
 
 
-    const settingsItem = createMacFooterButton(t('bluetooth_settings', 'Параметри Bluetooth...'), () => {
+    const settingsItem = createMacFooterButton(t('bluetooth_settings', 'Bluetooth Settings…'), () => {
         if (onClose) onClose();
         if (onOpenSettings) onOpenSettings('bluetooth');
     }, isControlCenter);

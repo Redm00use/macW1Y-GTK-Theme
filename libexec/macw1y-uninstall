@@ -39,6 +39,18 @@ fi
 
 TARGET_UID=$(id -u "$TARGET_USER")
 
+# Messages: L "English" "Українська" "Русский"
+UI_LANG=""
+[ -r "$TARGET_HOME/.config/mac-styling/locale" ] && read -r UI_LANG < "$TARGET_HOME/.config/mac-styling/locale" || true
+[ -n "$UI_LANG" ] || UI_LANG="${LC_ALL:-${LC_MESSAGES:-${LANG:-en}}}"
+L() {
+    case "$UI_LANG" in
+        uk*) printf '%s' "$2" ;;
+        ru*) printf '%s' "$3" ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
 # Detect distribution
 IS_UBUNTU=false
 IS_FEDORA=false
@@ -79,7 +91,7 @@ print_banner() {
     echo "  ╔════════════════════════════════════════════════════════════════════════════╗"
     echo "  ║                                                                            ║"
     echo "  ║         m a c W 1 Y   U n i n s t a l l e r                               ║"
-    echo "  ║         Повне відновлення стандартного вигляду та налаштувань GNOME        ║"
+    echo "  ║$(L "         Restores the default GNOME look and settings                       " "         Повне відновлення стандартного вигляду та налаштувань GNOME        " "         Полное восстановление стандартного вида и настроек GNOME           ")║"
     echo "  ║                         Release: macW1Y (v0.7)                             ║"
     echo "  ║                                                                            ║"
     echo "  ╚════════════════════════════════════════════════════════════════════════════╝"
@@ -118,8 +130,8 @@ run_as_user() {
 
 require_root() {
     if [ "$EUID" -ne 0 ]; then
-        log_info "Для видалення системних служб потрібні права адміністратора (sudo)."
-        sudo -v || { log_error "Не вдалося отримати права sudo. Вихід."; exit 1; }
+        log_info "$(L "Administrator rights (sudo) are required to remove system services." "Для видалення системних служб потрібні права адміністратора (sudo)." "Для удаления системных служб нужны права администратора (sudo).")"
+        sudo -v || { log_error "$(L "Could not obtain sudo rights. Exiting." "Не вдалося отримати права sudo. Вихід." "Не удалось получить права sudo. Выход.")"; exit 1; }
     fi
 }
 
@@ -127,7 +139,7 @@ require_root() {
 # 1. Відновлення стандартного вигляду GNOME (Теми, Іконки, Шрифти, Шпалери, Док)
 # ------------------------------------------------------------------------------
 restore_ui() {
-    log_step "Повне відновлення інтерфейсу та параметрів GNOME..."
+    log_step "$(L "Restoring the GNOME interface and settings..." "Повне відновлення інтерфейсу та параметрів GNOME..." "Полное восстановление интерфейса и параметров GNOME...")"
 
     # Список усіх 21 розширень macW1Y
     local ALL_MAC_EXTS=(
@@ -157,24 +169,24 @@ restore_ui() {
         "user-theme@gnome-shell-extensions.gcampax.github.com"
     )
 
-    log_info "Вимкнення всіх кастомних розширень macW1Y..."
+    log_info "$(L "Disabling all macW1Y extensions..." "Вимкнення всіх кастомних розширень macW1Y..." "Отключение всех расширений macW1Y...")"
     for ext_id in "${ALL_MAC_EXTS[@]}"; do
         run_as_user gnome-extensions disable "$ext_id" 2>/dev/null || true
     done
 
-    log_info "Видалення кастомних розширень з каталогу користувача..."
+    log_info "$(L "Removing extensions from the user directory..." "Видалення кастомних розширень з каталогу користувача..." "Удаление расширений из каталога пользователя...")"
     for ext_id in "${ALL_MAC_EXTS[@]}" "ding-patches"; do
         rm -rf "$TARGET_HOME/.local/share/gnome-shell/extensions/$ext_id"
     done
     sudo rm -rf /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com 2>/dev/null || true
 
-    log_info "Скидання списків розширень GNOME Shell до заводських налаштувань..."
+    log_info "$(L "Resetting GNOME Shell extension lists to defaults..." "Скидання списків розширень GNOME Shell до заводських налаштувань..." "Сброс списков расширений GNOME Shell к исходным значениям...")"
     run_as_user gsettings reset org.gnome.shell enabled-extensions 2>/dev/null || true
     run_as_user gsettings reset org.gnome.shell disabled-extensions 2>/dev/null || true
 
     # Повторна активація стандартних розширень системи
     if [ "$IS_UBUNTU" = "true" ]; then
-        log_info "Повторна активація стандартних розширень Ubuntu..."
+        log_info "$(L "Re-enabling the default Ubuntu extensions..." "Повторна активація стандартних розширень Ubuntu..." "Повторное включение стандартных расширений Ubuntu...")"
         local UBUNTU_DEFAULT_EXTS=(
             "ubuntu-dock@ubuntu.com"
             "tiling-assistant@ubuntu.com"
@@ -192,7 +204,7 @@ restore_ui() {
     fi
 
     # Повне очищення конфігурацій розширень у dconf
-    log_info "Очищення схем dconf від налаштувань розширень macW1Y..."
+    log_info "$(L "Clearing macW1Y extension settings from dconf..." "Очищення схем dconf від налаштувань розширень macW1Y..." "Очистка dconf от настроек расширений macW1Y...")"
     run_as_user dconf reset -f /org/gnome/shell/extensions/dash2dock-motion/ 2>/dev/null || true
     run_as_user dconf reset -f /org/gnome/shell/extensions/dash-to-dock/ 2>/dev/null || true
     run_as_user dconf reset -f /org/gnome/shell/extensions/ubuntu-dock/ 2>/dev/null || true
@@ -208,7 +220,7 @@ restore_ui() {
     run_as_user dconf reset -f /org/gnome/shell/extensions/user-theme/ 2>/dev/null || true
 
     # Відновлення тем GTK, іконок, курсорів, кнопок вікон та звуків
-    log_info "Відновлення тем GTK, іконок, курсорів та розташування кнопок вікон..."
+    log_info "$(L "Restoring GTK themes, icons, cursors and window button layout..." "Відновлення тем GTK, іконок, курсорів та розташування кнопок вікон..." "Восстановление тем GTK, значков, курсоров и расположения кнопок окон...")"
     local orig_gtk="$SAVED_ORIG_GTK"
     local orig_icon="$SAVED_ORIG_ICON"
     local orig_cursor="$SAVED_ORIG_CURSOR"
@@ -250,14 +262,14 @@ restore_ui() {
     run_as_user dconf write /org/gnome/shell/extensions/user-theme/name "''" 2>/dev/null || true
 
     # Відновлення стандартних шрифтів GNOME
-    log_info "Відновлення стандартних шрифтів GNOME..."
+    log_info "$(L "Restoring the default GNOME fonts..." "Відновлення стандартних шрифтів GNOME..." "Восстановление стандартных шрифтов GNOME...")"
     run_as_user gsettings reset org.gnome.desktop.interface font-name 2>/dev/null || true
     run_as_user gsettings reset org.gnome.desktop.interface document-font-name 2>/dev/null || true
     run_as_user gsettings reset org.gnome.desktop.interface monospace-font-name 2>/dev/null || true
     run_as_user gsettings reset org.gnome.desktop.wm.preferences titlebar-font 2>/dev/null || true
 
     # Відновлення закріплених програм у доці (видалення launchpad.desktop)
-    log_info "Відновлення стандартного списку закріплених програм..."
+    log_info "$(L "Restoring the default list of pinned apps..." "Відновлення стандартного списку закріплених програм..." "Восстановление стандартного списка закреплённых программ...")"
     run_as_user gsettings reset org.gnome.shell favorite-apps 2>/dev/null || true
 
     # Скидання звукових ефектів та аудіозворотного зв'язку
@@ -275,7 +287,7 @@ restore_ui() {
     run_as_user gsettings reset org.freedesktop.Tracker3.Miner.Files throttle 2>/dev/null || true
 
     # Відновлення стандартних шпалер робочого столу
-    log_info "Відновлення оригінальних шпалер системи..."
+    log_info "$(L "Restoring the original system wallpaper..." "Відновлення оригінальних шпалер системи..." "Восстановление исходных обоев системы...")"
     run_as_user gsettings reset org.gnome.desktop.background picture-uri 2>/dev/null || true
     run_as_user gsettings reset org.gnome.desktop.background picture-uri-dark 2>/dev/null || true
     run_as_user gsettings reset org.gnome.desktop.screensaver picture-uri 2>/dev/null || true
@@ -293,7 +305,7 @@ restore_ui() {
     fi
 
     # Видалення оверлею Параметрів та кастомних ярликів у каталозі користувача
-    log_info "Видалення тем, іконок, шрифтів та оверлеїв користувача..."
+    log_info "$(L "Removing user themes, icons, fonts and overlays..." "Видалення тем, іконок, шрифтів та оверлеїв користувача..." "Удаление тем, значков, шрифтов и оверлеев пользователя...")"
     rm -rf "$TARGET_HOME/.themes/macW1Y"* "$TARGET_HOME/.themes/macOS"*
     rm -rf "$TARGET_HOME/.icons/macW1Y"* "$TARGET_HOME/.icons/macw1y"*
     rm -rf "$TARGET_HOME/.local/share/icons/macW1Y"* "$TARGET_HOME/.local/share/icons/macw1y"*
@@ -336,18 +348,18 @@ restore_ui() {
     rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*"
     run_as_user update-desktop-database "$TARGET_HOME/.local/share/applications" 2>/dev/null || true
 
-    log_success "Користувацький інтерфейс GNOME повністю повернено до стандарту!"
+    log_success "$(L "The GNOME user interface is fully back to default!" "Користувацький інтерфейс GNOME повністю повернено до стандарту!" "Пользовательский интерфейс GNOME полностью возвращён к стандартному!")"
 }
 
 # ------------------------------------------------------------------------------
 # 2. Видалення системних компонентів, служб, завантажувача та бібліотек
 # ------------------------------------------------------------------------------
 restore_system() {
-    log_step "Вимкнення та видалення системних служб і компонентів macW1Y..."
+    log_step "$(L "Disabling and removing macW1Y system services and components..." "Вимкнення та видалення системних служб і компонентів macW1Y..." "Отключение и удаление системных служб и компонентов macW1Y...")"
     require_root
 
     # Відновлення системної теми курсора
-    log_info "Відновлення системної теми курсора..."
+    log_info "$(L "Restoring the system cursor theme..." "Відновлення системної теми курсора..." "Восстановление системной темы курсора...")"
     if command -v update-alternatives >/dev/null 2>&1; then
         sudo update-alternatives --remove x-cursor-theme "$TARGET_HOME/.local/share/icons/macW1Y/cursor.theme" 2>/dev/null || true
         sudo update-alternatives --auto x-cursor-theme 2>/dev/null || true
@@ -372,7 +384,7 @@ restore_system() {
     fi
 
     # Видалення загальносистемних каталогів тем, іконок, шпалер, звуків, шрифтів
-    log_info "Видалення загальносистемних тем та ресурсів macW1Y..."
+    log_info "$(L "Removing system-wide macW1Y themes and resources..." "Видалення загальносистемних тем та ресурсів macW1Y..." "Удаление общесистемных тем и ресурсов macW1Y...")"
     sudo rm -rf /usr/share/themes/macW1Y* 2>/dev/null || true
     sudo rm -rf /usr/share/icons/macW1Y* /usr/share/icons/macw1y* 2>/dev/null || true
     sudo rm -rf /usr/share/sounds/macW1Y 2>/dev/null || true
@@ -381,7 +393,7 @@ restore_system() {
     sudo rm -f /usr/share/applications/launchpad.desktop /usr/share/applications/mac-app-launcher.desktop 2>/dev/null || true
 
     # Жести тачпада
-    log_info "Зупинка та видалення демона жестів тачпада..."
+    log_info "$(L "Stopping and removing the touchpad gesture daemon..." "Зупинка та видалення демона жестів тачпада..." "Остановка и удаление демона жестов тачпада...")"
     sudo systemctl stop mac-touchpad-daemon.service 2>/dev/null || true
     sudo systemctl disable mac-touchpad-daemon.service 2>/dev/null || true
     sudo rm -f /etc/systemd/system/mac-touchpad-daemon.service
@@ -398,7 +410,7 @@ restore_system() {
     sudo rm -f /usr/local/bin/mac-snap-cursor-sync
 
     # Режим гри та системні оптимізації
-    log_info "Вимкнення Game Mode та видалення оптимізацій macW1Y..."
+    log_info "$(L "Disabling Game Mode and removing macW1Y optimizations..." "Вимкнення Game Mode та видалення оптимізацій macW1Y..." "Отключение Game Mode и удаление оптимизаций macW1Y...")"
     sudo systemctl stop mac-gamemode.service 2>/dev/null || true
     sudo systemctl disable mac-gamemode.service 2>/dev/null || true
     sudo rm -f /usr/share/polkit-1/actions/io.github.macw1y.gamemode.policy
@@ -447,7 +459,7 @@ restore_system() {
     sudo rm -rf /etc/macW1Y
 
     # Відновлення обгорток Nautilus, Параметрів та Ptyxis
-    log_info "Відновлення стандартних Nautilus, gnome-control-center та Ptyxis..."
+    log_info "$(L "Restoring the default Nautilus, gnome-control-center and Ptyxis..." "Відновлення стандартних Nautilus, gnome-control-center та Ptyxis..." "Восстановление стандартных Nautilus, gnome-control-center и Ptyxis...")"
     for app in nautilus gnome-control-center ptyxis; do
         if [ -f "/usr/bin/$app.orig" ] && { [ ! -e "/usr/bin/$app" ] || { grep -Iq . "/usr/bin/$app" && grep -Eq 'find_mac_lib\(\)|/usr/bin/[^ ]+\.orig' "/usr/bin/$app"; }; }; then
             sudo install -m 755 "/usr/bin/$app.orig" "/usr/bin/$app"
@@ -464,7 +476,7 @@ restore_system() {
     sudo rm -f /usr/lib/x86_64-linux-gnu/nautilus/extensions-4/libmac_nautilus_menu.so /usr/lib64/nautilus/extensions-4/libmac_nautilus_menu.so /usr/lib/nautilus/extensions-4/libmac_nautilus_menu.so 2>/dev/null || true
 
     # GDM перехід та GNOME Shell Overlays
-    log_info "Видалення системних оверлеїв GNOME Shell..."
+    log_info "$(L "Removing GNOME Shell system overlays..." "Видалення системних оверлеїв GNOME Shell..." "Удаление системных оверлеев GNOME Shell...")"
     sudo rm -rf /usr/share/mactheme/gnome-shell-overlay
     sudo rm -rf /usr/share/mactheme/gnome-control-center-overlay
     sudo rm -rf /usr/share/mactheme
@@ -481,7 +493,7 @@ restore_system() {
 
     # Відновлення оригінального бінарника gnome-shell
     if [ -f "/usr/bin/gnome-shell.real" ]; then
-        log_info "Відновлення оригінального /usr/bin/gnome-shell (зняття dpkg-divert)..."
+        log_info "$(L "Restoring the original /usr/bin/gnome-shell (removing dpkg-divert)..." "Відновлення оригінального /usr/bin/gnome-shell (зняття dpkg-divert)..." "Восстановление исходного /usr/bin/gnome-shell (снятие dpkg-divert)...")"
         if command -v dpkg-divert >/dev/null 2>&1 && [ "$(dpkg-divert --truename /usr/bin/gnome-shell)" = /usr/bin/gnome-shell.real ]; then
             sudo cp -p /usr/bin/gnome-shell /usr/bin/gnome-shell.macw1y-backup
             sudo rm /usr/bin/gnome-shell
@@ -499,7 +511,7 @@ restore_system() {
     sudo dconf update 2>/dev/null || true
 
     # Plymouth
-    log_info "Відновлення стандартного завантажувача Plymouth..."
+    log_info "$(L "Restoring the default Plymouth splash..." "Відновлення стандартного завантажувача Plymouth..." "Восстановление стандартной заставки Plymouth...")"
     sudo systemctl stop plymouth-verbose-logger.service 2>/dev/null || true
     sudo systemctl disable plymouth-verbose-logger.service 2>/dev/null || true
     sudo rm -f /etc/systemd/system/plymouth-verbose-logger.service
@@ -519,10 +531,10 @@ restore_system() {
 
     # GRUB
     if command -v bootctl >/dev/null 2>&1 && bootctl is-installed 2>/dev/null; then
-        log_info "Виявлено systemd-boot; очищення тем GRUB..."
+        log_info "$(L "systemd-boot detected; cleaning up GRUB themes..." "Виявлено systemd-boot; очищення тем GRUB..." "Обнаружен systemd-boot; очистка тем GRUB...")"
         sudo rm -rf /boot/grub/themes/macw1y-boot /boot/grub2/themes/macw1y-boot /boot/grub/themes/macw1y-boot-usb
     else
-        log_info "Відновлення оригінальної конфігурації GRUB..."
+        log_info "$(L "Restoring the original GRUB configuration..." "Відновлення оригінальної конфігурації GRUB..." "Восстановление исходной конфигурации GRUB...")"
         if [ -f /etc/default/grub.bak_mactheme ]; then
             sudo cp /etc/default/grub.bak_mactheme /etc/default/grub
             sudo rm -f /etc/default/grub.bak_mactheme
@@ -554,7 +566,7 @@ EOF_CUSTOM
         sudo rm -f /etc/systemd/system/mac-grub-status.service
 
         if command -v update-grub >/dev/null 2>&1; then
-            sudo update-grub 2>/dev/null || log_warning "update-grub завершився з попередженням."
+            sudo update-grub 2>/dev/null || log_warning "$(L "update-grub finished with a warning." "update-grub завершився з попередженням." "update-grub завершился с предупреждением.")"
         elif command -v grub2-mkconfig >/dev/null 2>&1; then
             sudo grub2-mkconfig -o /boot/grub2/grub.cfg 2>/dev/null || true
         elif command -v grub-mkconfig >/dev/null 2>&1; then
@@ -563,9 +575,9 @@ EOF_CUSTOM
     fi
 
     sudo systemctl daemon-reload 2>/dev/null || true
-    log_info "Оновлення initramfs..."
-    macw1y_rebuild_initramfs || log_warning "Оновлення initramfs завершилося з попередженням."
-    log_success "Системні служби, Plymouth та GRUB повністю відновлено до стандарту!"
+    log_info "$(L "Updating initramfs..." "Оновлення initramfs..." "Обновление initramfs...")"
+    macw1y_rebuild_initramfs || log_warning "$(L "The initramfs update finished with a warning." "Оновлення initramfs завершилося з попередженням." "Обновление initramfs завершилось с предупреждением.")"
+    log_success "$(L "System services, Plymouth and GRUB are fully back to default!" "Системні служби, Plymouth та GRUB повністю відновлено до стандарту!" "Системные службы, Plymouth и GRUB полностью возвращены к стандартным!")"
 }
 
 # ------------------------------------------------------------------------------
@@ -638,22 +650,22 @@ elif [ "$1" = "--system" ]; then
     restore_system
     exit 0
 elif [ "$1" = "--help" ] || [ "$1" = "-h" ] || [ "$1" = "-?" ] || [ "$1" = "-help" ]; then
-    echo "Для видалення запустіть ./install.sh і виберіть пункт видалення."
-    echo "  --all, -y, --yes  Повне видалення та повернення стандартного вигляду GNOME"
-    echo "  --ui              Відновлення лише теми, іконок, шрифтів, дока та розширень"
-    echo "  --system          Відновлення системних компонентів (GRUB, Plymouth, служби, обгортки)"
-    echo "  --help, -h, -?    Показати цю довідку"
+    echo "$(L "To uninstall, run ./install.sh and choose the uninstall option." "Для видалення запустіть ./install.sh і виберіть пункт видалення." "Для удаления запустите ./install.sh и выберите пункт удаления.")"
+    echo "$(L "  --all, -y, --yes  Uninstall completely and restore the default GNOME look" "  --all, -y, --yes  Повне видалення та повернення стандартного вигляду GNOME" "  --all, -y, --yes  Полное удаление и возврат стандартного вида GNOME")"
+    echo "$(L "  --ui              Restore only the theme, icons, fonts, dock and extensions" "  --ui              Відновлення лише теми, іконок, шрифтів, дока та розширень" "  --ui              Восстановить только тему, значки, шрифты, Dock и расширения")"
+    echo "$(L "  --system          Restore system components (GRUB, Plymouth, services, wrappers)" "  --system          Відновлення системних компонентів (GRUB, Plymouth, служби, обгортки)" "  --system          Восстановить системные компоненты (GRUB, Plymouth, службы, обёртки)")"
+    echo "$(L "  --help, -h, -?    Show this help" "  --help, -h, -?    Показати цю довідку" "  --help, -h, -?    Показать эту справку")"
     exit 0
 fi
 
 # Interactive Menu
 print_banner
-echo -e " ${C_BOLD}Оберіть дію для деінсталяції:${C_RESET}\n"
-echo -e "  ${C_RED}[1]${C_RESET} ${C_BOLD}Повне видалення${C_RESET} (Відновити стандартний GNOME, вимкнути кастомні розширення, повернути завантажувач)"
-echo -e "  ${C_YELLOW}[2]${C_RESET} Відновити лише вигляд інтерфейсу GNOME (теми, іконки, шрифти, док, розширення)"
-echo -e "  ${C_CYAN}[3]${C_RESET} Вимкнути та видалити системні служби і компоненти (Touchpad daemon, GRUB, Plymouth, обгортки)"
-echo -e "  ${C_GREEN}[0]${C_RESET} Скасувати / Вийти\n"
-read -r -p " Введіть номер варіанту [0]: " CHOICE
+echo -e "$(L " ${C_BOLD}Choose what to uninstall:${C_RESET}\n" " ${C_BOLD}Оберіть дію для деінсталяції:${C_RESET}\n" " ${C_BOLD}Выберите действие для удаления:${C_RESET}\n")"
+echo -e "$(L "  ${C_RED}[1]${C_RESET} ${C_BOLD}Full uninstall${C_RESET} (Restore default GNOME, disable custom extensions, restore the boot loader)" "  ${C_RED}[1]${C_RESET} ${C_BOLD}Повне видалення${C_RESET} (Відновити стандартний GNOME, вимкнути кастомні розширення, повернути завантажувач)" "  ${C_RED}[1]${C_RESET} ${C_BOLD}Полное удаление${C_RESET} (Восстановить стандартный GNOME, отключить расширения, вернуть загрузчик)")"
+echo -e "$(L "  ${C_YELLOW}[2]${C_RESET} Restore only the GNOME look (themes, icons, fonts, dock, extensions)" "  ${C_YELLOW}[2]${C_RESET} Відновити лише вигляд інтерфейсу GNOME (теми, іконки, шрифти, док, розширення)" "  ${C_YELLOW}[2]${C_RESET} Восстановить только вид интерфейса GNOME (темы, значки, шрифты, Dock, расширения)")"
+echo -e "$(L "  ${C_CYAN}[3]${C_RESET} Disable and remove system services and components (Touchpad daemon, GRUB, Plymouth, wrappers)" "  ${C_CYAN}[3]${C_RESET} Вимкнути та видалити системні служби і компоненти (Touchpad daemon, GRUB, Plymouth, обгортки)" "  ${C_CYAN}[3]${C_RESET} Отключить и удалить системные службы и компоненты (Touchpad daemon, GRUB, Plymouth, обёртки)")"
+echo -e "$(L "  ${C_GREEN}[0]${C_RESET} Cancel / Exit\n" "  ${C_GREEN}[0]${C_RESET} Скасувати / Вийти\n" "  ${C_GREEN}[0]${C_RESET} Отменить / Выйти\n")"
+read -r -p "$(L " Enter option number [0]: " " Введіть номер варіанту [0]: " " Введите номер варианта [0]: ")" CHOICE
 
 case "$CHOICE" in
     1)
@@ -666,7 +678,7 @@ case "$CHOICE" in
         restore_system
         ;;
     *)
-        echo -e "\nДеінсталяцію скасовано."
+        echo -e "$(L "\nUninstall cancelled." "\nДеінсталяцію скасовано." "\nУдаление отменено.")"
         exit 0
         ;;
 esac

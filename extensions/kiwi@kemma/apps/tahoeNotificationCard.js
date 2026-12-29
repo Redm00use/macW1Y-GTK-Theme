@@ -218,8 +218,8 @@ export function buildNotificationCard(source, notification, options = {}) {
     const appName = String(source?.title ?? '').trim();
     const rawTitle = (notification.title || '').trim();
     const bodyText = notification.body || notification.bannerBodyText || '';
-    const isScreenshot = /знім|screenshot|screen\s*capture/i.test(appName) ||
-                         /знім|screenshot/i.test(rawTitle) ||
+    const isScreenshot = /знім|снимок|снимк|screenshot|screen\s*capture/i.test(appName) ||
+                         /знім|снимок|снимк|screenshot/i.test(rawTitle) ||
                          (source?.id && /screenshot/i.test(source.id));
 
     const banner = new St.Button({

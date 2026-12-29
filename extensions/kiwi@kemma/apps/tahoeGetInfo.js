@@ -368,7 +368,7 @@ export function showGetInfo(uri) {
     });
     closeBtn.connect('clicked', () => closeGetInfo(false));
     const hTitle = new St.Label({
-        text: `${name} — ${t('get_info', 'Властивості')}`,
+        text: `${name} — ${t('get_info', 'Get Info')}`,
         x_expand: true, y_align: Clutter.ActorAlign.CENTER,
         style: 'color: #ffffff; font-size: 12.5px; font-weight: 600;',
     });
@@ -412,42 +412,42 @@ export function showGetInfo(uri) {
     const topMeta = new St.BoxLayout({ orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style: 'spacing: 2px;' });
     const topName = new St.Label({ text: name, style: 'color: #fff; font-size: 14px; font-weight: 700;' });
     topName.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
-    const topSize = new St.Label({ text: isDir ? t('ql_calculating', 'Підрахунок...') : _formatBytes(sizeBytes), style: 'color: rgba(255,255,255,0.72); font-size: 12px;' });
+    const topSize = new St.Label({ text: isDir ? t('ql_calculating', 'Calculating…') : _formatBytes(sizeBytes), style: 'color: rgba(255,255,255,0.72); font-size: 12px;' });
     topMeta.add_child(topName);
     topMeta.add_child(topSize);
     topRow.add_child(topMeta);
     content.add_child(topRow);
 
-    const sizeRowVal = isDir ? t('ql_calculating', 'Підрахунок...') : `${_formatBytes(sizeBytes)} (${sizeBytes} B)`;
-    content.add_child(_makeSection(t('gi_general', 'Загальне'), [
-        [t('gi_kind', 'Тип'), kindDesc],
-        [t('gi_size', 'Розмір'), sizeRowVal],
-        [t('gi_where', 'Де'), parentPath],
-        [t('gi_created', 'Створено'), creDate],
-        [t('gi_modified', 'Змінено'), modDate],
+    const sizeRowVal = isDir ? t('ql_calculating', 'Calculating…') : `${_formatBytes(sizeBytes)} (${sizeBytes} B)`;
+    content.add_child(_makeSection(t('gi_general', 'General'), [
+        [t('gi_kind', 'Kind'), kindDesc],
+        [t('gi_size', 'Size'), sizeRowVal],
+        [t('gi_where', 'Where'), parentPath],
+        [t('gi_created', 'Created'), creDate],
+        [t('gi_modified', 'Modified'), modDate],
     ]));
 
-    content.add_child(_makeSection(t('gi_open_with', 'Відкривати у'), [
-        [t('gi_app', 'Програма'), defApp ? defApp.get_name() : '—'],
+    content.add_child(_makeSection(t('gi_open_with', 'Open With'), [
+        [t('gi_app', 'Application'), defApp ? defApp.get_name() : '—'],
         ['MIME', mime],
     ]));
 
-    content.add_child(_makeSection(t('gi_permissions', 'Доступ і права'), [
-        [t('gi_owner', 'Власник'), owner],
-        [t('gi_rights', 'Права'), modeStr],
+    content.add_child(_makeSection(t('gi_permissions', 'Sharing & Permissions'), [
+        [t('gi_owner', 'Owner'), owner],
+        [t('gi_rights', 'Permissions'), modeStr],
     ]));
 
     const actions = new St.BoxLayout({ orientation: Clutter.Orientation.HORIZONTAL, x_expand: true, style: 'spacing: 8px; padding-top: 6px;' });
     const copyBtn = new St.Button({
-        reactive: true, x_expand: true, label: t('gi_copy_path', 'Копіювати шлях'),
+        reactive: true, x_expand: true, label: t('gi_copy_path', 'Copy Path'),
         style: 'background-color: rgba(255,255,255,0.14); border-radius: 9999px; padding: 6px 12px; color: #fff; font-size: 11.5px; font-weight: 600;',
     });
     copyBtn.connect('clicked', () => {
         try { St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, path); } catch (_) {}
-        copyBtn.label = '✓ Скопійовано';
+        copyBtn.label = `✓ ${t('copied', 'Copied')}`;
     });
     const openBtn = new St.Button({
-        reactive: true, x_expand: true, label: t('ql_open', 'Відкрити'),
+        reactive: true, x_expand: true, label: t('ql_open', 'Open'),
         style: 'background-color: rgba(10, 132, 255, 0.72); border-radius: 9999px; padding: 6px 12px; color: #fff; font-size: 11.5px; font-weight: 600;',
     });
     openBtn.connect('clicked', () => {

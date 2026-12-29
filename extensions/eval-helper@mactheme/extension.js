@@ -2483,14 +2483,14 @@ export default class EvalHelper extends Extension {
                             if (buttonInfo && typeof buttonInfo.label === 'string') {
                                 const trimmed = buttonInfo.label.trim();
                                 if (trimmed === 'Завершити роботу' || trimmed === 'Вимкнути живлення' || trimmed === 'Power Off' || trimmed === 'Выключить' || trimmed === 'Ausschalten' || trimmed === 'Éteindre' || trimmed === 'Apagar' || trimmed === 'Spegni' || trimmed === 'Wyłącz') {
-                                    buttonInfo.label = t('shutdown_short', 'Вимкнути');
+                                    buttonInfo.label = t('shutdown_short', 'Shut Down');
                                 }
                             }
                             const btn = Dialog.prototype._macOrigAddButton.call(this, buttonInfo);
                             if (btn) {
                                 const checkLabel = () => {
                                     if (btn.label && (btn.label.trim() === 'Завершити роботу' || btn.label.trim() === 'Вимкнути живлення' || btn.label.trim() === 'Power Off' || btn.label.trim() === 'Выключить' || btn.label.trim() === 'Ausschalten' || btn.label.trim() === 'Éteindre' || btn.label.trim() === 'Apagar' || btn.label.trim() === 'Spegni' || btn.label.trim() === 'Wyłącz')) {
-                                        btn.label = t('shutdown_short', 'Вимкнути');
+                                        btn.label = t('shutdown_short', 'Shut Down');
                                     }
                                 };
                                 btn.connectObject?.('notify::label', checkLabel, btn);
@@ -2665,11 +2665,11 @@ export default class EvalHelper extends Extension {
                                 for (const button of dialogBox.get_children().flatMap(child => child.get_children?.() || []).flatMap(child => child.get_children?.() || []).filter(child => child.has_style_class_name?.('modal-dialog-button') || child.has_style_class_name?.('modal-dialog-linked-button'))) {
                                     button.set_style('min-height: 28px !important; height: 28px !important; border-radius: 999px !important; margin: 0 4px !important; padding: 0 10px !important;');
                                     if (button.label && (button.label.trim() === 'Завершити роботу' || button.label.trim() === 'Вимкнути живлення' || button.label.trim() === 'Power Off' || button.label.trim() === 'Выключить' || button.label.trim() === 'Ausschalten' || button.label.trim() === 'Éteindre' || button.label.trim() === 'Apagar' || button.label.trim() === 'Spegni' || button.label.trim() === 'Wyłącz')) {
-                                        button.label = t('shutdown_short', 'Вимкнути');
+                                        button.label = t('shutdown_short', 'Shut Down');
                                     }
                                     const ct = button.get_child?.();
                                     if (ct && (ct.text?.trim() === 'Завершити роботу' || ct.text?.trim() === 'Вимкнути живлення' || ct.text?.trim() === 'Power Off' || ct.text?.trim() === 'Выключить' || ct.text?.trim() === 'Ausschalten' || ct.text?.trim() === 'Éteindre' || ct.text?.trim() === 'Apagar' || ct.text?.trim() === 'Spegni' || ct.text?.trim() === 'Wyłącz')) {
-                                        ct.text = t('shutdown_short', 'Вимкнути');
+                                        ct.text = t('shutdown_short', 'Shut Down');
                                     }
                                 }
                                 for (const mdc of dialogBox.get_children().flatMap(child => child.get_children?.() || []).filter(child => child.has_style_class_name?.('message-dialog-content') || child.name === 'MessageDialogContent')) {
@@ -3164,19 +3164,19 @@ export default class EvalHelper extends Extension {
                 });
 
                 const content = new Dialog.MessageDialogContent({
-                    title: tr('empty_trash_prompt', 'Спорожнити смітник?'),
-                    description: tr('empty_trash_desc', 'Усі об’єкти у смітнику буде вилучено остаточно.'),
+                    title: tr('empty_trash_prompt', 'Empty Trash?'),
+                    description: tr('empty_trash_desc', 'All items in Trash will be permanently deleted.'),
                 });
                 dlg.contentLayout.add_child(content);
 
                 dlg.addButton({
-                    label: tr('cancel', 'Скасувати'),
+                    label: tr('cancel', 'Cancel'),
                     action: () => dlg.close(),
                     key: Clutter.KEY_Escape,
                 });
 
                 const getConfirmText = () => {
-                    const full = tr('empty_trash_action', 'Спорожнити');
+                    const full = tr('empty_trash_action', 'Empty Trash');
                     if (full === 'Спорожнити смітник') return 'Спорожнити';
                     if (full === 'Очистить корзину') return 'Очистить';
                     if (full === 'Vaciar la papelera') return 'Vaciar';

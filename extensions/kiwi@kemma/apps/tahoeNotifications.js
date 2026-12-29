@@ -623,14 +623,14 @@ function _toastRelTime(spawn) {
         const now = GLib.DateTime.new_now_local();
         const sec = Math.max(0, now.difference(spawn) / 1000000);
         if (sec < 60)
-            return t('just_now', 'Щойно');
+            return t('just_now', 'Just now');
         const min = Math.floor(sec / 60);
         if (min < 60)
-            return tf('min_ago', { min }, `${min} хв тому`);
+            return tf('min_ago', { min }, '{min}m ago');
         const hr = Math.floor(min / 60);
-        return tf('hour_ago', { hour: hr }, `${hr} год тому`);
+        return tf('hour_ago', { hour: hr }, '{hour}h ago');
     } catch (_) {
-        return t('just_now', 'Щойно');
+        return t('just_now', 'Just now');
     }
 }
 
@@ -776,14 +776,14 @@ function _makeToastCard(item, noglass = false) {
         y_align: Clutter.ActorAlign.CENTER,
     });
     if (isCritical) {
-        rowA.add_child(_toastLabel(`⚠ ${t('urgent', 'ТЕРМІНОВО')}`, {color: TOAST_INK_RED, size: 13, weight: 700, max: 28, expand: true}));
+        rowA.add_child(_toastLabel(`⚠ ${t('urgent', 'URGENT')}`, {color: TOAST_INK_RED, size: 13, weight: 700, max: 28, expand: true}));
     } else if (appName) {
         rowA.add_child(_toastLabel(appName, {color: '#ffffff', size: 12.5, weight: 700, max: 40, expand: true, ellip: true}));
     } else {
         const dummy = new St.Widget({x_expand: true});
         rowA.add_child(dummy);
     }
-    const timeLabel = _toastLabel(t('just_now', 'Щойно'), {color: 'rgba(255, 255, 255, 0.55)', size: 12, weight: 500, max: 16, ellip: false});
+    const timeLabel = _toastLabel(t('just_now', 'Just now'), {color: 'rgba(255, 255, 255, 0.55)', size: 12, weight: 500, max: 16, ellip: false});
     timeLabel.x_align = Clutter.ActorAlign.END;
     timeLabel.y_align = Clutter.ActorAlign.CENTER;
     timeLabel.style = (timeLabel.style || '') + ' margin-right: 0px !important;';
@@ -2164,7 +2164,7 @@ function _rebuild(merges = null) {
         if (!allItems.length) {
             const empty = new St.Label({
                 style_class: 'tahoe-nc-empty',
-                text: t('no_new_notifications', 'Немає нових повідомлень'),
+                text: t('no_new_notifications', 'No New Notifications'),
             });
             try {
                 empty.clutter_text.set_line_alignment(Pango.Alignment.CENTER);
@@ -2229,8 +2229,8 @@ const STACK_PEEK_2 = 19;
 
 function _normalizeNcApp(appRaw, n) {
     let app = String(appRaw ?? '').trim() || t('notifications', 'Notifications');
-    if (/знім|screenshot|screen\s*capture/i.test(app) ||
-        /знім|screenshot/i.test(n?.title || '') ||
+    if (/знім|снимок|снимк|screenshot|screen\s*capture/i.test(app) ||
+        /знім|снимок|снимк|screenshot/i.test(n?.title || '') ||
         (n?.source?.id && /screenshot/i.test(n.source.id))) {
         app = t('screen_capture', 'Screen Capture');
     }
@@ -2630,7 +2630,7 @@ function _expandGroup(g) {
             style: 'color: rgba(255, 255, 255, 0.85);',
         }));
         collapseBox.add_child(new St.Label({
-            text: t('collapse_stack', 'Згорнути'),
+            text: t('collapse_stack', 'Collapse'),
             y_align: Clutter.ActorAlign.CENTER,
         }));
         collapseBtn.set_child(collapseBox);
@@ -3429,7 +3429,7 @@ function _buildPanel(merges = null) {
     const head = new St.BoxLayout({style_class: 'tahoe-nc-head'});
     const title = new St.Label({
         style_class: 'tahoe-nc-title-big',
-        text: t('notification_center', 'Центр повідомлень'),
+        text: t('notification_center', 'Notification Center'),
         x_expand: true,
         style: 'font-size: 17px !important; font-weight: 600 !important;',
     });
@@ -3444,7 +3444,7 @@ function _buildPanel(merges = null) {
         style: 'color: #ffffff;',
     });
     const clearLabel = new St.Label({
-        text: t('close_all', 'Закрити всі'),
+        text: t('close_all', 'Close All'),
         visible: false,
         opacity: 0,
         x_align: Clutter.ActorAlign.CENTER,
@@ -3592,7 +3592,7 @@ function _buildPanel(merges = null) {
     const EDIT_PILL_HOVER = 'background: none !important; background-color: rgba(255, 255, 255, 0.12) !important; border: none !important; border-radius: 9999px !important; padding: 6px 18px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
     const editWidgetsBtn = new St.Button({
         style_class: 'tahoe-nc-edit-widgets',
-        label: t('edit_widgets', 'Редагувати віджети'),
+        label: t('edit_widgets', 'Edit Widgets'),
         reactive: true,
         can_focus: true,
         style: EDIT_PILL_STYLE,

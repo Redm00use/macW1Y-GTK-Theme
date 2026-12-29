@@ -87,12 +87,12 @@ def load_lock():
         entries = document.get("extensions") if isinstance(document, dict) else None
     meta = document.get("_meta") if isinstance(document, dict) else None
     if not isinstance(meta, dict) or meta.get("hash_algorithm") != HASH_ALGORITHM:
-        raise ValueError("Невідома версія алгоритму lock-файлу; потрібне оновлення маніфесту")
+        raise ValueError("Unknown lock file algorithm version; the manifest must be updated")
     if not isinstance(entries, dict) or not entries:
-        raise ValueError("Lock-файл не містить жодного розширення")
+        raise ValueError("The lock file contains no extensions")
     for uuid, entry in entries.items():
         if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str) or len(entry["sha256"]) != 64:
-            raise ValueError(f"Неповний запис контрольної суми: {uuid}")
+            raise ValueError(f"Incomplete checksum entry: {uuid}")
     return entries
 
 def load_updates():

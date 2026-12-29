@@ -6,7 +6,7 @@ case " ${ID:-} ${ID_LIKE:-} " in
     *' debian '*|*' ubuntu '*|*' kali '*|*' linuxmint '*|*' mint '*) manager=apt ;;
     *' fedora '*|*' rhel '*) manager=dnf ;;
     *' arch '*|*' cachyos '*|*' manjaro '*|*' endeavouros '*) manager=pacman ;;
-    *) echo "Непідтримуваний дистрибутив: ${ID:-невідомий}" >&2; exit 1 ;;
+    *) echo "Unsupported distribution: ${ID:-unknown}" >&2; exit 1 ;;
 esac
 list=$manager
 [ "$manager" != apt ] || list=apt
@@ -41,4 +41,4 @@ case "$manager" in
         done
         ;;
 esac
-printf 'Обов’язкові залежності встановлено.\n'
+printf 'Required dependencies installed.\n'

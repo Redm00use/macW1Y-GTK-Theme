@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-destination=${1:?Вкажіть каталог результатів}
+destination=${1:?Specify the output directory}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 build() {

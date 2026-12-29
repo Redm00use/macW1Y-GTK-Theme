@@ -1,9 +1,9 @@
 [Desktop Entry]
-Name=Віджети
-Name[en]=Desktop Widgets
+Name=Desktop Widgets
+Name[ru]=Виджеты
 Name[uk]=Віджети
-Comment=Налаштування віджетів робочого столу macW1Y
-Comment[en]=Configure desktop widgets and layout
+Comment=Configure desktop widgets and layout
+Comment[ru]=Настройка виджетов рабочего стола macW1Y
 Comment[uk]=Налаштування віджетів робочого столу macW1Y
 Exec=mac-widgets-settings
 Icon=view-grid-symbolic

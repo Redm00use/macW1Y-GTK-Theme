@@ -53,7 +53,7 @@ function getWorkspaceName(index) {
     const desk = t('desktop', t('bookmark_desktop', 'Desktop'));
     if (names[index] && names[index].trim()) {
         const val = names[index].trim();
-        const m = val.match(/^Робочий стіл\s*(\d+)$/i);
+        const m = val.match(/^(?:Робочий стіл|Рабочий стол)\s*(\d+)$/i);
         if (m) {
             return `${desk} ${m[1]}`;
         }

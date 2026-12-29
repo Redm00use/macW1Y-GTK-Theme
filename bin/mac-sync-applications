@@ -869,7 +869,7 @@ def _sync_internal():
     print(f"Synced {len(active_links)} applications to {apps_dir}")
 
     # Sanitize Desktop shortcuts created by Wine or other installers
-    for dtop_name in ["Desktop", "Десктоп", "Стільниця"]:
+    for dtop_name in ["Desktop", "Десктоп", "Стільниця", "Робочий стіл", "Рабочий стол"]:
         dtop_dir = os.path.join(home, dtop_name)
         if not os.path.isdir(dtop_dir):
             continue
@@ -1453,6 +1453,7 @@ def get_file_source_info(filepath):
                 search_roots.append(media_dir)
         search_roots.append(os.path.join(HOME, "Downloads"))
         search_roots.append(os.path.join(HOME, "Завантаження"))
+        search_roots.append(os.path.join(HOME, "Загрузки"))
 
         candidates = []
         for root_dir in search_roots:

@@ -1031,10 +1031,10 @@ export class MacSetupWizard {
         if (this._isApplyingLanguage) return;
         this._selectedLocale = langCode;
 
-        this._titleLabel.text = t('select_language', 'Виберіть мову', langCode);
-        this._subtitleLabel.text = t('select_language_sub', 'Виберіть основну мову для інтерфейсу системи.', langCode);
-        this._nextBtn.set_label(t('wizard_continue', 'Продовжити', langCode));
-        this._backBtn.set_label(t('wizard_back', 'Назад', langCode));
+        this._titleLabel.text = t('select_language', 'Select Language', langCode);
+        this._subtitleLabel.text = t('select_language_sub', 'Select the main language for the system interface.', langCode);
+        this._nextBtn.set_label(t('wizard_continue', 'Continue', langCode));
+        this._backBtn.set_label(t('wizard_back', 'Back', langCode));
 
 
         for (const [code, row] of this._langRowButtons.entries()) {
@@ -1099,7 +1099,7 @@ export class MacSetupWizard {
         });
         icon.set_pivot_point(0.5, 0.5);
 
-        const titleText = CHANGING_LANGUAGE_LABELS[langCode] || t('changing_language', 'Зміна мови', langCode);
+        const titleText = CHANGING_LANGUAGE_LABELS[langCode] || t('changing_language', 'Changing language', langCode);
         const titleLbl = new St.Label({
             text: `${titleText}…`,
             y_align: Clutter.ActorAlign.CENTER,
@@ -1110,7 +1110,7 @@ export class MacSetupWizard {
         pill.add_child(titleLbl);
 
         const warnText = CHANGING_LANGUAGE_SUBLABELS[langCode]
-            || t('changing_language_sub', 'Оновлення мови системи, віджетів, меню-бара та розширень…', langCode);
+            || t('changing_language_sub', 'Updating system, widgets, menu bar and extensions language…', langCode);
         const warnBox = new St.BoxLayout({
             orientation: Clutter.Orientation.HORIZONTAL,
             x_align: Clutter.ActorAlign.CENTER,
@@ -1221,14 +1221,14 @@ export class MacSetupWizard {
             this._headerIcon.icon_size = 56;
             this._headerIcon.style = 'color: #007aff; margin-bottom: 10px;';
 
-            this._titleLabel.text = t('select_language', 'Виберіть мову', curLang);
-            this._subtitleLabel.text = t('select_language_sub', 'Виберіть основну мову для інтерфейсу системи.', curLang);
+            this._titleLabel.text = t('select_language', 'Select Language', curLang);
+            this._subtitleLabel.text = t('select_language_sub', 'Select the main language for the system interface.', curLang);
 
             this._backBtn.visible = false;
             this._backBtn.opacity = 0;
             this._backBtn.reactive = false;
 
-            this._nextBtn.set_label(t('wizard_continue', 'Продовжити', curLang));
+            this._nextBtn.set_label(t('wizard_continue', 'Continue', curLang));
             this._applyNextBtnStyle();
 
             const centerWrapper = new St.BoxLayout({
@@ -1327,16 +1327,16 @@ export class MacSetupWizard {
             }
 
             const ver = getModpackVersion();
-            this._titleLabel.text = tf('wizard_welcome_title', { version: ver }, `macW1Y ${ver} успішно встановлено`, curLang);
-            this._subtitleLabel.text = t('wizard_welcome_sub', 'Оновлена конфігурація та нативні компоненти macW1Y Tahoe', curLang);
+            this._titleLabel.text = tf('wizard_welcome_title', { version: ver }, 'Welcome to macW1Y', curLang);
+            this._subtitleLabel.text = t('wizard_welcome_sub', 'Updated configuration and native macW1Y components', curLang);
 
             this._backBtn.visible = true;
             this._backBtn.opacity = 255;
             this._backBtn.reactive = true;
-            this._backBtn.set_label(t('wizard_back', 'Назад', curLang));
+            this._backBtn.set_label(t('wizard_back', 'Back', curLang));
             this._applyBackBtnStyle();
 
-            this._nextBtn.set_label(t('wizard_continue', 'Продовжити', curLang));
+            this._nextBtn.set_label(t('wizard_continue', 'Continue', curLang));
             this._applyNextBtnStyle();
 
             const page2Box = new St.BoxLayout({
@@ -1349,17 +1349,17 @@ export class MacSetupWizard {
                 {
                     icon: 'preferences-desktop-theme-symbolic',
                     title: t('wizard_feat1_title', 'macW1Y Tahoe Liquid Glass & SSOT', curLang),
-                    desc: t('wizard_feat1_desc', 'Повний набір єдиних стилів GTK3/GTK4, плавні вікна, шрифти macW1Y Default та нативні віджети.', curLang)
+                    desc: t('wizard_feat1_desc', 'Full set of unified GTK3/GTK4 styles, smooth windows, macW1Y Default fonts and native widgets.', curLang)
                 },
                 {
                     icon: 'preferences-system-performance-symbolic',
-                    title: t('wizard_feat2_title', 'Апаратне прискорення та відгук', curLang),
-                    desc: t('wizard_feat2_desc', 'Стабільні 60-120 FPS, високошвидкісна частота опитування миші та плавна анімація інтерфейсу.', curLang)
+                    title: t('wizard_feat2_title', 'Hardware Acceleration & Responsiveness', curLang),
+                    desc: t('wizard_feat2_desc', 'Stable 60-120 FPS, high mouse polling rate and smooth UI animation.', curLang)
                 },
                 {
                     icon: 'input-touchpad-symbolic',
-                    title: t('wizard_feat3_title', 'Підтримка жестів macW1Y Trackpad', curLang),
-                    desc: t('wizard_feat3_desc', 'Нативне 3-пальцеве переміщення вікон, 4-пальцеві віртуальні столи та розумний буфер обміну.', curLang)
+                    title: t('wizard_feat3_title', 'macW1Y Trackpad Gestures Support', curLang),
+                    desc: t('wizard_feat3_desc', 'Native 3-finger window dragging, 4-finger workspaces and smart clipboard.', curLang)
                 }
             ];
 
@@ -1402,16 +1402,16 @@ export class MacSetupWizard {
             this._headerIcon.icon_size = 56;
             this._headerIcon.style = `color: ${this._accentColor}; margin-bottom: 10px;`;
 
-            this._titleLabel.text = t('wizard_gesture_title', 'Жест переміщення трьома пальцями', curLang);
-            this._subtitleLabel.text = t('wizard_gesture_sub', 'Спробуйте перемістити міні-вікно macW1Y всередині області трьома пальцями на тачпаді.', curLang);
+            this._titleLabel.text = t('wizard_gesture_title', 'Three-Finger Drag Gesture', curLang);
+            this._subtitleLabel.text = t('wizard_gesture_sub', 'Try dragging the macW1Y mini-window inside the area with three fingers on the trackpad.', curLang);
 
             this._backBtn.visible = true;
             this._backBtn.opacity = 255;
             this._backBtn.reactive = true;
-            this._backBtn.set_label(t('wizard_back', 'Назад', curLang));
+            this._backBtn.set_label(t('wizard_back', 'Back', curLang));
             this._applyBackBtnStyle();
 
-            this._nextBtn.set_label(t('wizard_continue', 'Продовжити', curLang));
+            this._nextBtn.set_label(t('wizard_continue', 'Continue', curLang));
             this._applyNextBtnStyle();
 
             const page3Box = new St.BoxLayout({
@@ -1488,7 +1488,7 @@ export class MacSetupWizard {
                 style: `color: ${this._accentColor};`
             });
             const folderLabel = new St.Label({
-                text: t('bookmark_documents', 'Документи', curLang),
+                text: t('bookmark_documents', 'Documents', curLang),
                 style: `font-size: 11px; font-weight: 500; color: ${titleColor};`
             });
             miniBody.add_child(folderIcon);
@@ -1499,7 +1499,7 @@ export class MacSetupWizard {
 
             this._miniWin.connect('button-press-event', () => {
                 if (this._step2StatusLabel && !this._gestureSuccess) {
-                    this._step2StatusLabel.text = t('wizard_gesture_warn', '⚠️ Переміщення працює виключно жестом трьох пальців по тачпаду!', curLang);
+                    this._step2StatusLabel.text = t('wizard_gesture_warn', '⚠️ Dragging works exclusively with a three-finger trackpad gesture!', curLang);
                     this._step2StatusLabel.style = 'font-size: 12px; font-weight: 600; color: #ff9f0a; margin-top: 8px;';
                 }
                 return Clutter.EVENT_PROPAGATE;
@@ -1511,7 +1511,7 @@ export class MacSetupWizard {
             this._gestureDistance = 0;
             this._gestureSuccess = false;
             this._step2StatusLabel = new St.Label({
-                text: t('wizard_gesture_wait', 'Очікування жесту: покладіть три пальці на тачпад і проведіть у будь-який бік', curLang),
+                text: t('wizard_gesture_wait', 'Waiting for gesture: place three fingers on trackpad and swipe in any direction', curLang),
                 style: `font-size: 12px; font-weight: 500; color: ${subColor}; text-align: center; margin-top: 8px;`
             });
             page3Box.add_child(this._step2StatusLabel);
@@ -1528,7 +1528,7 @@ export class MacSetupWizard {
                     if (this._gestureDistance > 25 && !this._gestureSuccess) {
                         this._gestureSuccess = true;
                         if (this._step2StatusLabel) {
-                            this._step2StatusLabel.text = t('wizard_gesture_success', '✓ Чудово! Жест трьома пальцями працює бездоганно.', curLang);
+                            this._step2StatusLabel.text = t('wizard_gesture_success', '✓ Great! Three-finger gesture works flawlessly.', curLang);
                             this._step2StatusLabel.style = 'font-size: 12px; font-weight: 600; color: #34c759; margin-top: 8px;';
                         }
                     }
@@ -1550,16 +1550,16 @@ export class MacSetupWizard {
             this._headerIcon.icon_size = 56;
             this._headerIcon.style = 'color: #34c759; margin-bottom: 10px;';
 
-            this._titleLabel.text = t('wizard_done_title', 'Цей Mac налаштовано', curLang);
-            this._subtitleLabel.text = t('wizard_done_sub', 'Першопочаткове налаштування macW1Y завершено. Можна продовжувати роботу.', curLang);
+            this._titleLabel.text = t('wizard_done_title', 'This Mac is Configured', curLang);
+            this._subtitleLabel.text = t('wizard_done_sub', 'Initial macW1Y setup is complete. You can continue working.', curLang);
 
             this._backBtn.visible = true;
             this._backBtn.opacity = 255;
             this._backBtn.reactive = true;
-            this._backBtn.set_label(t('wizard_back', 'Назад', curLang));
+            this._backBtn.set_label(t('wizard_back', 'Back', curLang));
             this._applyBackBtnStyle();
 
-            this._nextBtn.set_label(t('wizard_start', 'Почати роботу', curLang));
+            this._nextBtn.set_label(t('wizard_start', 'Get Started', curLang));
             this._applyNextBtnStyle();
 
             const page4Box = new St.BoxLayout({
@@ -1583,11 +1583,11 @@ export class MacSetupWizard {
 
             const bannerText = new St.BoxLayout({ orientation: Clutter.Orientation.VERTICAL, x_expand: true });
             const bTitle = new St.Label({
-                text: t('wizard_ready_title', 'Система готова до роботи', curLang),
+                text: t('wizard_ready_title', 'System is Ready', curLang),
                 style: `font-size: 13px; font-weight: 600; color: ${titleColor};`
             });
             const bDesc = new St.Label({
-                text: t('wizard_ready_desc', 'Усі системні розширення, нативні стилі та драйвери жестів синхронізовані.', curLang),
+                text: t('wizard_ready_desc', 'All system extensions, native styles, and gesture drivers are synchronized.', curLang),
                 style: `font-size: 11px; font-weight: 400; color: ${subColor}; margin-top: 2px;`
             });
             bannerText.add_child(bTitle);
@@ -1601,23 +1601,23 @@ export class MacSetupWizard {
                 style: `background-color: ${rowBg}; border: 1px solid ${rowBorder}; border-radius: 14px; padding: 14px 20px; spacing: 10px;`
             });
             const tipsTitle = new St.Label({
-                text: t('wizard_tips_title', 'Корисні комбінації та підказки:', curLang),
+                text: t('wizard_tips_title', 'Useful Shortcuts & Tips:', curLang),
                 style: `font-size: 12px; font-weight: 600; color: ${titleColor}; margin-bottom: 4px;`
             });
             tipsBox.add_child(tipsTitle);
 
             const tips = [
                 {
-                    key: t('wizard_tip1_key', 'Ctrl + Пробіл', curLang),
-                    desc: t('wizard_tip1_desc', 'Розумний швидкий пошук Spotlight', curLang)
+                    key: t('wizard_tip1_key', 'Ctrl + Space', curLang),
+                    desc: t('wizard_tip1_desc', 'Smart quick Spotlight search', curLang)
                 },
                 {
-                    key: t('wizard_tip2_key', 'F4 або Super', curLang),
-                    desc: t('wizard_tip2_desc', 'Повноекранне меню програм Launchpad', curLang)
+                    key: t('wizard_tip2_key', 'F4 or Super', curLang),
+                    desc: t('wizard_tip2_desc', 'Fullscreen Launchpad app menu', curLang)
                 },
                 {
-                    key: t('wizard_tip3_key', 'Правий верхній кут', curLang),
-                    desc: t('wizard_tip3_desc', 'Швидкі перемикачі та Центр керування', curLang)
+                    key: t('wizard_tip3_key', 'Top right corner', curLang),
+                    desc: t('wizard_tip3_desc', 'Quick switches and Control Center', curLang)
                 }
             ];
 

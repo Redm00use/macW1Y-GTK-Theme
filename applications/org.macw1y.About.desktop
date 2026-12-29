@@ -2,7 +2,10 @@
 Type=Application
 Name=About This Mac
 Name[uk]=Про цей комп’ютер
+Name[ru]=Об этом компьютере
 Comment=View information about your system
+Comment[uk]=Переглянути відомості про систему
+Comment[ru]=Просмотреть сведения о системе
 Exec=/usr/local/bin/mac-about
 Icon=org.gnome.Settings-about-symbolic
 Terminal=false

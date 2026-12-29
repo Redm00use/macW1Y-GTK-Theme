@@ -121,7 +121,7 @@ def start_zram():
     if "/dev/zram0" in out:
         swaps = run_cmd("swapon --show 2>/dev/null")
         if "/dev/zram0" in swaps:
-            return True, "ZRAM вже ініціалізовано та активний."
+            return True, _lowspec_t("lowspec_zram_active", "ZRAM is already set up and active.")
     
     # Compute size: 50% of total RAM, clamped between 1.5 GB and 8 GB
     total_ram = get_total_ram_bytes()
@@ -135,16 +135,16 @@ def start_zram():
         dev = run_cmd(f"sudo zramctl --find --size {zram_size_mb}M --algorithm lz4 2>/dev/null")
     
     if not dev or not dev.startswith("/dev/zram"):
-        return False, "Не вдалося виділити пристрій ZRAM через zramctl."
+        return False, _lowspec_t("lowspec_zram_no_device", "Could not allocate a ZRAM device with zramctl.")
     
     # Format and swapon with high priority (100)
     subprocess.run(["sudo", "mkswap", dev], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     res = subprocess.run(["sudo", "swapon", "-p", "100", dev], capture_output=True, text=True)
     if res.returncode == 0:
         subprocess.run(["sudo", "tee", ZRAM_STATE], input=dev, text=True, stdout=subprocess.DEVNULL, check=False)
-        return True, f"ZRAM ({zram_size_mb} MB, zstd) активовано на {dev} з пріоритетом 100."
+        return True, _lowspec_t("lowspec_zram_on", "ZRAM ({size} MB, zstd) enabled on {dev} with priority 100.").format(size=zram_size_mb, dev=dev)
     else:
-        return False, f"Помилка активації свопу ZRAM: {res.stderr.strip()}"
+        return False, _lowspec_t("lowspec_zram_error", "Could not enable ZRAM swap: {err}").format(err=res.stderr.strip())
 
 def stop_zram():
     """Deactivates and frees ZRAM swap devices."""
@@ -153,12 +153,12 @@ def stop_zram():
         with open(ZRAM_STATE, encoding="ascii") as f:
             dev = f.read().strip()
     except OSError:
-        return True, "ZRAM не створювався цією програмою."
+        return True, _lowspec_t("lowspec_zram_foreign", "ZRAM was not created by this program.")
     if re.fullmatch(r"/dev/zram[0-9]+", dev):
         if subprocess.run(["sudo", "swapoff", dev], check=False).returncode == 0:
             subprocess.run(["sudo", "zramctl", "--reset", dev], check=False)
     subprocess.run(["sudo", "rm", "-f", ZRAM_STATE], check=False)
-    return True, "ZRAM вимкнено та ресурси звільнено."
+    return True, _lowspec_t("lowspec_zram_off", "ZRAM disabled and its resources released.")
 
 def apply_sysctl_optimizations():
     """Applies Linux Virtual Memory optimizations for low-latency desktop responsiveness."""
@@ -184,7 +184,7 @@ net.core.default_qdisc = fq_codel
         temp.flush()
         subprocess.run(["sudo", "cp", temp.name, SYSCTL_CONF], check=False)
     subprocess.run(["sudo", "sysctl", "-p", SYSCTL_CONF], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    return True, "Параметри віртуальної пам'яті ядра (vm.swappiness=10, vfs_cache_pressure=50) успішно застосовано."
+    return True, _lowspec_t("lowspec_vm_applied", "Kernel memory settings (vm.swappiness=10, vfs_cache_pressure=50) applied.")
 
 def restore_sysctl_optimizations():
     require_sudo()
@@ -192,7 +192,7 @@ def restore_sysctl_optimizations():
         subprocess.run(["sudo", "rm", "-f", SYSCTL_CONF], check=False)
     subprocess.run(["sudo", "sysctl", "vm.swappiness=60", "vm.vfs_cache_pressure=100"],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    return True, "Параметри пам'яті ядра повернуто до стандартних значень Ubuntu."
+    return True, _lowspec_t("lowspec_vm_restored", "Kernel memory settings restored to defaults.")
 
 def install_systemd_service():
     """Registers systemd unit for automatic ZRAM setup on boot."""

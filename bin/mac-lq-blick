@@ -351,7 +351,7 @@ def on_activate(app):
     fixed.put(back_lbl, 80, 68)
 
     # Input field
-    entry = Gtk.Entry(placeholder_text='Пошук або введення тексту…')
+    entry = Gtk.Entry(placeholder_text='Search or enter text…')
     entry.set_size_request(310, 36)
     fixed.put(entry, 175, 70)
 
@@ -361,7 +361,7 @@ def on_activate(app):
     fixed.put(pill_btn, 65, 166)
 
     # Standard button
-    std_btn = Gtk.Button(label='Кнопка')
+    std_btn = Gtk.Button(label='Button')
     std_btn.set_size_request(144, 36)
     fixed.put(std_btn, 363, 167)
 

@@ -165,22 +165,22 @@ function createSmoothAppIcon(app, targetSize = ICON_SIZE) {
 const CATEGORIES = [
     {
         id: 'utility',
-        get label() { return t('category_utilities', 'Утиліти'); },
+        get label() { return t('category_utilities', 'Utilities'); },
         match: ['utility', 'system', 'settings', 'terminalemulator', 'terminal', 'filemanager', 'archiving', 'monitor', 'security', 'clock', 'calculator', 'preferences', 'help', 'desktopsettings']
     },
     {
         id: 'communication',
-        get label() { return t('category_communication', 'Спілкування'); },
+        get label() { return t('category_communication', 'Communication'); },
         match: ['network', 'chat', 'instantmessaging', 'email', 'feed', 'webbrowser', 'ircclient', 'telephony', 'contactmanagement', 'social', 'news']
     },
     {
         id: 'productivity',
-        get label() { return t('category_productivity', 'Продуктивність'); },
+        get label() { return t('category_productivity', 'Productivity'); },
         match: ['office', 'development', 'texteditor', 'ide', 'editor', 'graphics', 'audiovideo', 'audio', 'video', 'photography', 'publishing', 'viewer', 'documentation', 'audiovideoediting', 'database']
     },
     {
         id: 'other',
-        get label() { return t('category_other', 'Інше'); },
+        get label() { return t('category_other', 'Other'); },
         match: []
     }
 ];
@@ -484,7 +484,7 @@ export const MacApplicationsDialog = GObject.registerClass({
 
         this._entry = new St.Entry({
             name: 'mac-applications-search',
-            hint_text: t('applications', 'Програми'),
+            hint_text: t('applications', 'Applications'),
             can_focus: true,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,

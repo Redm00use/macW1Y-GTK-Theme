@@ -338,7 +338,7 @@ else:
 payload = {
     "enabled": True,
     "version": target_ver,
-    "size": "148.4 МБ",
+    "size": "148.4 MB",
     "one_shot": True,
     "created_at": int(time.time()),
 }

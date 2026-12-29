@@ -81,7 +81,7 @@ const SPOTLIGHT_GLASS_STYLE =
 const APPS_CATEGORIES = [
     {
         id: 'social',
-        get label() { return t('category_social', 'Соціальні'); },
+        get label() { return t('category_social', 'Social & Communication'); },
         match: [
             'network', 'chat', 'instantmessaging', 'email', 'feed', 'telephony',
             'contactmanagement', 'social', 'news', 'telegram', 'discord', 'whatsapp',
@@ -91,7 +91,7 @@ const APPS_CATEGORIES = [
     },
     {
         id: 'utility',
-        get label() { return t('category_utilities', 'Утиліти'); },
+        get label() { return t('category_utilities', 'Utilities'); },
         match: [
             'utility', 'system', 'settings', 'terminalemulator', 'terminal',
             'filemanager', 'archiving', 'monitor', 'security', 'clock', 'calculator',
@@ -101,7 +101,7 @@ const APPS_CATEGORIES = [
     },
     {
         id: 'productivity',
-        get label() { return t('category_productivity_finance', 'Продуктивність та фінанси'); },
+        get label() { return t('category_productivity_finance', 'Productivity & Finance'); },
         match: [
             'office', 'development', 'texteditor', 'ide', 'editor', 'database',
             'finance', 'spreadsheet', 'wordprocessor', 'calendar', 'contacts',
@@ -110,7 +110,7 @@ const APPS_CATEGORIES = [
     },
     {
         id: 'entertainment',
-        get label() { return t('category_entertainment', 'Розваги'); },
+        get label() { return t('category_entertainment', 'Entertainment'); },
         match: [
             'audiovideo', 'audio', 'video', 'player', 'recorder', 'music', 'tv',
             'spotify', 'netflix', 'youtube', 'vlc', 'mpv', 'multimedia'
@@ -118,7 +118,7 @@ const APPS_CATEGORIES = [
     },
     {
         id: 'games',
-        get label() { return t('category_games', 'Ігри'); },
+        get label() { return t('category_games', 'Games'); },
         match: [
             'game', 'games', 'arcade', 'action', 'adventure', 'blocks', 'board',
             'card', 'emulator', 'simulation', 'sports', 'strategy', 'steam',
@@ -127,7 +127,7 @@ const APPS_CATEGORIES = [
     },
     {
         id: 'creativity',
-        get label() { return t('category_creativity', 'Творчість'); },
+        get label() { return t('category_creativity', 'Creativity'); },
         match: [
             'graphics', 'photography', 'publishing', 'rastergraphics', 'vectorgraphics',
             'scanning', 'capcut', 'gimp', 'inkscape', 'blender', 'obs', 'droidcam',
@@ -136,7 +136,7 @@ const APPS_CATEGORIES = [
     },
     {
         id: 'reading',
-        get label() { return t('category_reading', 'Інформація та читання'); },
+        get label() { return t('category_reading', 'Reading & News'); },
         match: [
             'viewer', 'documentation', 'education', 'science', 'dictionary', 'book',
             'books', 'pdf', 'reader', 'document', 'evince', 'texinfo', 'characters'
@@ -144,14 +144,14 @@ const APPS_CATEGORIES = [
     },
     {
         id: 'travel',
-        get label() { return t('category_travel', 'Подорожі'); },
+        get label() { return t('category_travel', 'Travel & Maps'); },
         match: [
             'travel', 'maps', 'geography', 'geoscience', 'navigation', 'weather', 'pogoda'
         ]
     },
     {
         id: 'other',
-        get label() { return t('category_other', 'Інше'); },
+        get label() { return t('category_other', 'Other'); },
         match: []
     }
 ];
@@ -794,7 +794,7 @@ export const MacSpotlightDialog = GObject.registerClass({
                    'padding: 0px !important; margin: 0px !important; ' +
                    'background-color: transparent !important; background: none !important; ' +
                    'border: none !important; box-shadow: none !important; outline: none !important;',
-            hint_text: t('spotlight_search', 'Пошук Spotlight'),
+            hint_text: t('spotlight_search', 'Spotlight Search'),
             can_focus: true,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
@@ -898,7 +898,7 @@ export const MacSpotlightDialog = GObject.registerClass({
         this._topRow.add_child(this._buttonsBox);
 
 
-        this._btnApps = this._createCircleButton('mac-spotlight-apps', t('applications', 'Центр програм'), () => {
+        this._btnApps = this._createCircleButton('mac-spotlight-apps', t('applications', 'Applications'), () => {
             this._setMode(this._mode === 'apps' ? 'search' : 'apps');
         });
         this._buttonsBox.add_child(this._btnApps);
@@ -908,7 +908,7 @@ export const MacSpotlightDialog = GObject.registerClass({
         this._buttonsBox.add_child(gap1);
 
 
-        this._btnFiles = this._createCircleButton('mac-spotlight-files', t('files', 'Файли'), () => {
+        this._btnFiles = this._createCircleButton('mac-spotlight-files', t('category_file', 'Files'), () => {
             this._setMode(this._mode === 'files' ? 'search' : 'files');
         });
         this._buttonsBox.add_child(this._btnFiles);
@@ -918,7 +918,7 @@ export const MacSpotlightDialog = GObject.registerClass({
         this._buttonsBox.add_child(gap2);
 
 
-        this._btnClipboard = this._createCircleButton('mac-spotlight-clipboard', t('clipboard', 'Буфер обміну'), () => {
+        this._btnClipboard = this._createCircleButton('mac-spotlight-clipboard', t('clipboard', 'Clipboard'), () => {
             this._setMode(this._mode === 'clipboard' ? 'search' : 'clipboard');
         });
         this._buttonsBox.add_child(this._btnClipboard);
@@ -1951,7 +1951,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
     _initFilterPills() {
         const filters = [
-            { id: 'preview', label: t('preview', 'Перегляд') },
+            { id: 'preview', label: t('preview', 'Preview') },
             { id: 'pages', label: 'Pages' },
             { id: 'pdf', label: 'PDF' },
             { id: 'video', label: 'QuickTime Player' },
@@ -2686,7 +2686,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             this._searchIcon.icon_name = 'system-search-symbolic';
             this._searchIcon.icon_size = 20;
             this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-            this._entry.hint_text = t('spotlight_search', 'Пошук Spotlight');
+            this._entry.hint_text = t('spotlight_search', 'Spotlight Search');
             this._optionsBtn.visible = false;
             this._selectedAppsCategory = null;
 
@@ -2713,7 +2713,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(new Gio.FileIcon({ file: f }));
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('files', 'Файли');
+                this._entry.hint_text = t('category_file', 'Files');
                 this._optionsBtn.visible = true;
                 this._loadFilesView();
                 this._expandToHeight(530);
@@ -2722,7 +2722,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(new Gio.FileIcon({ file: f }));
                 this._searchIcon.icon_size = 26;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('applications', 'Програми');
+                this._entry.hint_text = t('applications', 'Applications');
                 this._optionsBtn.visible = true;
                 this._selectedAppsCategory = null;
                 if (!this._appsButtonsBuilt) {
@@ -2744,7 +2744,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(new Gio.FileIcon({ file: f }));
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('search_clipboard', 'Пошук у буфері');
+                this._entry.hint_text = t('search_clipboard', 'Search clipboard…');
                 this._optionsBtn.visible = true;
                 this._loadClipboardView();
                 this._expandToHeight(530);
@@ -2892,7 +2892,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(this._appsGIcon);
                 this._searchIcon.icon_size = 26;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('applications', 'Програми');
+                this._entry.hint_text = t('applications', 'Applications');
                 this._selectedAppsCategory = null;
                 if (!this._appsButtonsBuilt) {
                     this._buildAppsCategoryButtons();
@@ -2911,13 +2911,13 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(this._clipboardGIcon);
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('search_clipboard', 'Пошук у буфері');
+                this._entry.hint_text = t('search_clipboard', 'Search clipboard…');
                 this._loadClipboardView();
             } else if (initialMode === 'files') {
                 this._searchIcon.set_gicon(this._filesGIcon);
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('files', 'Файли');
+                this._entry.hint_text = t('category_file', 'Files');
                 this._loadFilesView();
             }
 
@@ -2980,7 +2980,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
             this._entry.text = '';
         this._updateAppsAutocomplete([], '');
-            this._entry.hint_text = t('spotlight_search', 'Пошук Spotlight');
+            this._entry.hint_text = t('spotlight_search', 'Spotlight Search');
             this._lastQuery = '';
             this._resultsBox.destroy_all_children();
             this._resultButtons = [];
@@ -3413,22 +3413,22 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         const fallbacks = [
             {
                 type: 'fallback-nautilus',
-                title: t('search_in_nautilus', 'Шукати в Nautilus'),
-                subtitle: tf('find_in_file_manager', { query }, `Знайти «${query}» у файловому менеджері`),
+                title: t('search_in_nautilus', 'Search in Nautilus'),
+                subtitle: tf('find_in_file_manager', { query }, 'Find “{query}” in file manager'),
                 iconName: 'org.gnome.Nautilus',
                 query,
             },
             {
                 type: 'fallback-web',
-                title: t('search_the_web', 'Шукати в інтернеті'),
+                title: t('search_the_web', 'Search the Web'),
                 subtitle: tf('find_via_google', { query }, `Google: «${query}»`),
                 iconName: 'web-browser',
                 query,
             },
             {
                 type: 'fallback-gemini',
-                title: t('ask_gemini', 'Запит у Gemini'),
-                subtitle: tf('ask_ai_about', { query }, `Запитати штучний інтелект про «${query}»`),
+                title: t('ask_gemini', 'Ask Gemini'),
+                subtitle: tf('ask_ai_about', { query }, 'Ask AI about “{query}”'),
                 iconName: 'star-new-symbolic',
                 query,
             },
@@ -3480,7 +3480,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     app,
                     id,
                     score,
-                    category: t('category_app', 'Програма'),
+                    category: t('category_app', 'Applications'),
                 });
             }
         }
@@ -3511,11 +3511,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 hits.push({
                     type: 'setting',
                     title,
-                    subtitle: t('settings', 'Параметри системи'),
+                    subtitle: t('settings', 'Settings'),
                     panel: p.panel,
                     iconName: 'preferences-system-symbolic',
                     score,
-                    category: t('category_setting', 'Параметри'),
+                    category: t('category_setting', 'Preferences'),
                 });
             }
         }
@@ -3534,7 +3534,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     title: item.name,
                     subtitle: item.path,
                     uri: item.uri,
-                    category: t('category_file', 'Файл'),
+                    category: t('category_file', 'Files'),
                 });
                 if (hits.length >= 5) break;
             }
@@ -3569,7 +3569,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                             path: fullPath,
                             isDir,
                             iconName: isDir ? 'folder' : 'text-x-generic',
-                            category: isDir ? t('folder', 'Папка') : t('file', 'Файл'),
+                            category: isDir ? t('folder', 'Folder') : t('file', 'File'),
                         });
                     }
                 }
@@ -3930,7 +3930,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
                         let title = m[2];
                         if (!title) {
-                            title = path.split('/').pop() || 'Файл';
+                            title = path.split('/').pop() || t('file', 'File');
                         }
                         const ext = path.split('.').pop().toLowerCase();
                         files.push({
@@ -3957,6 +3957,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         if (picsDir) {
             dirs.push(GLib.build_filenamev([picsDir, 'Screenshots']));
             dirs.push(GLib.build_filenamev([picsDir, 'Знімки екрана']));
+            dirs.push(GLib.build_filenamev([picsDir, 'Снимки экрана']));
             dirs.push(GLib.build_filenamev([picsDir, 'Zrzuty ekranu']));
         }
         for (const d of dirs) {
@@ -4010,7 +4011,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
         if (allFiles.length === 0) {
             const emptyLbl = new St.Label({
-                text: t('no_files_found', 'Немає файлів'),
+                text: t('no_files_found', 'No files found'),
                 style: 'font-size: 14px; color: rgba(255, 255, 255, 0.45); margin: 40px auto;',
                 x_align: Clutter.ActorAlign.CENTER,
             });
@@ -4021,7 +4022,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
         const suggestions = allFiles.slice(0, 5);
         const suggTitle = new St.Label({
-            text: t('suggestions', 'Пропозиції'),
+            text: t('suggestions', 'Suggestions'),
             style: 'font-size: 13px; font-weight: 700; color: #ffffff !important; margin: 4px 6px 10px 6px; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);',
             x_align: Clutter.ActorAlign.START,
         });
@@ -4043,7 +4044,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         const recents = allFiles.slice(5);
         if (recents.length > 0) {
             const recentTitle = new St.Label({
-                text: t('recent', 'Недавні'),
+                text: t('recent', 'Recent'),
                 style: 'font-size: 13px; font-weight: 700; color: #ffffff !important; margin: 10px 6px 10px 6px; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20);',
                 x_align: Clutter.ActorAlign.START,
             });
@@ -4154,13 +4155,13 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         }
         if (this._entry) {
             if (this._mode === 'search') {
-                this._entry.hint_text = t('spotlight_search', 'Пошук Spotlight');
+                this._entry.hint_text = t('spotlight_search', 'Spotlight Search');
             } else if (this._mode === 'apps') {
-                this._entry.hint_text = t('applications', 'Програми');
+                this._entry.hint_text = t('applications', 'Applications');
             } else if (this._mode === 'files') {
-                this._entry.hint_text = t('files', 'Файли');
+                this._entry.hint_text = t('category_file', 'Files');
             } else if (this._mode === 'clipboard') {
-                this._entry.hint_text = t('search_clipboard', 'Пошук у буфері');
+                this._entry.hint_text = t('search_clipboard', 'Search clipboard…');
             }
         }
     }
@@ -4198,14 +4199,14 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
             if (appName.toLowerCase().startsWith(typedText.toLowerCase())) {
                 const suffix = appName.slice(typedText.length);
-                ghostMarkup = `<span foreground="#ffffff88">${escapePango(suffix)} — ${escapePango(t('action_open', 'Відкрити'))}</span>`;
+                ghostMarkup = `<span foreground="#ffffff88">${escapePango(suffix)} — ${escapePango(t('action_open', 'Open'))}</span>`;
             } else {
-                ghostMarkup = `<span foreground="#ffffff88"> — ${escapePango(appName)} — ${escapePango(t('action_open', 'Відкрити'))}</span>`;
+                ghostMarkup = `<span foreground="#ffffff88"> — ${escapePango(appName)} — ${escapePango(t('action_open', 'Open'))}</span>`;
             }
         } else {
             // When navigating with arrow keys (no typed text):
             // Display appName in solid white (#ffffff) and " — Відкрити" in dimmed white (#ffffff88)
-            ghostMarkup = `<span foreground="#ffffff">${escapePango(appName)}</span><span foreground="#ffffff88"> — ${escapePango(t('action_open', 'Відкрити'))}</span>`;
+            ghostMarkup = `<span foreground="#ffffff">${escapePango(appName)}</span><span foreground="#ffffff88"> — ${escapePango(t('action_open', 'Open'))}</span>`;
             textWidth = 0;
         }
 
@@ -4271,7 +4272,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
     _updateSearchResultDisplay(item) {
         if (!item || this._mode !== 'search') return;
         const title = item.title || item.name || '';
-        const action = item.action || (item.type === 'calc' ? t('action_copy', 'Скопіювати') : t('action_open', 'Відкрити'));
+        const action = item.action || (item.type === 'calc' ? t('action_copy', 'Copy') : t('action_open', 'Open'));
         const typedText = this._entry.get_text() || '';
 
         // Clear entry hint_text so "Пошук Spotlight" is NEVER displayed simultaneously with recommendation
@@ -4367,7 +4368,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         if (apps.length === 0) {
             this._updateAppsAutocomplete([], q);
             const emptyLbl = new St.Label({
-                text: t('no_apps_found', 'Немає програм'),
+                text: t('no_apps_found', 'No applications found'),
                 style: 'font-size: 14px; color: rgba(255, 255, 255, 0.45); margin: 40px auto;',
                 x_align: Clutter.ActorAlign.CENTER,
             });
@@ -4643,7 +4644,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
         if (items.length === 0) {
             const emptyLbl = new St.Label({
-                text: t('clipboard_empty', 'Буфер обміну порожній'),
+                text: t('clipboard_empty', 'Clipboard is empty'),
                 style: 'font-size: 14px; color: rgba(255, 255, 255, 0.45); margin: 40px auto;',
                 x_align: Clutter.ActorAlign.CENTER,
             });
@@ -4714,7 +4715,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             row.add_child(textBox);
 
             const titleLbl = new St.Label({
-                text: item.title || item.text || 'Елемент',
+                text: item.title || item.text || t('item_singular', 'item'),
                 style: 'font-size: 13.5px; font-weight: 600; color: #ffffff;',
                 x_align: Clutter.ActorAlign.START,
             });

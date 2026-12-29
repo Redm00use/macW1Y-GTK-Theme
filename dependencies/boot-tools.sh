@@ -9,7 +9,7 @@ macw1y_rebuild_initramfs() {
     elif command -v dracut >/dev/null 2>&1; then
         sudo dracut --regenerate-all --force
     else
-        printf '%s\n' 'Не визначено налаштований генератор initramfs; автоматичну перебудову зупинено.' >&2
+        printf '%s\n' 'No configured initramfs generator was detected; automatic rebuild stopped.' >&2
         return 1
     fi
 }

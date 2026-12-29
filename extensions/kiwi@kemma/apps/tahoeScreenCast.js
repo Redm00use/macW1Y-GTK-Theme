@@ -101,7 +101,7 @@ const MacScreenCastButton = GObject.registerClass({
     _init() {
         super._init(0.5, 'macScreenCast', false);
         this.add_style_class_name('mac-screencast-button');
-        this.accessible_name = t('screencast_title', 'Запис екрана / Трансляція');
+        this.accessible_name = t('screencast_title', 'Screen Capture & Broadcast');
         this.accessible_role = Atk.Role.MENU;
         this.y_align = Clutter.ActorAlign.CENTER;
         this.style = 'margin: 0 !important; padding: 0 !important;';
@@ -156,14 +156,14 @@ const MacScreenCastButton = GObject.registerClass({
 
     _buildMenu() {
         this.menu.box.add_style_class_name('mac-screencast-menu');
-        this._stopMenuItem = new PopupMenu.PopupMenuItem(t('stop_recording', 'Зупинити запис'));
+        this._stopMenuItem = new PopupMenu.PopupMenuItem(t('stop_recording', 'Stop Recording'));
         this._stopMenuItem.connect('activate', () => {
             this.menu.close();
             this.stopAll();
         });
         this.menu.connect('open-state-changed', (_m, open) => {
             if (open && this._stopMenuItem?.label) {
-                this._stopMenuItem.label.text = t('stop_recording', 'Зупинити запис');
+                this._stopMenuItem.label.text = t('stop_recording', 'Stop Recording');
             }
         });
         this.menu.addMenuItem(this._stopMenuItem);

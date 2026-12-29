@@ -1144,7 +1144,7 @@ export const DockAbstractAppIcon = GObject.registerClass({
                             const menuItems = item.menu._getMenuItems();
                             const openItem = menuItems.find(mi => {
                                 const text = (mi.label?.text || mi._label?.text || '').toLowerCase().trim();
-                                return /^(відкрити|показати|open|show|main|головне|вікно|window|library|бібліотека)/i.test(text);
+                                return /^(відкрити|показати|open|show|main|головне|вікно|window|library|бібліотека|открыть|показать|главное|окно|библиотека)/i.test(text);
                             });
                             if (openItem && typeof openItem.activate === 'function') {
                                 openItem.activate(Clutter.get_current_event());

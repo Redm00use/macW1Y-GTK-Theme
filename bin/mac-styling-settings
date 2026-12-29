@@ -74,7 +74,7 @@ class MacStylingApp(Adw.Application):
 class MacStylingWindow(Adw.ApplicationWindow):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.set_title(t("styling_title", "Mac стилізація"))
+        self.set_title(t("styling_title", "Mac Styling"))
         self.set_default_size(700, 780)
         self.save_timer = None
         self._initializing = True
@@ -113,19 +113,19 @@ class MacStylingWindow(Adw.ApplicationWindow):
         overlay = Gtk.Overlay()
 
         pref_page = Adw.PreferencesPage()
-        pref_page.set_title(t("styling_title", "Mac стилізація"))
+        pref_page.set_title(t("styling_title", "Mac Styling"))
 
         # 0. Graphics Profile & Performance Group
         perf_group = Adw.PreferencesGroup()
-        perf_group.set_title(t("perf_profile_title", "Профіль графіки та швидкодії"))
-        perf_group.set_description(t("perf_profile_desc", "Адаптивне налаштування Liquid Glass, Blur та анімацій під 165 Гц / батарею"))
+        perf_group.set_title(t("perf_profile_title", "Graphics & Performance Profile"))
+        perf_group.set_description(t("perf_profile_desc", "Adaptive Liquid Glass, Blur, and animation settings for 165Hz / battery"))
         pref_page.add(perf_group)
 
         self.profile_combo = self._create_profile_combo(perf_group)
 
         self.lowspec_switch = Adw.SwitchRow()
-        self.lowspec_switch.set_title(t("lowspec_opt_title", "Комплексна оптимізація для слабких ПК (Eco Engine)"))
-        self.lowspec_switch.set_subtitle(t("lowspec_opt_desc", "ZRAM у пам'яті, твіки ядра (swappiness=10) та вимкнення дискових індексаторів"))
+        self.lowspec_switch.set_title(t("lowspec_opt_title", "Low-Spec Hardware Mode"))
+        self.lowspec_switch.set_subtitle(t("lowspec_opt_desc", "Disable heavy blur and shader reflections to maintain maximum FPS"))
 
         try:
             res = subprocess.run(["mac-lowspec-optimizer", "is-enabled"], capture_output=True)
@@ -147,113 +147,113 @@ class MacStylingWindow(Adw.ApplicationWindow):
 
         # 1. Dock Group
         dock_group = Adw.PreferencesGroup()
-        dock_group.set_title(t("dock_title", "Док-панель (Dock)"))
-        dock_group.set_description(t("dock_desc", "Скляний шейдер та тінт нижньої док-панелі"))
+        dock_group.set_title(t("dock_title", "Dock"))
+        dock_group.set_description(t("dock_desc", "Glass shader and tint of the bottom dock"))
         pref_page.add(dock_group)
 
         self.dock_glass_scale = self._create_slider_row(
-            dock_group, t("glass_strength", "Сила скла"), t("glass_strength_desc", "Інтенсивність заломлення та розмиття шейдера"),
+            dock_group, t("glass_strength", "Glass Strength"), t("glass_strength_desc", "Refraction and blur intensity of the shader"),
             0, 100, int(self.dock_glass_strength * 100)
         )
         self.dock_tint_combo, self.dock_tint_scale = self._create_tint_controls(
-            dock_group, t("dock_tint", "Тінт доку"), self.dock_tint_mode, int(self.dock_tint_strength * 100)
+            dock_group, t("dock_tint", "Dock Tint"), self.dock_tint_mode, int(self.dock_tint_strength * 100)
         )
         self.dock_edge_distance_scale = self._create_slider_row(
-            dock_group, t("dock_edge_distance", "Відступ від краю"), t("dock_edge_distance_desc", "Відстань між доком та нижнім краєм екрану (px)"),
+            dock_group, t("dock_edge_distance", "Distance from Edge"), t("dock_edge_distance_desc", "Distance between dock and bottom of screen (px)"),
             0, 24, int(getattr(self, "dock_edge_distance", 0))
         )
         self.dock_icon_size_scale = self._create_slider_row(
-            dock_group, t("dock_icon_size", "Розмір іконок"), t("dock_icon_size_desc", "Розмір значків програм у доці (px)"),
+            dock_group, t("dock_icon_size", "Icon Size"), t("dock_icon_size_desc", "Application icon size in dock (px)"),
             24, 96, int(getattr(self, "dock_icon_size", 54))
         )
         self.dock_size_scale = self._create_slider_row(
-            dock_group, t("dock_size", "Розмір доку"), t("dock_size_desc", "Вертикальний відступ та розмір скляної плашки доку (px)"),
+            dock_group, t("dock_size", "Dock Size"), t("dock_size_desc", "Vertical padding and dock plate size (px)"),
             0, 24, int(getattr(self, "dock_size", 12))
         )
         self.dock_spacing_scale = self._create_slider_row(
-            dock_group, t("dock_spacing", "Відстань між іконками"), t("dock_spacing_desc", "Відстань між сусідніми значками програм (px)"),
+            dock_group, t("dock_spacing", "Icon Spacing"), t("dock_spacing_desc", "Distance between adjacent app icons (px)"),
             0, 24, int(getattr(self, "dock_spacing", 0))
         )
 
         # 1.5. Labels Group
         labels_group = Adw.PreferencesGroup()
-        labels_group.set_title(t("labels_title", "Бірки (Labels)"))
-        labels_group.set_description(t("labels_desc", "Параметри розмиття, затемнення та тіні бірок програм док-панелі"))
+        labels_group.set_title(t("labels_title", "Labels"))
+        labels_group.set_description(t("labels_desc", "Blur, tint, and shadow settings for dock application labels"))
         pref_page.add(labels_group)
 
         self.label_blur_scale = self._create_slider_row(
-            labels_group, t("label_blur", "Розмиття"), t("label_blur_desc", "Розмиття фону бірки (Blur)"),
+            labels_group, t("label_blur", "Blur"), t("label_blur_desc", "Dock label background glass blur"),
             0, 50, int(self.label_blur)
         )
         self.label_tint_scale = self._create_slider_row(
-            labels_group, t("label_tint", "Тінт (затемнення)"), t("label_tint_desc", "Тінт (затемнення) фону бірки"),
+            labels_group, t("label_tint", "Tint"), t("label_tint_desc", "Dock label background tint"),
             0, 100, int(self.label_tint)
         )
         self.label_shadow_scale = self._create_slider_row(
-            labels_group, t("label_shadow", "Тінь"), t("label_shadow_desc", "Інтенсивність та розмиття тіні бірки"),
+            labels_group, t("label_shadow", "Shadow"), t("label_shadow_desc", "Dock label shadow intensity and blur"),
             0, 100, int(self.label_shadow)
         )
 
         # 2. Menubar Group
         menubar_group = Adw.PreferencesGroup()
-        menubar_group.set_title(t("menubar_title", "Верхня панель (Menubar)"))
-        menubar_group.set_description(t("menubar_desc", "Градієнтне затемнення та скляний ефект меню-бару"))
+        menubar_group.set_title(t("menubar_title", "Top Bar (Menubar)"))
+        menubar_group.set_description(t("menubar_desc", "Gradient darkening and glass effect of the menubar"))
         pref_page.add(menubar_group)
 
         self.menubar_glass_scale = self._create_slider_row(
-            menubar_group, t("glass_strength", "Сила скла"), t("glass_strength_desc", "Інтенсивність розмиття верхньої панелі"),
+            menubar_group, t("glass_strength", "Glass Strength"), t("glass_strength_desc", "Refraction and blur intensity of the shader"),
             0, 100, int(self.menubar_glass_strength * 100)
         )
         self.menubar_tint_combo, self.menubar_tint_scale = self._create_tint_controls(
-            menubar_group, t("menubar_tint", "Тінт меню-бару"), self.menubar_tint_mode, int(self.menubar_tint_strength * 100)
+            menubar_group, t("menubar_tint", "Menubar Tint"), self.menubar_tint_mode, int(self.menubar_tint_strength * 100)
         )
 
         # 3. Context Menu Group
         menu_group = Adw.PreferencesGroup()
-        menu_group.set_title(t("context_menu_title", "Контекстні меню (Context Menus)"))
-        menu_group.set_description(t("context_menu_desc", "Скляний шейдер та тінт для контекстних меню системи й програм"))
+        menu_group.set_title(t("context_menu_title", "Context Menus"))
+        menu_group.set_description(t("context_menu_desc", "Glass shader and tint for context menus"))
         pref_page.add(menu_group)
 
         self.menu_glass_scale = self._create_slider_row(
-            menu_group, t("glass_strength", "Сила скла"), t("glass_strength_desc", "Інтенсивність рідкого скла у контекстних меню"),
+            menu_group, t("glass_strength", "Glass Strength"), t("glass_strength_desc", "Refraction and blur intensity of the shader"),
             0, 100, int(self.menu_glass_strength * 100)
         )
         self.menu_tint_combo, self.menu_tint_scale = self._create_tint_controls(
-            menu_group, t("context_menu_tint", "Тінт меню"), self.menu_tint_mode, int(self.menu_tint_strength * 100)
+            menu_group, t("context_menu_tint", "Menu Tint"), self.menu_tint_mode, int(self.menu_tint_strength * 100)
         )
 
         # 4. OSD Group
         osd_group = Adw.PreferencesGroup()
-        osd_group.set_title(t("osd_title", "Екранні індикатори (OSD)"))
-        osd_group.set_description(t("osd_desc", "Скляні пілюлі гучності, яскравості та блокування"))
+        osd_group.set_title(t("osd_title", "On-Screen Display (OSD)"))
+        osd_group.set_description(t("osd_desc", "Glass pills for volume, brightness, and lock indicators"))
         pref_page.add(osd_group)
 
         self.osd_glass_scale = self._create_slider_row(
-            osd_group, t("glass_strength", "Сила скла"), t("glass_strength_desc", "Інтенсивність скла на плашках індикаторів"),
+            osd_group, t("glass_strength", "Glass Strength"), t("glass_strength_desc", "Refraction and blur intensity of the shader"),
             0, 100, int(self.osd_glass_strength * 100)
         )
         self.osd_tint_combo, self.osd_tint_scale = self._create_tint_controls(
-            osd_group, t("osd_tint", "Тінт OSD"), self.osd_tint_mode, int(self.osd_tint_strength * 100)
+            osd_group, t("osd_tint", "OSD Tint"), self.osd_tint_mode, int(self.osd_tint_strength * 100)
         )
 
         # 5. Notifications Group
         notif_group = Adw.PreferencesGroup()
-        notif_group.set_title(t("notif_title", "Центр сповіщень та банери"))
-        notif_group.set_description(t("notif_desc", "Стиль широких карток 395px, тіні та рідке скло"))
+        notif_group.set_title(t("notif_title", "Notification Center & Banners"))
+        notif_group.set_description(t("notif_desc", "Wide 395px card style, shadows, and liquid glass"))
         pref_page.add(notif_group)
 
         self.notif_glass_scale = self._create_slider_row(
-            notif_group, t("glass_strength", "Сила скла"), t("glass_strength_desc", "Інтенсивність розмиття карток повідомлень"),
+            notif_group, t("glass_strength", "Glass Strength"), t("glass_strength_desc", "Refraction and blur intensity of the shader"),
             0, 100, int(self.notif_glass_strength * 100)
         )
         self.notif_tint_combo, self.notif_tint_scale = self._create_tint_controls(
-            notif_group, t("notif_tint", "Тінт сповіщень"), self.notif_tint_mode, int(self.notif_tint_strength * 100)
+            notif_group, t("notif_tint", "Notification Tint"), self.notif_tint_mode, int(self.notif_tint_strength * 100)
         )
 
         test_row = Adw.ActionRow()
-        test_row.set_title(t("test_notif_title", "Тестування сповіщення"))
-        test_row.set_subtitle(t("test_notif_desc", "Перевірити вигляд широкої скляної картки з тінню"))
-        test_btn = Gtk.Button(label=t("send_button", "Надіслати"))
+        test_row.set_title(t("test_notif_title", "Test Notification"))
+        test_row.set_subtitle(t("test_notif_desc", "Check the appearance of wide glass card with shadow"))
+        test_btn = Gtk.Button(label=t("send_button", "Send"))
         test_btn.set_valign(Gtk.Align.CENTER)
         test_btn.connect("clicked", self.on_test_notif_clicked)
         test_row.add_suffix(test_btn)
@@ -261,34 +261,34 @@ class MacStylingWindow(Adw.ApplicationWindow):
 
         # 6. Control Center Group
         qs_group = Adw.PreferencesGroup()
-        qs_group.set_title(t("control_center_title", "Центр керування (Control Center)"))
-        qs_group.set_description(t("control_center_desc", "Скляні перемикачі, повзунки та анімація виїзду"))
+        qs_group.set_title(t("control_center_title", "Control Center"))
+        qs_group.set_description(t("control_center_desc", "Glass toggles, sliders, and slide animation"))
         pref_page.add(qs_group)
 
         self.qs_glass_scale = self._create_slider_row(
-            qs_group, t("glass_strength", "Сила скла"), t("glass_strength_desc", "Інтенсивність розмиття пілюль швидких налаштувань"),
+            qs_group, t("glass_strength", "Glass Strength"), t("glass_strength_desc", "Refraction and blur intensity of the shader"),
             0, 100, int(self.qs_glass_strength * 100)
         )
         self.qs_tint_combo, self.qs_tint_scale = self._create_tint_controls(
-            qs_group, t("control_center_tint", "Тінт перемикачів"), self.qs_tint_mode, int(self.qs_tint_strength * 100)
+            qs_group, t("control_center_tint", "Toggle Tint"), self.qs_tint_mode, int(self.qs_tint_strength * 100)
         )
 
         # 6.5. Spotlight Group
         spot_group = Adw.PreferencesGroup()
         spot_group.set_title(t("spotlight_title", "Spotlight"))
-        spot_group.set_description(t("spotlight_desc", "Параметри розмиття, затемнення та тіні Spotlight і Spotlight меню"))
+        spot_group.set_description(t("spotlight_desc", "Blur, tint, and shadow settings for Spotlight window and menu"))
         pref_page.add(spot_group)
 
         self.spot_blur_scale = self._create_slider_row(
-            spot_group, t("spot_blur", "Розмиття"), t("spot_blur_desc", "Розмиття фонового скла"),
+            spot_group, t("spot_blur", "Blur"), t("spot_blur_desc", "Spotlight background glass blur"),
             0, 50, int(self.spotlight_blur)
         )
         self.spot_tint_scale = self._create_slider_row(
-            spot_group, t("spot_tint", "Затемнення"), t("spot_tint_desc", "Затемнення фону та панелі"),
+            spot_group, t("spot_tint", "Tint"), t("spot_tint_desc", "Spotlight background and panel tint"),
             0, 100, int(self.spotlight_tint)
         )
         self.spot_shadow_scale = self._create_slider_row(
-            spot_group, t("spot_shadow", "Тінь"), t("spot_shadow_desc", "Інтенсивність та радіус тіні вікна"),
+            spot_group, t("spot_shadow", "Shadow"), t("spot_shadow_desc", "Spotlight window shadow radius and intensity"),
             0, 100, int(self.spotlight_shadow)
         )
 
@@ -398,28 +398,28 @@ class MacStylingWindow(Adw.ApplicationWindow):
         screenshot_group.add(self.screenshot_preview_row)
 
         self.screenshot_blur_scale = self._create_slider_row(
-            screenshot_group, t("spot_blur", "Розмиття"), self._ss_t("blur_desc"),
+            screenshot_group, t("spot_blur", "Blur"), self._ss_t("blur_desc"),
             0, 50, int(getattr(self, "screenshot_blur", 16))
         )
         self.screenshot_tint_scale = self._create_slider_row(
-            screenshot_group, t("spot_tint", "Затемнення"), self._ss_t("tint_desc"),
+            screenshot_group, t("spot_tint", "Tint"), self._ss_t("tint_desc"),
             0, 100, int(getattr(self, "screenshot_tint", 14))
         )
         self.screenshot_shadow_scale = self._create_slider_row(
-            screenshot_group, t("spot_shadow", "Тінь"), self._ss_t("shadow_desc"),
+            screenshot_group, t("spot_shadow", "Shadow"), self._ss_t("shadow_desc"),
             0, 100, int(getattr(self, "screenshot_shadow", 28))
         )
 
         # 6.8. Alt+Tab / App Switcher Group
         alttab_group = Adw.PreferencesGroup()
-        alttab_group.set_title(t("alttab_group_title", "Перемикач програм (Alt+Tab / Cmd+Tab)"))
-        alttab_group.set_description(t("alttab_group_desc", "Розмір іконок, відступи, заокруглення, розмиття, тінт і тінь перемикача"))
+        alttab_group.set_title(t("alttab_group_title", "App Switcher (Alt+Tab / Cmd+Tab)"))
+        alttab_group.set_description(t("alttab_group_desc", "Icon size, margins, corner radius, and switcher panel height"))
         pref_page.add(alttab_group)
 
         # Alt+Tab Live Preview Widget
         self.alttab_preview_row = Adw.ActionRow()
-        self.alttab_preview_row.set_title(t("alttab_preview_title", "Передогляд перемикача"))
-        self.alttab_preview_row.set_subtitle(t("alttab_preview_desc", "Інтерактивний вигляд компактної плашки у стилі macOS"))
+        self.alttab_preview_row.set_title(t("alttab_preview_title", "Alt+Tab Window Previews"))
+        self.alttab_preview_row.set_subtitle(t("alttab_preview_desc", "Show live window previews above or below icons in Alt+Tab switcher"))
 
         preview_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         preview_card.set_hexpand(True)
@@ -456,7 +456,7 @@ class MacStylingWindow(Adw.ApplicationWindow):
         self.alttab_demo_sel_wrapper.set_valign(Gtk.Align.CENTER)
         self.alttab_demo_sel_wrapper.append(self.alttab_demo_img3)
 
-        self.alttab_demo_label = Gtk.Label(label=t("settings_title", "Параметри"))
+        self.alttab_demo_label = Gtk.Label(label=t("settings_title", "Mac Styling & Preferences"))
         self.alttab_demo_label.set_name("alttab-demo-label")
         self.alttab_demo_label.set_halign(Gtk.Align.CENTER)
 
@@ -486,84 +486,84 @@ class MacStylingWindow(Adw.ApplicationWindow):
         alttab_group.add(self.alttab_preview_row)
 
         self.alttab_blur_scale = self._create_slider_row(
-            alttab_group, t("alttab_blur", "Розмиття"), t("alttab_blur_desc", "Розмиття фонового скла перемикача (px)"),
+            alttab_group, t("alttab_blur", "Alt+Tab Glass Blur"), t("alttab_blur_desc", "Blur intensity for the Alt+Tab switcher background panel (px)"),
             0, 50, int(getattr(self, "alttab_blur", 1))
         )
         self.alttab_tint_scale = self._create_slider_row(
-            alttab_group, t("alttab_tint", "Тінт / затемнення"), t("alttab_tint_desc", "Рівень затемнення скляної панелі (%)"),
+            alttab_group, t("alttab_tint", "Alt+Tab Tint Opacity"), t("alttab_tint_desc", "Dark/light tint level for Alt+Tab switcher plate (%)"),
             0, 100, int(getattr(self, "alttab_tint", 5))
         )
         self.alttab_shadow_scale = self._create_slider_row(
-            alttab_group, t("alttab_shadow", "Тінь"), t("alttab_shadow_desc", "Інтенсивність та радіус тіні панелі (%)"),
+            alttab_group, t("alttab_shadow", "Alt+Tab Drop Shadow"), t("alttab_shadow_desc", "Display depth drop shadow behind the switcher window"),
             0, 100, int(getattr(self, "alttab_shadow", 25))
         )
         self.alttab_radius_scale = self._create_slider_row(
-            alttab_group, t("alttab_radius", "Радіус заокруглення"), t("alttab_radius_desc", "Радіус заокруглення кутів плашки перемикача (px)"),
+            alttab_group, t("alttab_radius", "Corner Radius"), t("alttab_radius_desc", "Corner radius of switcher plate (px)"),
             12, 72, int(getattr(self, "alttab_radius", 34))
         )
         self.alttab_icon_size_scale = self._create_slider_row(
-            alttab_group, t("alttab_icon_size", "Розмір іконок"), t("alttab_icon_size_desc", "Розмір значків програм у перемикачі (px)"),
+            alttab_group, t("alttab_icon_size", "Icon Size"), t("alttab_icon_size_desc", "Application icon size in switcher (px)"),
             32, 120, int(getattr(self, "alttab_icon_size", 67))
         )
         self.alttab_padding_scale = self._create_slider_row(
-            alttab_group, t("alttab_padding", "Розмір меню / відступ"), t("alttab_padding_desc", "Вертикальний відступ та висота скляної плашки (px)"),
+            alttab_group, t("alttab_padding", "Menu Padding"), t("alttab_padding_desc", "Vertical padding and height of switcher glass plate (px)"),
             8, 40, int(getattr(self, "alttab_padding", 9))
         )
         self.alttab_spacing_scale = self._create_slider_row(
-            alttab_group, t("alttab_spacing", "Відстань між іконками"), t("alttab_spacing_desc", "Відстань між сусідніми значками у списку (px)"),
+            alttab_group, t("alttab_spacing", "Icon Spacing"), t("alttab_spacing_desc", "Distance between adjacent app icons (px)"),
             0, 48, int(getattr(self, "alttab_spacing", 12))
         )
 
         # 7. Boot Group (Завантажувач)
         boot_group = Adw.PreferencesGroup()
-        boot_group.set_title(t("bootloader_title", "Завантажувач (Bootloader)"))
-        boot_group.set_description(t("bootloader_desc", "Параметри завантаження macW1Y Plymouth та логування ядра"))
+        boot_group.set_title(t("bootloader_title", "Bootloader"))
+        boot_group.set_description(t("bootloader_desc", "macW1Y Plymouth boot settings and kernel logging"))
         pref_page.add(boot_group)
 
         self.verbose_switch = Adw.SwitchRow()
-        self.verbose_switch.set_title(t("verbose_mode", "Режим verbose"))
-        self.verbose_switch.set_subtitle(t("verbose_mode_desc", "Текстовий лог завантаження термінала позаду логотипу macW1Y"))
+        self.verbose_switch.set_title(t("verbose_mode", "Verbose Mode"))
+        self.verbose_switch.set_subtitle(t("verbose_mode_desc", "Text boot terminal log behind the System logo"))
         self.verbose_switch.set_active(self.verbose_mode)
         self.verbose_switch.connect("notify::active", self.on_verbose_toggled)
         boot_group.add(self.verbose_switch)
 
         self.grub_switch = Adw.SwitchRow()
-        self.grub_switch.set_title(t("grub_menu", "Меню GRUB"))
-        self.grub_switch.set_subtitle(t("grub_menu_desc", "Графічне меню вибору системи у стилі macW1Y під час старту"))
+        self.grub_switch.set_title(t("grub_menu", "GRUB Menu"))
+        self.grub_switch.set_subtitle(t("grub_menu_desc", "macW1Y-style graphical boot selection menu at startup"))
         self.grub_switch.set_active(self.grub_mode)
         self.grub_switch.connect("notify::active", self.on_grub_toggled)
         boot_group.add(self.grub_switch)
 
         self.pclogo_switch = Adw.SwitchRow()
-        self.pclogo_switch.set_title(t("pclogo_title", "Логотип ПК"))
-        self.pclogo_switch.set_subtitle(t("pclogo_desc", "Відображати початковий логотип виробника комп'ютера (UEFI) перед стартом"))
+        self.pclogo_switch.set_title(t("pclogo_title", "Show PC / Vendor Logo"))
+        self.pclogo_switch.set_subtitle(t("pclogo_desc", "Show laptop / PC vendor badge on About Mac screen"))
         self.pclogo_switch.set_active(self.pclogo_mode)
         self.pclogo_switch.connect("notify::active", self.on_pclogo_toggled)
         boot_group.add(self.pclogo_switch)
 
         # 8. Diagnostics & Integrity Group (Цілісність та діагностика)
         diag_group = Adw.PreferencesGroup()
-        diag_group.set_title(t("diagnostics_title", "Цілісність та діагностика"))
-        diag_group.set_description(t("diagnostics_desc", "Контроль еталону SSOT, розширень GNOME та автоматичне відновлення"))
+        diag_group.set_title(t("diagnostics_title", "Integrity & Diagnostics"))
+        diag_group.set_description(t("diagnostics_desc", "SSOT standard enforcement, GNOME extensions, and auto-repair"))
         pref_page.add(diag_group)
 
         self.diag_status_row = Adw.ActionRow()
-        self.diag_status_row.set_title(t("diagnostics_title", "Стан оформлення macW1Y"))
-        self.diag_status_row.set_subtitle(t("diagnostics_status_ok", "Всі компоненти відповідають еталону SSOT (OK)"))
+        self.diag_status_row.set_title(t("diagnostics_title", "Integrity & Diagnostics"))
+        self.diag_status_row.set_subtitle(t("diagnostics_status_ok", "All components match the SSOT standard (OK)"))
         self.diag_status_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
         self.diag_status_row.add_prefix(self.diag_status_icon)
         diag_group.add(self.diag_status_row)
 
         action_row = Adw.ActionRow()
-        action_row.set_title(t("maintenance_actions", "Дії обслуговування"))
-        action_row.set_subtitle(t("maintenance_desc", "Перевірити поточний стан або відновити оформлення"))
+        action_row.set_title(t("maintenance_actions", "Maintenance Actions"))
+        action_row.set_subtitle(t("maintenance_desc", "Check current state or restore styling"))
 
-        self.diag_btn = Gtk.Button(label=t("run_diagnostics", "Запустити діагностику"))
+        self.diag_btn = Gtk.Button(label=t("run_diagnostics", "Run Diagnostics"))
         self.diag_btn.set_valign(Gtk.Align.CENTER)
         self.diag_btn.connect("clicked", self.on_run_diagnostics_clicked)
         action_row.add_suffix(self.diag_btn)
 
-        self.restore_btn = Gtk.Button(label=t("restore_ssot", "Відновити оформлення"))
+        self.restore_btn = Gtk.Button(label=t("restore_ssot", "Restore SSOT Baseline"))
         self.restore_btn.add_css_class("suggested-action")
         self.restore_btn.set_valign(Gtk.Align.CENTER)
         self.restore_btn.connect("clicked", self.on_restore_theme_clicked)
@@ -586,10 +586,10 @@ class MacStylingWindow(Adw.ApplicationWindow):
         info_icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
         pill_box.append(info_icon)
 
-        warn_label = Gtk.Label(label=t("need_logout_notice", "Потрібно вийти з сесії, аби все коректно виглядало"))
+        warn_label = Gtk.Label(label=t("need_logout_notice", "Log out and log back in to apply all visual changes."))
         pill_box.append(warn_label)
 
-        logout_btn = Gtk.Button(label=t("logout_btn", "Вийти з сесії"))
+        logout_btn = Gtk.Button(label=t("logout_btn", "Log Out"))
         logout_btn.add_css_class("suggested-action")
         logout_btn.connect("clicked", self.on_logout_clicked)
         pill_box.append(logout_btn)
@@ -633,16 +633,16 @@ class MacStylingWindow(Adw.ApplicationWindow):
 
     def _create_profile_combo(self, group):
         row = Adw.ComboRow()
-        row.set_title(t("graphics_profile", "Графічний профіль швидкодії"))
-        row.set_subtitle(t("graphics_profile_sub", "Оптимізація шейдерів, розмиття та адаптація до живлення"))
+        row.set_title(t("graphics_profile", "Graphics Performance Profile"))
+        row.set_subtitle(t("graphics_profile_sub", "Shader optimization, blur, and power adaptation"))
 
         self.profile_keys = ["balanced", "high", "performance", "eco", "auto"]
         model = Gtk.StringList.new([
-            t("profile_balanced", "⚖️ Баланс (Balanced — плавні 165 Гц, оптимізований Liquid Glass)"),
-            t("profile_high", "✨ Висока якість (High Quality — максимальна деталізація)"),
-            t("profile_performance", "🚀 Швидкодія (Performance — для автономності/батареї)"),
-            t("profile_eco", "🍃 Еко / Intel HD (Оптимізація для слабких ПК та Intel HD Graphics)"),
-            t("profile_auto", "🔋 Авто (Адаптація від мережі / живлення батареї)")
+            t("profile_balanced", "⚖️ Balanced (Smooth 165Hz, optimized Liquid Glass)"),
+            t("profile_high", "✨ High Quality (Maximum detail and blur)"),
+            t("profile_performance", "🚀 Performance (Maximized battery life)"),
+            t("profile_eco", "Eco & Battery Saving"),
+            t("profile_auto", "🔋 Auto (Adapts to AC / battery power)")
         ])
         row.set_model(model)
 
@@ -686,11 +686,11 @@ class MacStylingWindow(Adw.ApplicationWindow):
     def _create_tint_controls(self, group, title, current_mode, current_strength):
         mode_row = Adw.ComboRow()
         mode_row.set_title(title)
-        mode_row.set_subtitle(t("tint_mode_sub", "Режим: вимкнено, затемнення або засвітлення"))
+        mode_row.set_subtitle(t("tint_mode_sub", "Mode: disabled, darken, or lighten"))
         model = Gtk.StringList.new([
-            t("tint_mode_disabled", "Вимкнено"),
-            t("tint_mode_darken", "Затемнення"),
-            t("tint_mode_lighten", "Засвітлення")
+            t("tint_mode_disabled", "Disabled"),
+            t("tint_mode_darken", "Darken"),
+            t("tint_mode_lighten", "Lighten")
         ])
         mode_row.set_model(model)
         idx = 0
@@ -703,8 +703,8 @@ class MacStylingWindow(Adw.ApplicationWindow):
         group.add(mode_row)
 
         strength_row = Adw.ActionRow()
-        strength_row.set_title(t("tint_strength", "Сила тінту"))
-        strength_row.set_subtitle(t("tint_strength_sub", "Непрозорість шару тінтування (%)"))
+        strength_row.set_title(t("tint_strength", "Tint Strength"))
+        strength_row.set_subtitle(t("tint_strength_sub", "Tint layer opacity (%)"))
         scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         scale.set_value(current_strength)
         scale.set_size_request(200, -1)
@@ -1281,7 +1281,7 @@ class MacStylingWindow(Adw.ApplicationWindow):
 
     def on_run_diagnostics_clicked(self, _btn):
         self.diag_btn.set_sensitive(False)
-        self.diag_status_row.set_subtitle(t("diag_running", "Виконується діагностика системи..."))
+        self.diag_status_row.set_subtitle(t("diag_running", "Running system diagnostics..."))
 
         def _worker():
             try:
@@ -1301,13 +1301,13 @@ class MacStylingWindow(Adw.ApplicationWindow):
             def _update_ui():
                 self.diag_btn.set_sensitive(True)
                 if is_ok:
-                    self.diag_status_row.set_subtitle(t("diag_ok", "Всі компоненти відповідають еталону SSOT (OK)"))
+                    self.diag_status_row.set_subtitle(t("diag_ok", "All components match macW1Y SSOT baseline (OK)"))
                     self.diag_status_icon.set_from_icon_name("emblem-ok-symbolic")
                 else:
-                    self.diag_status_row.set_subtitle(t("diag_deviation", "Виявлено відхилення від еталону macW1Y"))
+                    self.diag_status_row.set_subtitle(t("diag_deviation", "macW1Y SSOT deviation detected"))
                     self.diag_status_icon.set_from_icon_name("dialog-warning-symbolic")
 
-                self._show_report_dialog(t("diag_results_title", "Результати системної діагностики macW1Y"), output)
+                self._show_report_dialog(t("diag_results_title", "macW1Y System Diagnostics Results"), output)
 
             GLib.idle_add(_update_ui)
 
@@ -1315,7 +1315,7 @@ class MacStylingWindow(Adw.ApplicationWindow):
 
     def on_restore_theme_clicked(self, _btn):
         self.restore_btn.set_sensitive(False)
-        self.diag_status_row.set_subtitle(t("ssot_applying", "Застосування еталонних налаштувань SSOT..."))
+        self.diag_status_row.set_subtitle(t("ssot_applying", "Applying canonical SSOT configuration..."))
 
         def _worker():
             try:
@@ -1335,13 +1335,13 @@ class MacStylingWindow(Adw.ApplicationWindow):
             def _update_ui():
                 self.restore_btn.set_sensitive(True)
                 if is_ok:
-                    self.diag_status_row.set_subtitle(t("ssot_success", "Оформлення успішно відновлено до еталону SSOT!"))
+                    self.diag_status_row.set_subtitle(t("ssot_success", "Styling successfully restored to SSOT baseline!"))
                     self.diag_status_icon.set_from_icon_name("emblem-ok-symbolic")
-                    self._show_info_dialog(t("ssot_restored_title", "Відновлення оформлення"), t("ssot_restored_body", "Оформлення macW1Y успішно відновлено до канонічного еталону SSOT!\nВсі налаштування GTK, Shell, розширень та іконок синхронізовано."))
+                    self._show_info_dialog(t("ssot_restored_title", "Restoration Complete"), t("ssot_restored_body", "macW1Y styling has been successfully restored to the canonical SSOT baseline!\nAll GTK, Shell, extensions, and icon settings are synchronized."))
                 else:
-                    self.diag_status_row.set_subtitle(t("ssot_error", "Помилка під час відновлення оформлення"))
+                    self.diag_status_row.set_subtitle(t("ssot_error", "Error restoring SSOT configuration"))
                     self.diag_status_icon.set_from_icon_name("dialog-error-symbolic")
-                    self._show_report_dialog(t("ssot_error", "Помилка відновлення"), output)
+                    self._show_report_dialog(t("ssot_error", "Error restoring SSOT configuration"), output)
 
             GLib.idle_add(_update_ui)
 
@@ -1367,14 +1367,14 @@ class MacStylingWindow(Adw.ApplicationWindow):
 
         scrolled.set_child(tv)
         dialog.set_extra_child(scrolled)
-        dialog.add_response("close", t("close", "Закрити"))
+        dialog.add_response("close", t("close", "Close"))
         dialog.set_default_response("close")
         dialog.set_close_response("close")
         dialog.present(self)
 
     def _show_info_dialog(self, title, message):
         dialog = Adw.AlertDialog.new(title, message)
-        dialog.add_response("ok", t("ok", "Гаразд"))
+        dialog.add_response("ok", t("ok", "OK"))
         dialog.set_default_response("ok")
         dialog.set_close_response("ok")
         dialog.present(self)

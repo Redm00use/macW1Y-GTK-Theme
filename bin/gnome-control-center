@@ -25,6 +25,17 @@ if [ ! -d "$LOC_DIR" ]; then
     fi
 fi
 
+# Not every locale ships every panel: use the English file instead of a missing one.
+panel_ui() {
+    if [ -f "$LOC_DIR/$1" ]; then
+        printf '%s' "$LOC_DIR/$1"
+    elif [ -f "$OVERLAY_DIR/locales/en/$1" ]; then
+        printf '%s' "$OVERLAY_DIR/locales/en/$1"
+    else
+        printf '%s' "$OVERLAY_DIR/$1"
+    fi
+}
+
 GCC_BIN="/usr/bin/gnome-control-center"
 [ ! -x "$GCC_BIN" ] && [ -x "/usr/bin/gnome-control-center.orig" ] && GCC_BIN="/usr/bin/gnome-control-center.orig"
 
@@ -43,9 +54,9 @@ if [ -z "$GCC_MAJOR" ] && [ -x "$GCC_BIN" ]; then
 fi
 
 if [ -n "$GCC_MAJOR" ] && [ "$GCC_MAJOR" -ge 51 ] 2>/dev/null; then
-    export G_RESOURCE_OVERLAYS="/org/gnome/Settings/gtk/cc-window.ui=$LOC_DIR/cc-window.ui:/org/gnome/control-center/power/cc-power-panel.ui=$LOC_DIR/cc-power-panel.ui:/org/gnome/control-center/mouse/cc-mouse-panel.ui=$LOC_DIR/cc-mouse-panel.ui:/org/gnome/control-center/background/cc-background-panel.ui=$LOC_DIR/cc-background-panel.ui:/org/gnome/control-center/background/preview.css=$OVERLAY_DIR/preview.css"
+    export G_RESOURCE_OVERLAYS="/org/gnome/Settings/gtk/cc-window.ui=$(panel_ui cc-window.ui):/org/gnome/control-center/power/cc-power-panel.ui=$(panel_ui cc-power-panel.ui):/org/gnome/control-center/mouse/cc-mouse-panel.ui=$(panel_ui cc-mouse-panel.ui):/org/gnome/control-center/background/cc-background-panel.ui=$(panel_ui cc-background-panel.ui):/org/gnome/control-center/background/preview.css=$OVERLAY_DIR/preview.css"
 else
-    export G_RESOURCE_OVERLAYS="/org/gnome/Settings/gtk/cc-window.ui=$LOC_DIR/cc-window.ui:/org/gnome/control-center/system/cc-system-panel.ui=$LOC_DIR/cc-system-panel.ui:/org/gnome/control-center/power/cc-power-panel.ui=$LOC_DIR/cc-power-panel.ui:/org/gnome/control-center/mouse/cc-mouse-panel.ui=$LOC_DIR/cc-mouse-panel.ui:/org/gnome/control-center/background/cc-background-panel.ui=$LOC_DIR/cc-background-panel.ui:/org/gnome/control-center/background/preview.css=$OVERLAY_DIR/preview.css"
+    export G_RESOURCE_OVERLAYS="/org/gnome/Settings/gtk/cc-window.ui=$(panel_ui cc-window.ui):/org/gnome/control-center/system/cc-system-panel.ui=$(panel_ui cc-system-panel.ui):/org/gnome/control-center/power/cc-power-panel.ui=$(panel_ui cc-power-panel.ui):/org/gnome/control-center/mouse/cc-mouse-panel.ui=$(panel_ui cc-mouse-panel.ui):/org/gnome/control-center/background/cc-background-panel.ui=$(panel_ui cc-background-panel.ui):/org/gnome/control-center/background/preview.css=$OVERLAY_DIR/preview.css"
 fi
 
 find_mac_lib() {

@@ -3920,11 +3920,11 @@ static void on_liquid_fps_changed(GtkRange *range, gpointer user_data) {
     if (g_liquid_fps_label) {
         char buf[128];
         if (g_liquid_target_fps <= 0) {
-            g_snprintf(buf, sizeof(buf), "%s: 0 FPS (%s)", mac_tr("bench_refresh_rate", "Швидкість оновлення"), mac_tr("pause", "Пауза"));
+            g_snprintf(buf, sizeof(buf), "%s: 0 FPS (%s)", mac_tr("bench_refresh_rate", "Refresh Rate"), mac_tr("pause", "Pause"));
         } else if (g_liquid_target_fps >= 120) {
-            g_snprintf(buf, sizeof(buf), "%s: 120+ FPS (%s)", mac_tr("bench_refresh_rate", "Швидкість оновлення"), mac_tr("unlimited", "Необмежено"));
+            g_snprintf(buf, sizeof(buf), "%s: 120+ FPS (%s)", mac_tr("bench_refresh_rate", "Refresh Rate"), mac_tr("unlimited", "Unlimited"));
         } else {
-            g_snprintf(buf, sizeof(buf), "%s: %d FPS", mac_tr("bench_refresh_rate", "Швидкість оновлення"), g_liquid_target_fps);
+            g_snprintf(buf, sizeof(buf), "%s: %d FPS", mac_tr("bench_refresh_rate", "Refresh Rate"), g_liquid_target_fps);
         }
         gtk_label_set_text(GTK_LABEL(g_liquid_fps_label), buf);
     }
@@ -3940,7 +3940,7 @@ static void on_liquid_count_changed(GtkRange *range, gpointer user_data) {
     if (g_liquid_element_count > MAX_BENCHMARK_ELEMENTS) g_liquid_element_count = MAX_BENCHMARK_ELEMENTS;
     if (g_liquid_count_label) {
         char buf[128];
-        g_snprintf(buf, sizeof(buf), "%s: %d", mac_tr("bench_element_count", "Кількість скляних елементів"), g_liquid_element_count);
+        g_snprintf(buf, sizeof(buf), "%s: %d", mac_tr("bench_element_count", "Glass Elements"), g_liquid_element_count);
         gtk_label_set_text(GTK_LABEL(g_liquid_count_label), buf);
     }
     if (g_liquid_preview_w) {
@@ -3993,7 +3993,7 @@ static GtkWidget *create_liquid_benchmark_panel(void) {
     GtkWidget *header_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
     GtkWidget *title_lbl = gtk_label_new(NULL);
     char title_markup[256];
-    g_snprintf(title_markup, sizeof(title_markup), "<b>%s</b>", mac_tr("bench_glass_title", "Бенчмарк шейдера Liquid Glass"));
+    g_snprintf(title_markup, sizeof(title_markup), "<b>%s</b>", mac_tr("bench_glass_title", "Liquid Glass Shader Benchmark"));
     gtk_label_set_markup(GTK_LABEL(title_lbl), title_markup);
     gtk_widget_set_hexpand(title_lbl, TRUE);
     gtk_label_set_xalign(GTK_LABEL(title_lbl), 0.0);
@@ -4007,7 +4007,7 @@ static GtkWidget *create_liquid_benchmark_panel(void) {
     GtkWidget *fps_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     GtkWidget *fps_top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     char init_fps_str[128];
-    g_snprintf(init_fps_str, sizeof(init_fps_str), "%s: 60 FPS", mac_tr("bench_refresh_rate", "Швидкість оновлення"));
+    g_snprintf(init_fps_str, sizeof(init_fps_str), "%s: 60 FPS", mac_tr("bench_refresh_rate", "Refresh Rate"));
     g_liquid_fps_label = gtk_label_new(init_fps_str);
     gtk_widget_set_hexpand(g_liquid_fps_label, TRUE);
     gtk_label_set_xalign(GTK_LABEL(g_liquid_fps_label), 0.0);
@@ -4018,7 +4018,7 @@ static GtkWidget *create_liquid_benchmark_panel(void) {
     gtk_scale_set_draw_value(GTK_SCALE(g_liquid_fps_scale), TRUE);
     gtk_scale_set_value_pos(GTK_SCALE(g_liquid_fps_scale), GTK_POS_RIGHT);
     char pause_mark[64];
-    g_snprintf(pause_mark, sizeof(pause_mark), "0 (%s)", mac_tr("pause", "Пауза"));
+    g_snprintf(pause_mark, sizeof(pause_mark), "0 (%s)", mac_tr("pause", "Pause"));
     gtk_scale_add_mark(GTK_SCALE(g_liquid_fps_scale), 0.0, GTK_POS_BOTTOM, pause_mark);
     gtk_scale_add_mark(GTK_SCALE(g_liquid_fps_scale), 30.0, GTK_POS_BOTTOM, "30");
     gtk_scale_add_mark(GTK_SCALE(g_liquid_fps_scale), 60.0, GTK_POS_BOTTOM, "60");
@@ -4034,7 +4034,7 @@ static GtkWidget *create_liquid_benchmark_panel(void) {
     GtkWidget *cnt_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     GtkWidget *cnt_top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     char init_cnt_str[128];
-    g_snprintf(init_cnt_str, sizeof(init_cnt_str), "%s: 1", mac_tr("bench_element_count", "Кількість скляних елементів"));
+    g_snprintf(init_cnt_str, sizeof(init_cnt_str), "%s: 1", mac_tr("bench_element_count", "Glass Elements"));
     g_liquid_count_label = gtk_label_new(init_cnt_str);
     gtk_widget_set_hexpand(g_liquid_count_label, TRUE);
     gtk_label_set_xalign(GTK_LABEL(g_liquid_count_label), 0.0);
@@ -4057,7 +4057,7 @@ static GtkWidget *create_liquid_benchmark_panel(void) {
 
     GtkWidget *hint_lbl = gtk_label_new(NULL);
     char hint_markup[512];
-    g_snprintf(hint_markup, sizeof(hint_markup), "<span size=\"small\" alpha=\"65%%\">%s</span>", mac_tr("bench_hint", "Підказка: натисніть ПКМ по полю передогляду ще раз, щоб приховати або показати бенчмарк."));
+    g_snprintf(hint_markup, sizeof(hint_markup), "<span size=\"small\" alpha=\"65%%\">%s</span>", mac_tr("bench_hint", "Hint: right-click on the preview area again to hide or show the benchmark."));
     gtk_label_set_markup(GTK_LABEL(hint_lbl), hint_markup);
     gtk_label_set_wrap(GTK_LABEL(hint_lbl), TRUE);
     gtk_label_set_xalign(GTK_LABEL(hint_lbl), 0.0);
@@ -4178,9 +4178,9 @@ static void liquid_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int widt
     }
 
     const char *shape_names[] = {
-        mac_tr("shape_rect", "Заокруглений прямокутник"),
-        mac_tr("shape_circle", "Коло"),
-        mac_tr("shape_capsule", "Капсула")
+        mac_tr("shape_rect", "Rounded Rectangle"),
+        mac_tr("shape_circle", "Circle"),
+        mac_tr("shape_capsule", "Capsule")
     };
     int shape_idx = CLAMP(state.liquid_shape, 0, 2);
     char badge_text[128];
@@ -4208,8 +4208,8 @@ static void liquid_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int widt
     cairo_show_text(cr, badge_text);
 
     char fps_badge[96];
-    const char *pause_str = mac_tr("pause", "Пауза");
-    const char *elem_str = mac_tr("elements_short", "ел.");
+    const char *pause_str = mac_tr("pause", "Pause");
+    const char *elem_str = mac_tr("elements_short", "elems");
     if (g_liquid_target_fps <= 0) {
         g_snprintf(fps_badge, sizeof(fps_badge), "0.0 FPS (%s) • Liquid Glass",
                    pause_str);
@@ -4392,7 +4392,7 @@ static void menubar_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int wid
     const char *txt_view = mac_tr("view", "View");
     const char *txt_window = mac_tr("window", "Window");
     const char *loc = mac_get_locale();
-    const char *txt_clock = (loc && g_str_has_prefix(loc, "uk")) ? "Пн 2 лис 14:28"
+    const char *txt_clock = (loc && (g_str_has_prefix(loc, "uk") || g_str_has_prefix(loc, "ru"))) ? mac_tr("preview_menubar_clock", "Mon Nov 2 2:28 PM")
                           : ((loc && g_str_has_prefix(loc, "es")) ? "Lun 2 nov 14:28" : "Mon Nov 2 2:28 PM");
 
     cairo_select_font_face(cr, "default", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
@@ -7568,7 +7568,7 @@ void on_run_diagnostics_clicked(void *widget, gpointer data) {
 void on_restore_theme_clicked(void *widget, gpointer data) {
     (void)widget; (void)data;
     char *cmd = g_strdup_printf("/bin/bash -c '/usr/local/bin/mac-apply-theme && notify-send -i preferences-desktop-theme \"macW1Y\" \"%s\"'",
-                                mac_tr("ssot_restored_notification", "Оформлення успішно відновлено до еталону SSOT!"));
+                                mac_tr("ssot_restored_notification", "SSOT styling restored successfully"));
     g_spawn_command_line_async(cmd, NULL);
     g_free(cmd);
 }
@@ -7582,13 +7582,13 @@ static void update_game_mode_ui_for_profile(const char *profile) {
     adw_switch_row_set_active(g_game_mode_switch_w, is_perf);
     if (is_perf) {
         adw_action_row_set_subtitle(ADW_ACTION_ROW(g_game_mode_switch_w),
-            mac_tr("power_performance_desc", "Швидкодія: Р-ядра (0-7) закріплено за іграми • Е-ядра (8-11) для фонових задач ОС"));
+            mac_tr("power_performance_desc", "High performance and power usage"));
     } else if (g_strcmp0(profile, "power-saver") == 0) {
         adw_action_row_set_subtitle(ADW_ACTION_ROW(g_game_mode_switch_w),
-            mac_tr("power_saver_desc", "Заощадження: знижена частота ядер, тихий режим"));
+            mac_tr("power_saver_desc", "Reduced performance and power usage"));
     } else {
         adw_action_row_set_subtitle(ADW_ACTION_ROW(g_game_mode_switch_w),
-            mac_tr("power_balanced_desc", "Баланс: стандартна швидкодія та динамічний розподіл ядер"));
+            mac_tr("power_balanced_desc", "Standard performance and power usage"));
     }
     in_init = 0;
 }
@@ -7669,12 +7669,12 @@ void on_game_mode_changed(void *widget, void *pspec, gpointer data) {
         g_spawn_command_line_async("powerprofilesctl set performance", NULL);
         g_spawn_command_line_async("pkexec /usr/local/bin/mac-gamemode on", NULL);
         adw_action_row_set_subtitle(ADW_ACTION_ROW(widget),
-            mac_tr("power_performance_desc", "Швидкодія: Р-ядра (0-7) закріплено за іграми • Е-ядра (8-11) для фонових задач ОС"));
+            mac_tr("power_performance_desc", "High performance and power usage"));
     } else {
         g_spawn_command_line_async("powerprofilesctl set balanced", NULL);
         g_spawn_command_line_async("pkexec /usr/local/bin/mac-gamemode off", NULL);
         adw_action_row_set_subtitle(ADW_ACTION_ROW(widget),
-            mac_tr("power_balanced_desc", "Баланс: стандартна швидкодія та динамічний розподіл ядер"));
+            mac_tr("power_balanced_desc", "Standard performance and power usage"));
     }
 }
 
@@ -8429,7 +8429,7 @@ static GtkWidget *create_fan_control_card(int profile_idx, gboolean is_gpu) {
     gtk_box_append(GTK_BOX(header_box), icon);
 
     GtkWidget *title_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
-    GtkWidget *title_lbl = gtk_label_new(is_gpu ? mac_tr("fan_gpu", "Вентилятор відеокарти (GPU)") : mac_tr("fan_cpu", "Вентилятор процесора (ЦП)"));
+    GtkWidget *title_lbl = gtk_label_new(is_gpu ? mac_tr("fan_gpu", "Graphics Fan (GPU)") : mac_tr("fan_cpu", "Processor Fan (CPU)"));
     gtk_label_set_xalign(GTK_LABEL(title_lbl), 0.0);
     gtk_widget_add_css_class(title_lbl, "fan-card-title");
 
@@ -8439,7 +8439,7 @@ static GtkWidget *create_fan_control_card(int profile_idx, gboolean is_gpu) {
         const char *rpm_fmt = mac_tr("fan_auto_rpm_fmt", "Auto speed adjustment • %d RPM");
         snprintf(sub_text, sizeof(sub_text), rpm_fmt, rpm);
     } else {
-        snprintf(sub_text, sizeof(sub_text), "%s", mac_tr("fan_dynamic_range", "Динамічний діапазон авторегулювання швидкості"));
+        snprintf(sub_text, sizeof(sub_text), "%s", mac_tr("fan_dynamic_range", "Dynamic auto speed adjustment range"));
     }
     GtkWidget *sub_lbl = gtk_label_new(sub_text);
     gtk_label_set_xalign(GTK_LABEL(sub_lbl), 0.0);
@@ -8503,14 +8503,14 @@ static GtkWidget *create_fan_control_card(int profile_idx, gboolean is_gpu) {
     gtk_widget_set_margin_end(labels_box, 12);
     gtk_widget_set_margin_top(labels_box, -4);
 
-    GtkWidget *min_lbl = gtk_label_new(mac_tr("fan_min_threshold", "Мін: тихий поріг"));
+    GtkWidget *min_lbl = gtk_label_new(mac_tr("fan_min_threshold", "Min: quiet threshold"));
     gtk_label_set_xalign(GTK_LABEL(min_lbl), 0.0);
     gtk_widget_add_css_class(min_lbl, "dim-label");
     gtk_widget_add_css_class(min_lbl, "caption");
     gtk_widget_set_hexpand(min_lbl, TRUE);
     gtk_box_append(GTK_BOX(labels_box), min_lbl);
 
-    GtkWidget *max_lbl = gtk_label_new(mac_tr("fan_max_threshold", "Макс: пікове навантаження"));
+    GtkWidget *max_lbl = gtk_label_new(mac_tr("fan_max_threshold", "Max: peak load"));
     gtk_label_set_xalign(GTK_LABEL(max_lbl), 1.0);
     gtk_widget_add_css_class(max_lbl, "dim-label");
     gtk_widget_add_css_class(max_lbl, "caption");
@@ -8575,7 +8575,7 @@ static GtkWidget *create_fan_subrow_for_profile(int profile_idx) {
     }
 
     if (!g_has_cpu_fan && !g_has_gpu_fan) {
-        GtkWidget *no_fans_lbl = gtk_label_new(mac_tr("no_fans_detected", "У пристрої не виявлено керованих вентиляторів"));
+        GtkWidget *no_fans_lbl = gtk_label_new(mac_tr("no_fans_detected", "No controllable fans detected in device"));
         gtk_widget_add_css_class(no_fans_lbl, "dim-label");
         gtk_box_append(GTK_BOX(container), no_fans_lbl);
     }
@@ -8608,9 +8608,11 @@ static int get_row_sort_key(GtkListBoxRow *row) {
     } else if (ADW_IS_PREFERENCES_ROW(row)) {
         const char *title = adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row));
         if (title) {
-            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія")) {
+            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія") ||
+                strstr(title, "роизводительность")) {
                 profile_val = 0;
-            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження")) {
+            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження") ||
+                       strstr(title, "нергосбережени") || strstr(title, "кономи")) {
                 profile_val = 2;
             } else {
                 profile_val = 1;
@@ -8943,9 +8945,11 @@ static gboolean attach_fan_subrow_idle(gpointer user_data) {
     } else if (ADW_IS_PREFERENCES_ROW(row)) {
         const char *title = adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row));
         if (title) {
-            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія")) {
+            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія") ||
+                strstr(title, "роизводительность")) {
                 profile_idx = 0;
-            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження")) {
+            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження") ||
+                       strstr(title, "нергосбережени") || strstr(title, "кономи")) {
                 profile_idx = 2;
             } else {
                 profile_idx = 1;
@@ -9207,6 +9211,7 @@ static void hide_title_labels(GtkWidget *widget)
     if (GTK_IS_LABEL(widget)) {
         const char *txt = gtk_label_get_text(GTK_LABEL(widget));
         if (txt && (g_str_has_prefix(txt, "Парам") ||
+                    g_str_equal(txt, "Настройки") ||
                     g_str_equal(txt, "Settings") ||
                     g_str_equal(txt, "Paramètres") ||
                     g_str_equal(txt, "Einstellungen"))) {
@@ -9225,14 +9230,14 @@ static void find_buttons_in_settings_sidebar(GtkWidget *widget, GtkWidget **sear
         const char *icon = gtk_button_get_icon_name(GTK_BUTTON(widget));
         const char *tooltip = gtk_widget_get_tooltip_text(widget);
         if (g_strcmp0(icon, "edit-find-symbolic") == 0 ||
-            (tooltip && (g_str_equal(tooltip, "Search") || g_str_equal(tooltip, "Пошук")))) {
+            (tooltip && (g_str_equal(tooltip, "Search") || g_str_equal(tooltip, "Пошук") || g_str_equal(tooltip, "Поиск")))) {
             *search_btn = widget;
         }
     } else if (GTK_IS_MENU_BUTTON(widget)) {
         const char *icon = gtk_menu_button_get_icon_name(GTK_MENU_BUTTON(widget));
         const char *tooltip = gtk_widget_get_tooltip_text(widget);
         if (g_strcmp0(icon, "open-menu-symbolic") == 0 ||
-            (tooltip && (g_str_equal(tooltip, "Main Menu") || g_str_equal(tooltip, "Головне меню")))) {
+            (tooltip && (g_str_equal(tooltip, "Main Menu") || g_str_equal(tooltip, "Головне меню") || g_str_equal(tooltip, "Главное меню")))) {
             *menu_btn = widget;
         }
     }
@@ -10481,7 +10486,7 @@ static GtkWidget *get_mac_styling_page(void)
         if (mac_styling_page) {
             g_object_ref(mac_styling_page);
             if (ADW_IS_NAVIGATION_PAGE(mac_styling_page)) {
-                adw_navigation_page_set_title(ADW_NAVIGATION_PAGE(mac_styling_page), mac_tr("mac_styling", "Mac стилізація"));
+                adw_navigation_page_set_title(ADW_NAVIGATION_PAGE(mac_styling_page), mac_tr("mac_styling", "Mac Styling"));
             }
             reorder_group_previews_to_top(mac_styling_page);
             update_mac_styling_tint_labels(mac_styling_page, mac_is_light_mode());
@@ -10887,10 +10892,13 @@ G_MODULE_EXPORT void on_open_screenshots_folder_clicked(void *widget, gpointer d
     char *dir = NULL;
     if (pics) {
         dir = g_build_filename(pics, "Screenshots", NULL);
-        if (!g_file_test(dir, G_FILE_TEST_EXISTS) && home) {
-            char *uk_dir = g_build_filename(pics, "Знімки екрана", NULL);
-            if (g_file_test(uk_dir, G_FILE_TEST_EXISTS)) { g_free(dir); dir = uk_dir; }
-            else g_free(uk_dir);
+        if (!g_file_test(dir, G_FILE_TEST_EXISTS)) {
+            const char *localized[] = {"Знімки екрана", "Снимки экрана"};
+            for (guint i = 0; i < G_N_ELEMENTS(localized); i++) {
+                char *candidate = g_build_filename(pics, localized[i], NULL);
+                if (g_file_test(candidate, G_FILE_TEST_EXISTS)) { g_free(dir); dir = candidate; break; }
+                g_free(candidate);
+            }
         }
     } else if (home) {
         dir = g_build_filename(home, "Pictures", "Screenshots", NULL);
@@ -10913,9 +10921,12 @@ G_MODULE_EXPORT void on_open_screencasts_folder_clicked(void *widget, gpointer d
     if (vids) {
         dir = g_build_filename(vids, "Screencasts", NULL);
         if (!g_file_test(dir, G_FILE_TEST_EXISTS)) {
-            char *uk_dir = g_build_filename(vids, "Трансляції з екрана", NULL);
-            if (g_file_test(uk_dir, G_FILE_TEST_EXISTS)) { g_free(dir); dir = uk_dir; }
-            else g_free(uk_dir);
+            const char *localized[] = {"Трансляції з екрана", "Записи экрана"};
+            for (guint i = 0; i < G_N_ELEMENTS(localized); i++) {
+                char *candidate = g_build_filename(vids, localized[i], NULL);
+                if (g_file_test(candidate, G_FILE_TEST_EXISTS)) { g_free(dir); dir = candidate; break; }
+                g_free(candidate);
+            }
         }
     } else if (home) {
         dir = g_build_filename(home, "Videos", "Screencasts", NULL);
@@ -13052,7 +13063,7 @@ static GtkListBoxRow *create_account_row(AdwNavigationSplitView *split_view) {
     gtk_widget_add_css_class(name_lbl, "account-title");
     gtk_box_append(GTK_BOX(tbox), name_lbl);
 
-    GtkWidget *sub_lbl = gtk_label_new(mac_tr("system_account", "Акаунт"));
+    GtkWidget *sub_lbl = gtk_label_new(mac_tr("system_account", "Account"));
     gtk_label_set_xalign(GTK_LABEL(sub_lbl), 0.0);
     gtk_widget_add_css_class(sub_lbl, "account-subtitle");
     gtk_box_append(GTK_BOX(tbox), sub_lbl);
@@ -13273,60 +13284,60 @@ static const char *get_panel_icon_name(const char *id) {
 }
 
 static const char *get_panel_title_fallback(const char *id) {
-    if (!id) return mac_tr("cc_panel_general", "Основні");
-    if (g_strcmp0(id, "mac-update") == 0) return "Оновлення macW1Y";
-    if (g_strcmp0(id, "system") == 0) return mac_tr("cc_panel_general", "Основні");
+    if (!id) return mac_tr("cc_panel_general", "General");
+    if (g_strcmp0(id, "mac-update") == 0) return mac_tr("upd_title", "macW1Y Update");
+    if (g_strcmp0(id, "system") == 0) return mac_tr("cc_panel_general", "General");
     if (g_strcmp0(id, "wifi") == 0) return mac_tr("wifi", "Wi-Fi");
     if (g_strcmp0(id, "bluetooth") == 0) return mac_tr("bluetooth", "Bluetooth");
-    if (g_strcmp0(id, "network") == 0) return mac_tr("cc_panel_network", "Мережа");
-    if (g_strcmp0(id, "display") == 0) return mac_tr("display", "Дисплеї");
-    if (g_strcmp0(id, "sound") == 0) return mac_tr("sound", "Звук");
-    if (g_strcmp0(id, "power") == 0) return mac_tr("power", "Живлення");
-    if (g_strcmp0(id, "background") == 0) return mac_tr("cc_panel_wallpaper", "Шпалери");
-    if (g_strcmp0(id, "ubuntu") == 0) return mac_tr("cc_panel_appearance", "Вигляд");
-    if (g_strcmp0(id, "widgets") == 0) return mac_tr("widgets", "Віджети");
-    if (g_strcmp0(id, "multitasking") == 0) return mac_tr("multitasking", "Багатозадачність");
-    if (g_strcmp0(id, "notifications") == 0) return mac_tr("notifications", "Сповіщення");
-    if (g_strcmp0(id, "search") == 0) return mac_tr("search", "Пошук");
-    if (g_strcmp0(id, "mouse") == 0) return mac_tr("cc_panel_mouse", "Миша");
-    if (g_strcmp0(id, "keyboard") == 0) return mac_tr("cc_panel_keyboard", "Клавіатура");
-    if (g_strcmp0(id, "printers") == 0) return mac_tr("cc_panel_printers", "Принтери");
-    if (g_strcmp0(id, "privacy") == 0) return mac_tr("privacy", "Конфіденційність");
-    if (g_strcmp0(id, "universal-access") == 0) return mac_tr("cc_panel_accessibility", "Універсальний доступ");
-    if (g_strcmp0(id, "color") == 0) return mac_tr("cc_panel_color", "Колір");
-    if (g_strcmp0(id, "online-accounts") == 0) return mac_tr("cc_panel_accounts", "Облікові записи");
-    if (g_strcmp0(id, "sharing") == 0) return mac_tr("cc_panel_sharing", "Спільний доступ");
-    if (g_strcmp0(id, "applications") == 0) return mac_tr("apps", "Програми");
-    if (g_strcmp0(id, "mac-styling") == 0) return mac_tr("mac_styling", "Mac стилізація");
-    return mac_tr("settings", "Параметри");
+    if (g_strcmp0(id, "network") == 0) return mac_tr("cc_panel_network", "Network");
+    if (g_strcmp0(id, "display") == 0) return mac_tr("display", "Display");
+    if (g_strcmp0(id, "sound") == 0) return mac_tr("sound", "Sound");
+    if (g_strcmp0(id, "power") == 0) return mac_tr("power", "Power");
+    if (g_strcmp0(id, "background") == 0) return mac_tr("cc_panel_wallpaper", "Wallpaper");
+    if (g_strcmp0(id, "ubuntu") == 0) return mac_tr("cc_panel_appearance", "Appearance");
+    if (g_strcmp0(id, "widgets") == 0) return mac_tr("widgets", "Widgets");
+    if (g_strcmp0(id, "multitasking") == 0) return mac_tr("multitasking", "Multitasking");
+    if (g_strcmp0(id, "notifications") == 0) return mac_tr("notifications", "Notifications");
+    if (g_strcmp0(id, "search") == 0) return mac_tr("search", "Search");
+    if (g_strcmp0(id, "mouse") == 0) return mac_tr("cc_panel_mouse", "Mouse");
+    if (g_strcmp0(id, "keyboard") == 0) return mac_tr("cc_panel_keyboard", "Keyboard");
+    if (g_strcmp0(id, "printers") == 0) return mac_tr("cc_panel_printers", "Printers");
+    if (g_strcmp0(id, "privacy") == 0) return mac_tr("privacy", "Privacy");
+    if (g_strcmp0(id, "universal-access") == 0) return mac_tr("cc_panel_accessibility", "Accessibility");
+    if (g_strcmp0(id, "color") == 0) return mac_tr("cc_panel_color", "Color");
+    if (g_strcmp0(id, "online-accounts") == 0) return mac_tr("cc_panel_accounts", "Internet Accounts");
+    if (g_strcmp0(id, "sharing") == 0) return mac_tr("cc_panel_sharing", "Sharing");
+    if (g_strcmp0(id, "applications") == 0) return mac_tr("apps", "Apps");
+    if (g_strcmp0(id, "mac-styling") == 0) return mac_tr("mac_styling", "Mac Styling");
+    return mac_tr("settings", "Settings");
 }
 
 static const char *get_panel_description(const char *id) {
-    if (!id) return mac_tr("cc_desc_system", "Налаштуйте основні параметри Mac, такі як оновлення ПЗ, мова пристрою та AirDrop.");
-    if (g_strcmp0(id, "system") == 0) return mac_tr("cc_desc_system", "Налаштуйте основні параметри Mac, такі як оновлення ПЗ, мова пристрою та AirDrop.");
-    if (g_strcmp0(id, "wifi") == 0) return mac_tr("cc_desc_wifi", "Підключення до бездротових мереж, налаштування відомих точок доступу та безпеки.");
-    if (g_strcmp0(id, "bluetooth") == 0) return mac_tr("cc_desc_bluetooth", "Підключення бездротових аксесуарів, мишей, клавіатур та навушників.");
-    if (g_strcmp0(id, "network") == 0) return mac_tr("cc_desc_network", "Налаштування дротових мережевих адаптерів, проксі-серверів та VPN.");
-    if (g_strcmp0(id, "display") == 0) return mac_tr("cc_desc_display", "Роздільна здатність, масштабування екрана, частота оновлення та колірні профілі.");
-    if (g_strcmp0(id, "sound") == 0) return mac_tr("cc_desc_sound", "Гучність системи, вибір вихідних динаміків, мікрофонів та звукових ефектів.");
-    if (g_strcmp0(id, "power") == 0) return mac_tr("cc_desc_power", "Режими енергоспоживання, криві вентиляторів та стан акумулятора.");
-    if (g_strcmp0(id, "background") == 0) return mac_tr("cc_desc_background", "Вибір зображення робочого столу, динамічні шпалери та кольори.");
-    if (g_strcmp0(id, "ubuntu") == 0) return mac_tr("cc_desc_ubuntu", "Світле та темне оформлення, акцентні кольори, розмір значків та стиль інтерфейсу.");
-    if (g_strcmp0(id, "widgets") == 0) return mac_tr("cc_desc_widgets", "Налаштування розміщення, стилю та параметрів віджетів робочого столу.");
-    if (g_strcmp0(id, "multitasking") == 0) return mac_tr("cc_desc_multitasking", "Гарячі кути, поведінка вікон, робочі простори та багатозадачність.");
-    if (g_strcmp0(id, "notifications") == 0) return mac_tr("cc_desc_notifications", "Керування сповіщеннями від програм, банерами та режимом не турбувати.");
-    if (g_strcmp0(id, "search") == 0) return mac_tr("cc_desc_search", "Джерела пошуку Spotlight, індексація файлів та швидкі команди.");
-    if (g_strcmp0(id, "mouse") == 0) return mac_tr("cc_desc_mouse", "Швидкість курсора, природне прокручування, жести трекпада та дотик.");
-    if (g_strcmp0(id, "keyboard") == 0) return mac_tr("cc_desc_keyboard", "Джерела введення, комбінації клавіш, швидкість повторення та розкладки.");
-    if (g_strcmp0(id, "printers") == 0) return mac_tr("cc_desc_printers", "Підключення принтерів, черги друку та сканери.");
-    if (g_strcmp0(id, "privacy") == 0) return mac_tr("cc_desc_privacy", "Дозволи для програм, доступ до камери, мікрофона, геопозиції та захист даних.");
-    if (g_strcmp0(id, "universal-access") == 0) return mac_tr("cc_desc_accessibility", "Спеціальні можливості: збільшення, контрастність, екранний диктор і слух.");
-    if (g_strcmp0(id, "color") == 0) return mac_tr("cc_desc_color", "Колірні профілі монітора та калібрування дисплея.");
-    if (g_strcmp0(id, "online-accounts") == 0) return mac_tr("cc_desc_accounts", "Підключення хмарних сервісів, пошти, контактів та календарів.");
-    if (g_strcmp0(id, "sharing") == 0) return mac_tr("cc_desc_sharing", "Спільний доступ до файлів, віддалене керування та медіасервер.");
-    if (g_strcmp0(id, "applications") == 0) return mac_tr("cc_desc_applications", "Типові програми, дозволи та керування встановленими додатками.");
-    if (g_strcmp0(id, "mac-styling") == 0) return mac_tr("cc_desc_mac_styling", "Налаштування розмиття скла Liquid Glass, прозорості та тіней системи.");
-    return mac_tr("cc_desc_default", "Керування системними параметрами та персоналізацією пристрою.");
+    if (!id) return mac_tr("cc_desc_system", "Manage general Mac settings such as software updates, device language, and AirDrop.");
+    if (g_strcmp0(id, "system") == 0) return mac_tr("cc_desc_system", "Manage general Mac settings such as software updates, device language, and AirDrop.");
+    if (g_strcmp0(id, "wifi") == 0) return mac_tr("cc_desc_wifi", "Connect to wireless networks, manage known access points, and configure Wi-Fi security.");
+    if (g_strcmp0(id, "bluetooth") == 0) return mac_tr("cc_desc_bluetooth", "Connect wireless accessories, mice, keyboards, and headphones.");
+    if (g_strcmp0(id, "network") == 0) return mac_tr("cc_desc_network", "Configure wired network adapters, proxy servers, and VPN connections.");
+    if (g_strcmp0(id, "display") == 0) return mac_tr("cc_desc_display", "Screen resolution, scaling, refresh rate, and color profiles.");
+    if (g_strcmp0(id, "sound") == 0) return mac_tr("cc_desc_sound", "System volume, output speakers, microphones, and sound effects.");
+    if (g_strcmp0(id, "power") == 0) return mac_tr("cc_desc_power", "Power modes, fan curves, and battery health.");
+    if (g_strcmp0(id, "background") == 0) return mac_tr("cc_desc_background", "Choose desktop wallpaper, dynamic backgrounds, and solid colors.");
+    if (g_strcmp0(id, "ubuntu") == 0) return mac_tr("cc_desc_ubuntu", "Light and dark modes, accent colors, icon size, and interface style.");
+    if (g_strcmp0(id, "widgets") == 0) return mac_tr("cc_desc_widgets", "Configure layout, appearance, and behavior of desktop widgets.");
+    if (g_strcmp0(id, "multitasking") == 0) return mac_tr("cc_desc_multitasking", "Hot corners, window behavior, workspaces, and multitasking.");
+    if (g_strcmp0(id, "notifications") == 0) return mac_tr("cc_desc_notifications", "Manage app notifications, banners, and Do Not Disturb mode.");
+    if (g_strcmp0(id, "search") == 0) return mac_tr("cc_desc_search", "Spotlight search sources, file indexing, and quick results.");
+    if (g_strcmp0(id, "mouse") == 0) return mac_tr("cc_desc_mouse", "Pointer speed, natural scrolling, trackpad gestures, and tap-to-click.");
+    if (g_strcmp0(id, "keyboard") == 0) return mac_tr("cc_desc_keyboard", "Input sources, keyboard shortcuts, key repeat rate, and layouts.");
+    if (g_strcmp0(id, "printers") == 0) return mac_tr("cc_desc_printers", "Connect printers, manage print queues, and configure scanners.");
+    if (g_strcmp0(id, "privacy") == 0) return mac_tr("cc_desc_privacy", "App permissions, camera, microphone, location access, and security.");
+    if (g_strcmp0(id, "universal-access") == 0) return mac_tr("cc_desc_accessibility", "Accessibility options: zoom, contrast, screen reader, and hearing.");
+    if (g_strcmp0(id, "color") == 0) return mac_tr("cc_desc_color", "Monitor color profiles and display color calibration.");
+    if (g_strcmp0(id, "online-accounts") == 0) return mac_tr("cc_desc_accounts", "Connect cloud services, email, contacts, and calendars.");
+    if (g_strcmp0(id, "sharing") == 0) return mac_tr("cc_desc_sharing", "File sharing, remote management, and media server.");
+    if (g_strcmp0(id, "applications") == 0) return mac_tr("cc_desc_applications", "Default apps, permissions, and installed application management.");
+    if (g_strcmp0(id, "mac-styling") == 0) return mac_tr("cc_desc_mac_styling", "Liquid Glass blur, translucency, and system drop shadow settings.");
+    return mac_tr("cc_desc_default", "Manage system preferences and device personalization.");
 }
 
 static const char *get_panel_id_from_widget(GtkWidget *widget) {
@@ -13614,7 +13625,7 @@ static void polish_background_panel(GtkWidget *widget) {
         gtk_label_set_text(GTK_LABEL(widget), mac_tr("light", "Light"));
     } else if (GTK_IS_LABEL(widget)) {
         const char *txt = gtk_label_get_text(GTK_LABEL(widget));
-        if (txt && (g_strcmp0(txt, "Типово") == 0 || g_strcmp0(txt, "_Типово") == 0 || g_strcmp0(txt, "Default") == 0 || g_strcmp0(txt, "Predeterminado") == 0)) {
+        if (txt && (g_strcmp0(txt, "Типово") == 0 || g_strcmp0(txt, "_Типово") == 0 || g_strcmp0(txt, "По умолчанию") == 0 || g_strcmp0(txt, "_По умолчанию") == 0 || g_strcmp0(txt, "Default") == 0 || g_strcmp0(txt, "Predeterminado") == 0)) {
             gtk_label_set_text(GTK_LABEL(widget), mac_tr("light", "Light"));
         }
     }
@@ -13858,7 +13869,7 @@ static const char *get_active_sidebar_panel_title(AdwNavigationSplitView *split_
     }
     g_list_free(labels);
     if (found_text && (g_strcmp0(found_text, "mac_styling") == 0 || g_strcmp0(found_text, "mac-styling") == 0)) {
-        return mac_tr("mac_styling", "Mac стилізація");
+        return mac_tr("mac_styling", "Mac Styling");
     }
     return found_text;
 }
@@ -14088,7 +14099,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             if (list_parent) {
                 GtkWidget *upd_row = adw_action_row_new();
                 gtk_widget_add_css_class(upd_row, "mac-update-sys-row");
-                adw_preferences_row_set_title(ADW_PREFERENCES_ROW(upd_row), "Оновлення macW1Y");
+                adw_preferences_row_set_title(ADW_PREFERENCES_ROW(upd_row), mac_tr("upd_title", "macW1Y Update"));
                 GtkWidget *upd_ico = gtk_image_new_from_icon_name("software-update-available-symbolic");
                 gtk_image_set_pixel_size(GTK_IMAGE(upd_ico), 16);
                 gtk_widget_add_css_class(upd_ico, "mac-update-sys-ico");
@@ -14162,7 +14173,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             gtk_widget_add_css_class(back_btn, "mac-nav-btn");
             gtk_widget_add_css_class(back_btn, "mac-nav-back");
             gtk_widget_set_size_request(back_btn, 29, 29);
-            gtk_widget_set_tooltip_text(back_btn, mac_tr("back", "Назад"));
+            gtk_widget_set_tooltip_text(back_btn, mac_tr("back", "◀ Back"));
             g_signal_connect(back_btn, "clicked", G_CALLBACK(on_mac_nav_back_clicked), split_view);
             gtk_box_append(GTK_BOX(pill), back_btn);
 
@@ -14174,7 +14185,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             gtk_widget_add_css_class(fwd_btn, "mac-nav-btn");
             gtk_widget_add_css_class(fwd_btn, "mac-nav-fwd");
             gtk_widget_set_size_request(fwd_btn, 29, 29);
-            gtk_widget_set_tooltip_text(fwd_btn, mac_tr("forward", "Вперед"));
+            gtk_widget_set_tooltip_text(fwd_btn, mac_tr("forward", "Forward"));
             g_signal_connect(fwd_btn, "clicked", G_CALLBACK(on_mac_nav_fwd_clicked), split_view);
             gtk_box_append(GTK_BOX(pill), fwd_btn);
 
@@ -14219,14 +14230,14 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             if (!header_title || !header_title[0]) {
                 const char *tag = adw_navigation_page_get_tag(vis_p);
                 if (tag) {
-                    if (g_strcmp0(tag, "about") == 0) header_title = mac_tr("about", "Про систему");
-                    else if (g_strcmp0(tag, "datetime") == 0) header_title = mac_tr("datetime", "Дата й час");
-                    else if (g_strcmp0(tag, "region") == 0) header_title = mac_tr("region", "Регіон та мова");
-                    else if (g_strcmp0(tag, "users") == 0) header_title = mac_tr("users", "Користувачі");
-                    else if (g_strcmp0(tag, "remote-desktop") == 0) header_title = mac_tr("remote_desktop", "Віддалена стільниця");
-                    else if (g_strcmp0(tag, "screenshot") == 0) header_title = mac_tr("screenshot", "Скріншот");
-                    else if (g_strcmp0(tag, "multitasking") == 0) header_title = mac_tr("multitasking", "Багатозадачність");
-                    else if (g_strcmp0(tag, "apps") == 0) header_title = mac_tr("apps", "Програми");
+                    if (g_strcmp0(tag, "about") == 0) header_title = mac_tr("about", "About");
+                    else if (g_strcmp0(tag, "datetime") == 0) header_title = mac_tr("datetime", "Date & Time");
+                    else if (g_strcmp0(tag, "region") == 0) header_title = mac_tr("region", "Region & Language");
+                    else if (g_strcmp0(tag, "users") == 0) header_title = mac_tr("users", "Users");
+                    else if (g_strcmp0(tag, "remote-desktop") == 0) header_title = mac_tr("remote_desktop", "Remote Desktop");
+                    else if (g_strcmp0(tag, "screenshot") == 0) header_title = mac_tr("screenshot", "Screenshot");
+                    else if (g_strcmp0(tag, "multitasking") == 0) header_title = mac_tr("multitasking", "Multitasking");
+                    else if (g_strcmp0(tag, "apps") == 0) header_title = mac_tr("apps", "Apps");
                 }
             }
         }
@@ -14242,9 +14253,9 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             (cur_pid && g_strcmp0(cur_pid, "mac-styling") == 0) ||
             (content_page && GTK_WIDGET(content_page) == get_mac_styling_page()) ||
             (header_title && (g_strcmp0(header_title, "mac_styling") == 0 || g_strcmp0(header_title, "mac-styling") == 0))) {
-            header_title = mac_tr("mac_styling", "Mac стилізація");
+            header_title = mac_tr("mac_styling", "Mac Styling");
         }
-        gtk_label_set_text(GTK_LABEL(title_label), (header_title && header_title[0]) ? header_title : mac_tr("settings", "Параметри"));
+        gtk_label_set_text(GTK_LABEL(title_label), (header_title && header_title[0]) ? header_title : mac_tr("settings", "Settings"));
 
 
         GList *history = g_object_get_data(G_OBJECT(split_view), "mac_panel_history");
@@ -14552,7 +14563,7 @@ static gboolean mac_fix_settings_window(gpointer user_data)
     for (GList *l = searches; l != NULL; l = l->next) {
         GtkWidget *se = GTK_WIDGET(l->data);
         if (!g_object_get_data(G_OBJECT(se), "mac_search_configured")) {
-            g_object_set(se, "placeholder-text", mac_tr("search", "Пошук"), NULL);
+            g_object_set(se, "placeholder-text", mac_tr("search", "Search"), NULL);
             g_object_set_data(G_OBJECT(se), "mac_search_configured", GINT_TO_POINTER(1));
         }
         gtk_widget_set_hexpand(se, TRUE);
@@ -14622,7 +14633,7 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             g_object_set_data(G_OBJECT(upd_srow), "is_mac_update_sidebar_row", GINT_TO_POINTER(1));
             GtkWidget *ugrid = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
             gtk_widget_set_hexpand(ugrid, TRUE);
-            GtkWidget *ulbl = gtk_label_new("Оновлення macW1Y");
+            GtkWidget *ulbl = gtk_label_new(mac_tr("upd_title", "macW1Y Update"));
             gtk_label_set_xalign(GTK_LABEL(ulbl), 0.0);
             gtk_widget_set_hexpand(ulbl, TRUE);
             gtk_widget_set_valign(ulbl, GTK_ALIGN_CENTER);
@@ -14674,7 +14685,7 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             gtk_widget_set_valign(image, GTK_ALIGN_CENTER);
             gtk_grid_attach(GTK_GRID(grid), image, 0, 0, 1, 1);
 
-            GtkWidget *label = gtk_label_new(mac_tr("mac_styling", "Mac стилізація"));
+            GtkWidget *label = gtk_label_new(mac_tr("mac_styling", "Mac Styling"));
             gtk_label_set_xalign(GTK_LABEL(label), 0.0);
             gtk_widget_set_valign(label, GTK_ALIGN_CENTER);
             gtk_widget_set_margin_start(label, 0);

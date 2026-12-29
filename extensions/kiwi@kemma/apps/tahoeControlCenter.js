@@ -1532,7 +1532,7 @@ async function _openSoundSubmenu(sourceActor, state) {
         const currentSink = control?.get_default_sink();
 
 
-        menu.addMenuItem(sharedMod.createMacSectionHeader(t('output_device', 'Вихідний пристрій')));
+        menu.addMenuItem(sharedMod.createMacSectionHeader(t('output_device', 'Output Device')));
 
         const sinks = control?.get_sinks() || [];
         for (const s of sinks) {
@@ -1551,7 +1551,7 @@ async function _openSoundSubmenu(sourceActor, state) {
             item.add_child(sharedMod.createCircleBadge(iconName, isDefault, 14));
 
             const desc = new St.Label({
-                text: s.get_description() || t('audio_output', 'Аудіовихід'),
+                text: s.get_description() || t('audio_output', 'Audio Output'),
                 x_expand: true,
                 y_align: Clutter.ActorAlign.CENTER,
                 style: isDefault ? 'font-size: 13px; font-weight: 500; color: #ffffff;' : 'font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.72);',
@@ -1622,7 +1622,7 @@ export async function _openDisplaySubmenu(sourceActor, state) {
 
         const secHeader = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         const headerLbl = new St.Label({
-            text: t('display_header', 'Дисплей'),
+            text: t('display_header', 'Display'),
             style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif, sans-serif !important; font-size: 11px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.6) !important; letter-spacing: -0.1px !important; margin: 4px 8px !important;',
         });
         try { headerLbl.clutter_text.ellipsize = Pango.EllipsizeMode.NONE; } catch (_) {}
@@ -1706,7 +1706,7 @@ export async function _openDisplaySubmenu(sourceActor, state) {
         });
         darkItem.add_child(darkIcon);
         const darkLbl = new St.Label({
-            text: t('dark_mode', 'Темне оформлення'),
+            text: t('dark_mode', 'Dark Mode'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: #ffffff !important;',
@@ -1750,7 +1750,7 @@ export async function _openDisplaySubmenu(sourceActor, state) {
         });
         nightItem.add_child(nightIcon);
         const nightLbl = new St.Label({
-            text: t('night_shift', 'Нічне світло (Night Shift)'),
+            text: t('night_shift', 'Night Shift'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: #ffffff !important;',
@@ -1770,7 +1770,7 @@ export async function _openDisplaySubmenu(sourceActor, state) {
         const settItem = new PopupMenu.PopupBaseMenuItem({reactive: true, can_focus: false, style_class: 'mac-menu-item-row'});
         sharedMod.setupMacMenuItem(settItem);
         const settLbl = new St.Label({
-            text: t('display_settings', 'Параметри дисплеїв…'),
+            text: t('display_settings', 'Display Settings…'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: #ffffff !important;',
@@ -1893,7 +1893,7 @@ export async function _openScreenMirrorSubmenu(sourceActor, state) {
 
         const secHeader = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         const headerLbl = new St.Label({
-            text: t('screen_mirror_header', 'Показ екрана'),
+            text: t('screen_mirror_header', 'Screen Mirroring'),
             style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif !important; font-size: 11px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.6) !important; letter-spacing: -0.1px !important; margin: 4px 8px !important;',
         });
         try { headerLbl.clutter_text.ellipsize = Pango.EllipsizeMode.NONE; } catch (_) {}
@@ -1995,7 +1995,7 @@ export async function _openScreenMirrorSubmenu(sourceActor, state) {
             const commonMirror = _findCommonMirrorModes(monitors);
             addModeRow(
                 'view-dual-symbolic',
-                t('mirror_displays', 'Дублювання екранів'),
+                t('mirror_displays', 'Mirror Displays'),
                 isMirror,
                 () => {
                     if (!commonMirror) return;
@@ -2014,7 +2014,7 @@ export async function _openScreenMirrorSubmenu(sourceActor, state) {
 
             addModeRow(
                 'video-display-symbolic',
-                t('extend_displays', 'Розширення екранів'),
+                t('extend_displays', 'Extend Displays'),
                 isExtend,
                 () => {
                     let xOffset = 0;
@@ -2041,7 +2041,7 @@ export async function _openScreenMirrorSubmenu(sourceActor, state) {
             if (builtinMon && builtinMon.mode) {
                 addModeRow(
                     'computer-symbolic',
-                    t('builtin_only', 'Лише вбудований екран'),
+                    t('builtin_only', 'Built-in Display Only'),
                     isBuiltinOnly,
                     () => {
                         _applyDisplayLayout(serial, [{
@@ -2060,7 +2060,7 @@ export async function _openScreenMirrorSubmenu(sourceActor, state) {
                 const ext = externalMons[0];
                 addModeRow(
                     'video-joined-displays-symbolic',
-                    t('external_only', 'Лише зовнішній екран'),
+                    t('external_only', 'External Display Only'),
                     isExternalOnly,
                     () => {
                         _applyDisplayLayout(serial, [{
@@ -2081,7 +2081,7 @@ export async function _openScreenMirrorSubmenu(sourceActor, state) {
             }
             const infoItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
             const infoLbl = new St.Label({
-                text: t('no_external_display', 'Зовнішній дисплей не підключено'),
+                text: t('no_external_display', 'No external display connected'),
                 style: 'font-size: 12px !important; color: rgba(255, 255, 255, 0.58) !important; margin: 2px 8px !important;',
             });
             infoItem.add_child(infoLbl);
@@ -2093,7 +2093,7 @@ export async function _openScreenMirrorSubmenu(sourceActor, state) {
         const settItem = new PopupMenu.PopupBaseMenuItem({reactive: true, can_focus: false, style_class: 'mac-menu-item-row'});
         sharedMod.setupMacMenuItem(settItem);
         const settLbl = new St.Label({
-            text: t('display_settings', 'Параметри дисплеїв…'),
+            text: t('display_settings', 'Display Settings…'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: #ffffff !important;',
@@ -2782,7 +2782,7 @@ function _buildPanel() {
     }
     leftCol.add_child(btPill.btn);
 
-    const modePill = _makePill('power-profile-balanced-symbolic', t('power_mode_short', 'Режим'), t('power_balanced', 'Баланс'), true, true);
+    const modePill = _makePill('power-profile-balanced-symbolic', t('power_mode_short', 'Mode'), t('power_balanced', 'Balanced'), true, true);
     modePill.circle.connect('clicked', () => _cyclePowerMode(state));
     modePill.circle.connect('button-press-event', (_actor, event) => {
         if (event.get_button() === 1) {
@@ -2835,7 +2835,7 @@ function _buildPanel() {
     mbox.add_child(artWrap);
     const mTitle = new St.Label({
         style_class: 'tahoe-qs-music-title',
-        text: t('not_playing', 'Не відтворюється'),
+        text: t('not_playing', 'Not Playing'),
         x_align: Clutter.ActorAlign.START,
     });
     try {
@@ -3003,7 +3003,7 @@ function _buildPanel() {
     leftRow.set_width(COL_W);
     rowd.add_child(leftRow);
 
-    const focus = _makePill('weather-clear-night-symbolic', t('focus', 'Зосередження'), t('off', 'Вимкнено'), false, false);
+    const focus = _makePill('weather-clear-night-symbolic', t('focus', 'Focus'), t('off', 'Off'), false, false);
     if (_gicons().focus)
         focus.icon.gicon = _gicons().focus;
 
@@ -3029,7 +3029,7 @@ function _buildPanel() {
     _refreshFocus(focus);
 
 
-    const disp = _makeSliderCard(t('display', 'Дисплей'),
+    const disp = _makeSliderCard(t('display', 'Display'),
         'display-brightness-symbolic', 'display-brightness-symbolic', true);
     disp.box.reactive = true;
     disp.box.connect('button-press-event', (_actor, event) => {
@@ -3191,7 +3191,7 @@ function _buildPanel() {
     }
 
 
-    const snd = _makeSliderCard(t('sound', 'Звук'),
+    const snd = _makeSliderCard(t('sound', 'Sound'),
         'audio-volume-low-symbolic', 'audio-volume-high-symbolic', true);
     snd.box.reactive = true;
     snd.box.connect('button-press-event', (_actor, event) => {
@@ -3282,7 +3282,7 @@ function _buildPanel() {
                                 desc = (port.human_name || port.port || '').toString().trim();
                         }
                     } catch (_) {}
-                    snd.label.text = desc || t('sound', 'Звук');
+                    snd.label.text = desc || t('sound', 'Sound');
                 };
 
                 const syncVol = () => {
@@ -3359,7 +3359,7 @@ function _buildPanel() {
         style_class: 'tahoe-qs-edit tahoe-qs-pill-priv',
         reactive: true,
         can_focus: true,
-        label: t('edit_controls', 'Редагувати елементи керування'),
+        label: t('edit_controls', 'Edit Controls'),
         height: EDIT_H,
     });
     edit.connect('clicked', () => {
@@ -3379,7 +3379,7 @@ function _buildPanel() {
     box.add_child(editRow);
 
 
-    const setg = _makePill('preferences-system-symbolic', t('settings', 'Параметри'), null);
+    const setg = _makePill('preferences-system-symbolic', t('settings', 'Settings'), null);
     setg.btn.visible = false;
     setg.btn.connect('clicked', () => {
         _closePanel();
@@ -3838,7 +3838,7 @@ function _refreshWifi(wifi) {
         const wifiToggle = qs?._network?.quickSettingsItems?.find(it => it.constructor?.name === 'NMWirelessToggle');
         const s = _panel?.state?.nm || wifiToggle?._client;
         const on = !!(wifiToggle ? wifiToggle.checked : s?.wireless_enabled);
-        let name = t('off', 'Вимкнено');
+        let name = t('off', 'Off');
         if (on) {
             if (wifiToggle?.subtitle) {
                 name = wifiToggle.subtitle;
@@ -3846,7 +3846,7 @@ function _refreshWifi(wifi) {
                 const c = s?.get_primary_connection?.();
                 const id = c?.get_id?.();
                 if (id) name = id;
-                else name = t('on', 'Увімкнено');
+                else name = t('on', 'On');
             }
         }
         if (wifi.subtitle) wifi.subtitle.text = name;
@@ -3866,7 +3866,7 @@ function _refreshBt(pill) {
         const btClient = qs?._bluetooth?._client;
         const btItem = qs?._bluetooth?.quickSettingsItems?.[0];
         const on = !!(btClient?.active ?? btItem?.checked ?? _panel?.state?.bt?.default_adapter_powered);
-        let name = t('off', 'Вимкнено');
+        let name = t('off', 'Off');
         if (on) {
             let connectedName = null;
             let connectedCount = 0;
@@ -3881,9 +3881,9 @@ function _refreshBt(pill) {
             if (connectedCount === 1 && connectedName) {
                 name = connectedName;
             } else if (connectedCount > 1) {
-                name = `${connectedCount} ${t('connected', 'підключено')}`;
+                name = `${connectedCount} ${t('connected', 'Connected')}`;
             } else {
-                name = t('on', 'Увімкнено');
+                name = t('on', 'On');
             }
         }
         if (pill.subtitle) pill.subtitle.text = name;
@@ -3963,25 +3963,25 @@ function _refreshPowerMode(pill) {
     if (!pill) return;
     try {
         const profile = _getPowerProfile();
-        let subtitle = t('power_balanced', 'Баланс');
+        let subtitle = t('power_balanced', 'Balanced');
         let iconName = 'power-profile-balanced-symbolic';
         let isActive = false;
 
         if (profile === 'performance') {
-            subtitle = t('power_performance', 'Швидкодія');
+            subtitle = t('power_performance', 'Performance');
             iconName = 'power-profile-performance-symbolic';
             isActive = true;
         } else if (profile === 'power-saver') {
-            subtitle = t('power_saver', 'Заощадження');
+            subtitle = t('power_saver', 'Power Saver');
             iconName = 'power-profile-power-saver-symbolic';
             isActive = false;
         } else {
-            subtitle = t('power_balanced', 'Баланс');
+            subtitle = t('power_balanced', 'Balanced');
             iconName = 'power-profile-balanced-symbolic';
             isActive = false;
         }
 
-        if (pill.title) pill.title.text = t('power_mode_short', 'Режим');
+        if (pill.title) pill.title.text = t('power_mode_short', 'Mode');
         if (pill.subtitle) pill.subtitle.text = subtitle;
         if (pill.icon) pill.icon.icon_name = iconName;
         _setActive(pill.btn, isActive);
@@ -4030,7 +4030,7 @@ export async function _openPowerModeSubmenu(sourceActor, state) {
         try { secHeader._ornamentIcon?.hide?.(); } catch (_) {}
         secHeader.style = 'padding: 2px 6px 4px 6px !important; margin: 0 !important; min-height: 26px !important; background: transparent !important;';
         const headerLbl = new St.Label({
-            text: t('power_mode', 'Режим живлення'),
+            text: t('power_mode', 'Power Mode'),
             style_class: 'mac-menu-header-title',
             style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 700 !important; color: #ffffff !important;',
             x_expand: true,
@@ -4043,20 +4043,20 @@ export async function _openPowerModeSubmenu(sourceActor, state) {
         const modes = [
             {
                 id: 'performance',
-                title: t('power_performance', 'Швидкодія'),
-                desc: t('power_performance_desc', 'Висока швидкодія та споживання енергії'),
+                title: t('power_performance', 'Performance'),
+                desc: t('power_performance_desc', 'High performance and power usage'),
                 icon: 'power-profile-performance-symbolic',
             },
             {
                 id: 'balanced',
-                title: t('power_balanced', 'Баланс'),
-                desc: t('power_balanced_desc', 'Стандартна швидкодія та споживання енергії'),
+                title: t('power_balanced', 'Balanced'),
+                desc: t('power_balanced_desc', 'Standard performance and power usage'),
                 icon: 'power-profile-balanced-symbolic',
             },
             {
                 id: 'power-saver',
-                title: t('power_saver', 'Заощадження'),
-                desc: t('power_saver_desc', 'Знижена швидкодія та споживання енергії'),
+                title: t('power_saver', 'Power Saver'),
+                desc: t('power_saver_desc', 'Reduced performance and power usage'),
                 icon: 'power-profile-power-saver-symbolic',
             },
         ];
@@ -4114,7 +4114,7 @@ export async function _openPowerModeSubmenu(sourceActor, state) {
         const settItem = new PopupMenu.PopupBaseMenuItem({reactive: true, can_focus: false, style_class: 'mac-menu-item-row'});
         sharedMod.setupMacMenuItem(settItem);
         const settLbl = new St.Label({
-            text: t('power_settings', 'Параметри живлення…'),
+            text: t('power_settings', 'Power Settings…'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; font-size: 13px !important; color: #ffffff !important;',
@@ -4139,7 +4139,7 @@ function _refreshFocus(focus) {
         const s = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
         const dnd = !s.get_boolean('show-banners');
         if (focus.subtitle)
-            focus.subtitle.text = dnd ? t('on', 'Увімкнено') : t('off', 'Вимкнено');
+            focus.subtitle.text = dnd ? t('on', 'On') : t('off', 'Off');
         _setActive(focus.btn, dnd);
 
         try {
@@ -4353,18 +4353,18 @@ function _privacySync() {
         const act = [];
         if (camApp || camMon) {
             const vLabel = (camApp && camApp !== 'Camera')
-                ? `${t('video', 'Відео')} - ${camApp}`
-                : t('video', 'Відео');
+                ? `${t('video', 'Video')} - ${camApp}`
+                : t('video', 'Video');
             act.push({cls: 'tahoe-qs-priv-green', icon: 'camera-web-symbolic', label: vLabel});
         }
         if (mic) {
             const mLabel = (mic !== '__generic__' && mic !== 'Microphone')
-                ? `${t('microphone', 'Мікрофон')} - ${mic}`
-                : t('microphone', 'Мікрофон');
+                ? `${t('microphone', 'Microphone')} - ${mic}`
+                : t('microphone', 'Microphone');
             act.push({cls: 'tahoe-qs-priv-orange', icon: 'audio-input-microphone-symbolic', label: mLabel});
         }
         if (share)
-            act.push({cls: 'tahoe-qs-priv-blue', icon: 'screen-shared-symbolic', label: t('screen_sharing', 'Спільний екран')});
+            act.push({cls: 'tahoe-qs-priv-blue', icon: 'screen-shared-symbolic', label: t('screen_sharing', 'Screen Sharing')});
         const priv = p.priv;
         if (!act.length) {
             priv.btn.visible = false;
@@ -4647,7 +4647,7 @@ function _mprisSync(state) {
             return;
         const players = _mprisPlayers();
         if (!players.length) {
-            p.mTitle.text = t('not_playing', 'Не відтворюється');
+            p.mTitle.text = t('not_playing', 'Not Playing');
             p.mArtist.text = '';
             p.mArtist.visible = false;
             try {
@@ -5916,16 +5916,16 @@ function _editCatalog() {
     return [
         {id: 'wifi', title: t('wifi', 'Wi-Fi'), icon: 'network-wireless-symbolic', category: 'connectivity'},
         {id: 'bt', title: t('bluetooth', 'Bluetooth'), icon: 'bluetooth-active-symbolic', category: 'connectivity'},
-        {id: 'air', title: t('power_mode_short', 'Режим'), icon: 'power-profile-performance-symbolic', category: 'connectivity'},
-        {id: 'focus', title: t('focus', 'Зосередження'), gicon: g.focus, icon: 'weather-clear-night-symbolic', category: 'focus'},
-        {id: 'display', title: t('display', 'Дисплей'), icon: 'display-brightness-symbolic', category: 'display'},
-        {id: 'dark', title: t('dark_mode', 'Темний режим'), gicon: g.theme, icon: 'weather-clear-night-symbolic', category: 'display'},
-        {id: 'sound', title: t('sound', 'Звук'), icon: 'audio-volume-high-symbolic', category: 'sounds'},
-        {id: 'music', title: t('now_playing', 'Зараз відтворюється'), icon: 'multimedia-player-symbolic', category: 'nowplaying'},
-        {id: 'lock', title: t('lock_screen', 'Замкнути екран'), gicon: g.lock, icon: 'system-lock-screen-symbolic', category: 'lockscreen'},
+        {id: 'air', title: t('power_mode_short', 'Mode'), icon: 'power-profile-performance-symbolic', category: 'connectivity'},
+        {id: 'focus', title: t('focus', 'Focus'), gicon: g.focus, icon: 'weather-clear-night-symbolic', category: 'focus'},
+        {id: 'display', title: t('display', 'Display'), icon: 'display-brightness-symbolic', category: 'display'},
+        {id: 'dark', title: t('dark_mode', 'Dark Mode'), gicon: g.theme, icon: 'weather-clear-night-symbolic', category: 'display'},
+        {id: 'sound', title: t('sound', 'Sound'), icon: 'audio-volume-high-symbolic', category: 'sounds'},
+        {id: 'music', title: t('now_playing', 'Now Playing'), icon: 'multimedia-player-symbolic', category: 'nowplaying'},
+        {id: 'lock', title: t('lock_screen', 'Lock Screen'), gicon: g.lock, icon: 'system-lock-screen-symbolic', category: 'lockscreen'},
         {id: 'stagemanager', title: t('stage_manager', 'Stage Manager'), gicon: g.logout, icon: 'view-grid-symbolic', category: 'shortcuts'},
-        {id: 'shot', title: t('screenshot', 'Знімок екрана'), gicon: g.shot, icon: 'camera-photo-symbolic', category: 'screenshot'},
-        {id: 'settings', title: t('settings', 'Параметри'), icon: 'preferences-system-symbolic', category: 'desktop'},
+        {id: 'shot', title: t('screenshot', 'Screenshot'), gicon: g.shot, icon: 'camera-photo-symbolic', category: 'screenshot'},
+        {id: 'settings', title: t('settings', 'Settings'), icon: 'preferences-system-symbolic', category: 'desktop'},
     ];
 }
 

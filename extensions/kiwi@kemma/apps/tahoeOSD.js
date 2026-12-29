@@ -538,7 +538,7 @@ function _getAudioDeviceTitle() {
             }
         }
     } catch (_) {}
-    return t('speakers', 'Динаміки');
+    return t('speakers', 'Speakers');
 }
 
 function _isHeadphoneOrSpeakerActive() {
@@ -565,7 +565,7 @@ function _isHeadphoneOrSpeakerActive() {
                 if (combined.includes('headphone') || combined.includes('headset') ||
                     combined.includes('airpod') || combined.includes('buds') ||
                     combined.includes('earphone') || combined.includes('earbud') ||
-                    combined.includes('handsfree') || combined.includes('навушник') ||
+                    combined.includes('handsfree') || combined.includes('навушник') || combined.includes('наушник') ||
                     combined.includes('casque') || combined.includes('auriculares') ||
                     combined.includes('kopfhörer') || combined.includes('słuchawk')) {
                     return true;
@@ -616,7 +616,7 @@ function _handleOsdCall(monitorIndex, icon, label, level, maxLevel) {
             val = _brightScale.value;
         }
         val = Math.max(0, Math.min(1, val));
-        _show('brightness', t('display', 'Дисплей'),
+        _show('brightness', t('display', 'Display'),
             'display-brightness-symbolic',
             'display-brightness-symbolic',
             val);
@@ -1444,7 +1444,7 @@ function _onBrightness(v) {
         return;
     }
     try {
-        _show('brightness', t('display', 'Дисплей'),
+        _show('brightness', t('display', 'Display'),
             'display-brightness-symbolic',
             'display-brightness-symbolic', v);
     } catch (_) {}

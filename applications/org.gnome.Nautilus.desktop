@@ -1,6 +1,8 @@
 [Desktop Entry]
 Name=Finder
 Comment=Access and organize files
+Comment[uk]=Доступ до файлів і впорядкування їх
+Comment[ru]=Доступ к файлам и их упорядочивание
 # Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
 Keywords=folder;manager;explore;disk;filesystem;nautilus;
 Exec=/usr/local/bin/nautilus --new-window %U
@@ -19,4 +21,6 @@ X-Unity-IconBackgroundColor=#af4853
 
 [Desktop Action new-window]
 Name=New Window
+Name[uk]=Нове вікно
+Name[ru]=Новое окно
 Exec=/usr/local/bin/nautilus --new-window

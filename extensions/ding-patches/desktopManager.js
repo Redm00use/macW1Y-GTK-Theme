@@ -1456,8 +1456,9 @@ var DesktopManager = class {
         });
         this._menu.add(this._changeBackgroundMenuItem);
 
-        const _isUk = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').toLowerCase().startsWith('uk');
-        this._editWidgetsMenuItem = new Gtk.MenuItem({label: _isUk ? 'Редагувати віджети…' : _('Edit Widgets…')});
+        const _editWidgetsLang = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').slice(0, 2).toLowerCase();
+        const _editWidgetsLabel = {uk: 'Редагувати віджети…', ru: 'Редактировать виджеты…'}[_editWidgetsLang];
+        this._editWidgetsMenuItem = new Gtk.MenuItem({label: _editWidgetsLabel || _('Edit Widgets…')});
         this._editWidgetsMenuItem.connect('activate', () => {
             try {
                 if (!this._desktopWidgetsSettings) {

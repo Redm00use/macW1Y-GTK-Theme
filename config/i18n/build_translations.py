@@ -17,8 +17,10 @@ import sys
 # Define base translations for all 34 languages
 from translations_data import TRANSLATIONS, RTL_LANGUAGES
 from airpods_translations import add_airpods_translations
+from ui_translations import UI, add_ui_translations
 
 add_airpods_translations(TRANSLATIONS)
+add_ui_translations(TRANSLATIONS)
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 
@@ -32,6 +34,11 @@ def main():
     print(f"-> Generated {trans_json_path}")
 
     # 2. Generate mac_i18n.js for GJS Extensions
+    # Disk Utility and updater strings are only read from C and Python.
+    js_translations = {
+        lang: {key: text for key, text in strings.items() if not key.startswith(("du_", "upd_", "lowspec_zram", "lowspec_vm"))}
+        for lang, strings in TRANSLATIONS.items()
+    }
     js_template = '''// SPDX-License-Identifier: GPL-3.0-or-later
 // macW1Y 0.6 Unified Internationalization & Localization Runtime
 // Automatically adapts to Ubuntu system locale and GNOME preferences.
@@ -46,7 +53,7 @@ export function setDebugLocale(locale) {
 
 export const RTL_LANGUAGES = new Set(''' + json.dumps(sorted(RTL_LANGUAGES)) + ''');
 
-export const TRANSLATIONS = ''' + json.dumps(TRANSLATIONS, ensure_ascii=False, indent=4) + ''';
+export const TRANSLATIONS = ''' + json.dumps(js_translations, ensure_ascii=False, indent=4) + ''';
 
 /**
  * Get active system locale code (e.g. 'uk', 'en', 'pl', 'de', 'fr', etc.)
@@ -140,6 +147,8 @@ export function tf(key, params = {}, fallback, overrideLocale = null) {
         os.path.join(REPO_ROOT, "extensions/kiwi@kemma/apps/mac_i18n.js"),
         os.path.join(REPO_ROOT, "extensions/eval-helper@mactheme/mac_i18n.js"),
         os.path.join(REPO_ROOT, "extensions/macw1y-touchpad-gestures@mactheme/mac_i18n.js"),
+        os.path.join(REPO_ROOT, "extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/cc/mac_i18n.js"),
+        os.path.join(REPO_ROOT, "touchpad/macw1y-touchpad-gestures@mactheme/mac_i18n.js"),
     ]
     for dest in js_destinations:
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -289,8 +298,9 @@ def tf(key, params=None, fallback=None, override_locale=None):
         "widget_calendar", "widget_weather", "widget_photos", "widget_battery", "widget_music",
         "widget_todo", "widget_github", "widget_screentime", "widget_system", "widget_notes",
         "widget_pomodoro", "widget_lava", "widget_stopwatch", "widget_folder", "widget_timer",
-        "widget_applauncher"
+        "widget_applauncher", "preview_menubar_clock"
     ]
+    c_keys += [key for key in UI if key.startswith(("du_", "upd_"))]
     c_languages = sorted(TRANSLATIONS, key=lambda code: (-len(code), code))
 
     def c_string(value):

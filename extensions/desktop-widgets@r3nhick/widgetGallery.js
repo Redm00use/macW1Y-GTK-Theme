@@ -12,6 +12,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { WIDGET_CELL_SIZES, WIDGET_GAP, WIDGET_MODULES, WIDGET_SIZE_SHAPES } from './controller/shared.js';
 import { LAYOUT_KEY, writeLayout } from './layoutDoc.js';
+import { getModpackLangCode } from './lib/modpackLocale.js';
 import { createHoldWatch, BUTTON1_MASK } from './lib/pager.js';
 
 const ACCENT_COLOR_MAP = {
@@ -37,55 +38,91 @@ function getSystemAccentColor() {
     }
 }
 
-function isUkrainianLocale() {
-    try {
-        const loc = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').toLowerCase();
-        return loc.startsWith('uk');
-    } catch (_) {
-        return true;
-    }
+const GALLERY_STRINGS = {
+    uk: {
+        'Search Widgets': 'Пошук віджетів',
+        'Drag a widget to place it on the desktop…': 'Перемістіть віджет і закріпіть на робочому столі…',
+        'Done': 'Готово',
+        'All Widgets': 'Усі віджети',
+        'Suggestions': 'Пропозиції',
+    },
+    ru: {
+        'Search Widgets': 'Поиск виджетов',
+        'Drag a widget to place it on the desktop…': 'Перетащите виджет и закрепите на рабочем столе…',
+        'Done': 'Готово',
+        'All Widgets': 'Все виджеты',
+        'Suggestions': 'Предложения',
+    },
+};
+
+// Follows the language chosen in macW1Y first, then the system locale.
+function localized(table, key) {
+    const code = getModpackLangCode().split(/[_.-]/)[0];
+    return table[code]?.[key];
 }
 
-function tr(uk, en) {
-    return isUkrainianLocale() ? uk : en;
+function tr(text) {
+    return localized(GALLERY_STRINGS, text) || text;
 }
 
-const SIZE_LABELS_UK = {
-    small: 'Малий',
-    medium: 'Середній',
-    wide: 'Широкий',
-    large: 'Великий',
-    tall: 'Високий',
+const SIZE_LABELS = {
+    uk: { small: 'Малий', medium: 'Середній', wide: 'Широкий', large: 'Великий', tall: 'Високий' },
+    ru: { small: 'Маленький', medium: 'Средний', wide: 'Широкий', large: 'Большой', tall: 'Высокий' },
 };
 
 function safeSizeLabel(sizeKey) {
-    if (isUkrainianLocale() && SIZE_LABELS_UK[sizeKey])
-        return SIZE_LABELS_UK[sizeKey];
+    const label = localized(SIZE_LABELS, sizeKey);
+    if (label)
+        return label;
     const s = String(sizeKey || 'small');
     return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-const WIDGET_LABELS_UK = {
-    clock: 'Годинник',
-    digitalclock: 'Цифровий годинник',
-    binaryclock: 'Бінарний годинник',
-    calendar: 'Календар',
-    weather: 'Погода',
-    photos: 'Фотографії',
-    notes: 'Нотатки',
-    todo: 'Нагадування',
-    timer: 'Таймер',
-    stopwatch: 'Секундомір',
-    pomodoro: 'Pomodoro',
-    battery: 'Акумулятори',
-    system: 'Система',
-    screentime: 'Екранний час',
-    github: 'GitHub',
-    music: 'Музика',
-    quicktoggles: 'Швидкі перемикачі',
-    folder: 'Папка',
-    lava: 'Лава',
-    applauncher: 'Швидкий запуск',
+const WIDGET_LABELS = {
+    uk: {
+        clock: 'Годинник',
+        digitalclock: 'Цифровий годинник',
+        binaryclock: 'Бінарний годинник',
+        calendar: 'Календар',
+        weather: 'Погода',
+        photos: 'Фотографії',
+        notes: 'Нотатки',
+        todo: 'Нагадування',
+        timer: 'Таймер',
+        stopwatch: 'Секундомір',
+        pomodoro: 'Pomodoro',
+        battery: 'Акумулятори',
+        system: 'Система',
+        screentime: 'Екранний час',
+        github: 'GitHub',
+        music: 'Музика',
+        quicktoggles: 'Швидкі перемикачі',
+        folder: 'Папка',
+        lava: 'Лава',
+        applauncher: 'Швидкий запуск',
+    },
+    ru: {
+        clock: 'Часы',
+        digitalclock: 'Цифровые часы',
+        binaryclock: 'Бинарные часы',
+        calendar: 'Календарь',
+        weather: 'Погода',
+        photos: 'Фотографии',
+        notes: 'Заметки',
+        todo: 'Напоминания',
+        timer: 'Таймер',
+        stopwatch: 'Секундомер',
+        pomodoro: 'Pomodoro',
+        battery: 'Аккумуляторы',
+        system: 'Система',
+        screentime: 'Экранное время',
+        github: 'GitHub',
+        music: 'Музыка',
+        quicktoggles: 'Быстрые переключатели',
+        folder: 'Папка',
+        lava: 'Лава',
+        applauncher: 'Быстрый запуск',
+    },
 };
 
 const WIDGET_ICONS = {
@@ -366,9 +403,7 @@ export class WidgetGallery {
     }
 
     _widgetDisplayName(mod) {
-        if (isUkrainianLocale() && WIDGET_LABELS_UK[mod.type])
-            return WIDGET_LABELS_UK[mod.type];
-        return mod.label || mod.type;
+        return localized(WIDGET_LABELS, mod.type) || mod.label || mod.type;
     }
 
     async prewarm() {
@@ -808,7 +843,7 @@ export class WidgetGallery {
             y_align: Clutter.ActorAlign.CENTER,
         });
         const searchEntry = new St.Entry({
-            hint_text: tr('Пошук віджетів', 'Search Widgets'),
+            hint_text: tr('Search Widgets'),
             can_focus: true,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
@@ -882,13 +917,13 @@ export class WidgetGallery {
             `,
         });
         const bottomHint = new St.Label({
-            text: tr('Перемістіть віджет і закріпіть на робочому столі…', 'Drag a widget to place it on the desktop…'),
+            text: tr('Drag a widget to place it on the desktop…'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: rgba(255, 255, 255, 0.90); font-size: 13px; font-weight: 500;',
         });
         const doneBtn = new St.Button({
-            label: tr('Готово', 'Done'),
+            label: tr('Done'),
             reactive: true,
             can_focus: true,
             y_align: Clutter.ActorAlign.CENTER,
@@ -1113,7 +1148,7 @@ export class WidgetGallery {
         };
 
         if (!this._searchQuery)
-            catList.add_child(makeRow('all', tr('Усі віджети', 'All Widgets'), 'view-grid-symbolic'));
+            catList.add_child(makeRow('all', tr('All Widgets'), 'view-grid-symbolic'));
 
         for (const mod of WIDGET_MODULES) {
             const label = this._widgetDisplayName(mod);
@@ -1169,7 +1204,7 @@ export class WidgetGallery {
 
         if (this._selectedCategory === 'all' && !this._searchQuery) {
             const hdr = new St.Label({
-                text: tr('Пропозиції', 'Suggestions'),
+                text: tr('Suggestions'),
                 style: 'color: rgba(255, 255, 255, 0.92); font-size: 14px; font-weight: 700; margin-bottom: 4px;',
             });
             gridBox.add_child(hdr);

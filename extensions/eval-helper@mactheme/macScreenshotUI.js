@@ -704,8 +704,8 @@ class MacScreenshotController {
 
         // 1. Save To
         addHdr(ssT('save_to'));
-        const primaryFolderLabel = this._activeIsVideo ? t('videos_folder', 'Відео') : t('bookmark_pictures', 'Фото');
-        const oppositeFolderLabel = this._activeIsVideo ? t('bookmark_pictures', 'Фото') : t('videos_folder', 'Відео');
+        const primaryFolderLabel = this._activeIsVideo ? t('videos_folder', 'Videos') : t('bookmark_pictures', 'Pictures');
+        const oppositeFolderLabel = this._activeIsVideo ? t('bookmark_pictures', 'Pictures') : t('videos_folder', 'Videos');
         const oppositeKey = this._activeIsVideo ? 'pictures' : 'videos';
         const mode = this._state.save_location_mode;
 
@@ -714,17 +714,17 @@ class MacScreenshotController {
             this._savePrefs();
             this._rebuildOptionsContent();
         });
-        addItem(t('bookmark_desktop', 'Робочий стіл'), mode === 'desktop', () => {
+        addItem(t('bookmark_desktop', 'Desktop'), mode === 'desktop', () => {
             this._state.save_location_mode = 'desktop';
             this._savePrefs();
             this._rebuildOptionsContent();
         });
-        addItem(t('bookmark_documents', 'Документи'), mode === 'documents', () => {
+        addItem(t('bookmark_documents', 'Documents'), mode === 'documents', () => {
             this._state.save_location_mode = 'documents';
             this._savePrefs();
             this._rebuildOptionsContent();
         });
-        addItem(t('bookmark_downloads', 'Завантаження'), mode === 'downloads', () => {
+        addItem(t('bookmark_downloads', 'Downloads'), mode === 'downloads', () => {
             this._state.save_location_mode = 'downloads';
             this._savePrefs();
             this._rebuildOptionsContent();
@@ -1730,7 +1730,7 @@ class MacScreenshotController {
                         if (globalThis._macSuppressScreenshotNotif) {
                             const sid = String(this?.id || '');
                             const title = String(notification?.title || '');
-                            if (sid.includes('screenshot') || /знім|screenshot|screen\s*capture/i.test(title)) {
+                            if (sid.includes('screenshot') || /знім|снимок|снимк|screenshot|screen\s*capture/i.test(title)) {
                                 return;
                             }
                         }

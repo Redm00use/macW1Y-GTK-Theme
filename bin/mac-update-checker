@@ -94,26 +94,38 @@ def get_installed_version() -> str:
     return "0.12"
 
 
+sys.path.insert(0, "/usr/local/bin")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import mac_i18n
+except ImportError:
+    mac_i18n = None
+
+
 def get_lang() -> str:
-    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        v = os.environ.get(k, "")
-        if v.lower().startswith("uk"):
-            return "uk"
-        if v.lower().startswith("en"):
-            return "en"
+    """Language chosen in macW1Y, then the session locale, then the system one."""
+    if mac_i18n is None:
+        return "en"
+    if (Path.home() / ".config" / "mac-styling" / "locale").is_file() or any(
+        os.environ.get(k, "") not in ("", "C", "POSIX", "C.UTF-8") for k in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
+    ):
+        return mac_i18n.get_locale()
     try:
-        loc = (locale.getdefaultlocale()[0] or "").lower()
-        if loc.startswith("uk"):
-            return "uk"
-    except Exception:
+        # Early boot services have no session locale.
+        for line in Path("/etc/locale.conf" if Path("/etc/locale.conf").is_file() else "/etc/default/locale").read_text(encoding="utf-8").splitlines():
+            if line.startswith("LANG="):
+                return mac_i18n.normalize_locale(line[5:].strip("\"' ")) or "en"
+    except OSError:
         pass
-    try:
-        p = Path("/etc/default/locale")
-        if p.is_file() and "uk_" in p.read_text(encoding="utf-8", errors="ignore"):
-            return "uk"
-    except Exception:
-        pass
-    return "uk"
+    return "en"
+
+
+def tr(key: str, fallback: str, lang: str | None = None, **params) -> str:
+    if mac_i18n is None:
+        for name, value in params.items():
+            fallback = fallback.replace("{" + name + "}", str(value))
+        return fallback
+    return mac_i18n.tf(key, params, fallback, override_locale=lang or get_lang())
 
 
 def read_fake_update() -> dict | None:
@@ -166,24 +178,24 @@ def format_bytes(sz: int) -> str:
     if sz <= 0:
         return ""
     if sz >= 1024 ** 3:
-        return f"{sz / (1024 ** 3):.2f} ГБ"
+        return f"{sz / (1024 ** 3):.2f} " + tr("upd_unit_gb", "GB")
     if sz >= 1024 ** 2:
-        return f"{sz / (1024 ** 2):.1f} МБ"
+        return f"{sz / (1024 ** 2):.1f} " + tr("upd_unit_mb", "MB")
     if sz >= 1024:
-        return f"{sz / 1024:.0f} КБ"
-    return f"{sz} Б"
+        return f"{sz / 1024:.0f} " + tr("upd_unit_kb", "KB")
+    return f"{sz} " + tr("upd_unit_b", "B")
 
 
 def format_eta(seconds: float) -> str:
     sec = max(1, int(round(seconds)))
     if sec >= 90:
         mins = max(1, int(round(sec / 60)))
-        return f"Залишилось приблизно {mins} хв..."
+        return tr("upd_eta_min", "About {n} min remaining…", n=mins)
     if sec >= 60:
-        return "Залишилось приблизно 1 хв..."
+        return tr("upd_eta_min", "About {n} min remaining…", n=1)
     if sec < 5:
-        return "Залишилось кілька секунд..."
-    return f"Залишилось приблизно {sec} с..."
+        return tr("upd_eta_few", "A few seconds remaining…")
+    return tr("upd_eta_sec", "About {n} s remaining…", n=sec)
 
 
 def safe_tar_filter(member: tarfile.TarInfo, destination: str):
@@ -314,13 +326,9 @@ def fetch_full_details() -> dict:
 
     if is_fake:
         fake = read_fake_update() or {}
-        details["archive_size"] = str(fake.get("size") or "148.4 МБ")
+        details["archive_size"] = str(fake.get("size") or "148.4 MB")
         details["latest_body"] = (
-            f"### Що нового у macW1Y {latest} (Демо-оновлення)\n"
-            "- Покращено плавність анімацій інтерфейсу та Liquid Glass шейдерів.\n"
-            "- Оновлено системні компоненти, меню та іконки.\n"
-            "- Це **тестове (одноразове)** оновлення, запущене командою `macW1Y fakeUpdate`.\n"
-            "- Після перезавантаження система відобразить 30-секундний екран оновлення та повернеться до реальної версії."
+            tr("upd_demo_notes", "### What's new in macW1Y {version} (demo update)\n- Smoother interface animations and Liquid Glass shaders.\n- Updated system components, menus and icons.\n- This is a **one-time test** update started with `macW1Y fakeUpdate`.\n- After the restart the system shows a 30-second update screen and returns to the real version.", version=latest)
         )
         DETAILS_FILE.write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
         return details
@@ -418,9 +426,9 @@ def send_update_notification(latest: str, force: bool = False) -> None:
 import subprocess, pathlib
 res = subprocess.run([
     "notify-send", "--app-name=macW1Y", "--icon={icon}", "--wait",
-    "--action=default=Відкрити",
-    "Доступне оновлення macW1Y {latest}",
-    "Вийшла нова версія macW1Y. Натисніть, щоб відкрити оновлення у Параметрах."
+    {("--action=default=" + tr("upd_notif_open", "Open"))!r},
+    {tr("upd_notif_title", "macW1Y {version} is available", version=latest)!r},
+    {tr("upd_notif_body", "A new version of macW1Y has been released. Click to open the update in Settings.")!r}
 ], capture_output=True, text=True, timeout=300)
 if res.stdout.strip() == "default":
     p = pathlib.Path({str(OPEN_FLAG)!r})
@@ -470,7 +478,7 @@ def download_and_prepare() -> int:
             frac = i / total_dl
             prog = frac * 0.80
             eta_s = max(1.0, (total_dl - i) * 0.12 + 2.0)
-            write_progress("downloading", prog, f"Завантаження macW1Y {latest}...", format_eta(eta_s))
+            write_progress("downloading", prog, tr("upd_downloading", "Downloading macW1Y {version}…", version=latest), format_eta(eta_s))
             time.sleep(0.10)
 
         total_ex = 16
@@ -482,15 +490,15 @@ def download_and_prepare() -> int:
             frac = i / total_ex
             prog = 0.80 + frac * 0.20
             eta_s = max(1.0, (total_ex - i) * 0.10)
-            write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", format_eta(eta_s))
+            write_progress("extracting", prog, tr("upd_preparing", "Preparing macW1Y {version}…", version=latest), format_eta(eta_s))
             time.sleep(0.10)
 
-        write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати оновлення.")
+        write_progress("ready", 1.0, tr("upd_ready", "macW1Y {version} is ready to install", version=latest), tr("upd_ready_hint", "Click “Restart” to begin the update."))
         return 0
 
     url = str(details.get("archive_url") or "").strip()
     if not url:
-        write_progress("error", 0.0, f"macW1Y {latest}", "Не знайдено архів релізу на GitHub.", error="missing archive_url")
+        write_progress("error", 0.0, f"macW1Y {latest}", tr("upd_no_archive", "Release archive not found on GitHub."), error="missing archive_url")
         return 1
 
     try:
@@ -527,8 +535,8 @@ def download_and_prepare() -> int:
                         eta = format_eta(rem + 5.0)
                     else:
                         frac = min(0.75, downloaded / (100 * 1024 * 1024))
-                        eta = f"Завантажено {format_bytes(downloaded)}..."
-                    write_progress("downloading", frac * 0.80, f"Завантаження macW1Y {latest}...", eta)
+                        eta = tr("upd_downloaded", "Downloaded {size}…", size=format_bytes(downloaded))
+                    write_progress("downloading", frac * 0.80, tr("upd_downloading", "Downloading macW1Y {version}…", version=latest), eta)
 
         # GitHub publishes "sha256:<hex>" for uploaded release assets.
         digest = str(details.get("archive_digest") or "")
@@ -540,7 +548,7 @@ def download_and_prepare() -> int:
             if h.hexdigest() != digest[7:].lower():
                 raise ValueError("SHA-256 mismatch: the downloaded archive is damaged")
 
-        write_progress("extracting", 0.82, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
+        write_progress("extracting", 0.82, tr("upd_preparing", "Preparing macW1Y {version}…", version=latest), tr("upd_unpacking", "Unpacking update files…"))
         if ext == ".zip":
             with zipfile.ZipFile(archive_path, "r") as zf:
                 members = zf.infolist()
@@ -553,7 +561,7 @@ def download_and_prepare() -> int:
                     zf.extract(m, extract_dir)
                     if idx % 20 == 0 or idx == n:
                         prog = 0.80 + (idx / n) * 0.20
-                        write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
+                        write_progress("extracting", prog, tr("upd_preparing", "Preparing macW1Y {version}…", version=latest), tr("upd_unpacking", "Unpacking update files…"))
         else:
             with tarfile.open(archive_path, "r:*") as tf:
                 members = tf.getmembers()
@@ -570,12 +578,12 @@ def download_and_prepare() -> int:
                             tf.extract(m, extract_dir)
                     if idx % 20 == 0 or idx == n:
                         prog = 0.80 + (idx / n) * 0.20
-                        write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
+                        write_progress("extracting", prog, tr("upd_preparing", "Preparing macW1Y {version}…", version=latest), tr("upd_unpacking", "Unpacking update files…"))
 
-        write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати оновлення.")
+        write_progress("ready", 1.0, tr("upd_ready", "macW1Y {version} is ready to install", version=latest), tr("upd_ready_hint", "Click “Restart” to begin the update."))
         return 0
     except Exception as exc:
-        write_progress("error", 0.0, f"Помилка оновлення macW1Y {latest}", str(exc), error=str(exc))
+        write_progress("error", 0.0, tr("upd_error", "macW1Y {version} update failed", version=latest), str(exc), error=str(exc))
         return 1
 
 
@@ -651,13 +659,10 @@ def boot_apply() -> int:
     is_fake = bool(pending.get("fake"))
     local_apply = bool(pending.get("local_apply"))
     lang = str(pending.get("lang") or get_lang())
-    line2 = "Не вимикайте цей ПК." if lang == "uk" else "Do not turn off this PC."
+    line2 = tr("upd_boot_warning", "Do not turn off this PC.", lang=lang)
 
     def msg_for(sec_left: int, frac: float) -> str:
-        if lang == "uk":
-            l1 = f"Залишилось {sec_left} секунд..." if sec_left > 1 else "Завершення оновлення..."
-        else:
-            l1 = f"About {sec_left} seconds remaining..." if sec_left > 1 else "Finishing update..."
+        l1 = tr("upd_boot_left", "About {n} seconds remaining...", lang=lang, n=sec_left) if sec_left > 1 else tr("upd_boot_finishing", "Finishing update...", lang=lang)
         permille = max(0, min(1000, int(round(frac * 1000))))
         return f"MACW1Y_UPD|{permille}|{l1}|{line2}"
 
@@ -680,7 +685,7 @@ def boot_apply() -> int:
         # One-shot: clear pending + fake flags before rebooting!
         PENDING_SYS_FILE.unlink(missing_ok=True)
         clear_fake_update()
-        plymouth_msg("MACW1Y_UPD|1000|Перезапуск...|")
+        plymouth_msg(f"MACW1Y_UPD|1000|{tr('upd_boot_restarting', 'Restarting...', lang=lang)}|")
         time.sleep(0.5)
         subprocess.run(["systemctl", "reboot"])
         return 0

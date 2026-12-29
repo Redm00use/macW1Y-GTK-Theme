@@ -214,8 +214,8 @@ class ClipboardStore {
                         const item = {
                             id,
                             type: 'image',
-                            title: t('clipboard_image', 'Зображення з буфера обміну'),
-                            subtitle: tf('image_png', { size: (size / 1024).toFixed(1) }, `Зображення PNG • ${(size / 1024).toFixed(1)} КБ`),
+                            title: t('clipboard_image', 'Clipboard Image'),
+                            subtitle: tf('image_png', { size: (size / 1024).toFixed(1) }, 'PNG Image • {size} KB'),
                             imagePath: imgPath,
                             mimeType: imgMime,
                             timestamp: Date.now(),
@@ -274,13 +274,13 @@ class ClipboardStore {
                 const lineCount = trimmed.split('\n').length;
                 let subtitle = '';
                 if (type === 'link') {
-                    subtitle = tf('link', { url: trimmed.replace(/^https?:\/\//i, '').slice(0, 45) }, `Посилання • ${trimmed.replace(/^https?:\/\//i, '').slice(0, 45)}`);
+                    subtitle = tf('link', { url: trimmed.replace(/^https?:\/\//i, '').slice(0, 45) }, 'Link • {url}');
                 } else if (type === 'color') {
-                    subtitle = tf('color_hex', { hex: trimmed }, `Колір HEX • ${trimmed}`);
+                    subtitle = tf('color_hex', { hex: trimmed }, 'HEX Color • {hex}');
                 } else {
                     subtitle = lineCount > 1
-                        ? tf('text_lines_chars', { lines: lineCount, chars: trimmed.length }, `Текст • ${lineCount} рядків, ${trimmed.length} симв.`)
-                        : tf('text_chars', { chars: trimmed.length }, `Текст • ${trimmed.length} симв.`);
+                        ? tf('text_lines_chars', { lines: lineCount, chars: trimmed.length }, 'Text • {lines} lines, {chars} chars')
+                        : tf('text_chars', { chars: trimmed.length }, 'Text • {chars} chars');
                 }
 
                 const item = {
@@ -318,8 +318,8 @@ class ClipboardStore {
 
         const firstFile = names[0];
         const count = names.length;
-        const title = count === 1 ? firstFile : tf('file_and_more', { file: firstFile, count: count - 1 }, `${firstFile} та ще ${count - 1} файлів`);
-        const subtitle = count === 1 ? `${t('file', 'File')} • ${firstFile}` : tf('files', { count }, `Файли (${count} шт.)`);
+        const title = count === 1 ? firstFile : tf('file_and_more', { file: firstFile, count: count - 1 }, '{file} and {count} more files');
+        const subtitle = count === 1 ? `${t('file', 'File')} • ${firstFile}` : tf('files', { count }, 'Files ({count})');
 
         const item = {
             id: `item_${Date.now()}`,
@@ -597,7 +597,7 @@ export const MacClipboardDialog = GObject.registerClass({
                    'text-shadow: 0 1px 1px rgba(0, 0, 0, 0.20) !important; ' +
                    'background-color: transparent !important; background: none !important; ' +
                    'border: none !important; box-shadow: none !important; outline: none !important;',
-            hint_text: t('clipboard', 'Буфер обміну'),
+            hint_text: t('clipboard', 'Clipboard'),
             can_focus: true,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
@@ -1256,7 +1256,7 @@ export const MacClipboardDialog = GObject.registerClass({
 
         if (this._displayedItems.length === 0) {
             const emptyLabel = new St.Label({
-                text: q ? tf('nothing_found_for', { query: this._searchEntry.text }, `Нічого не знайдено за запитом "${this._searchEntry.text}"`) : t('clipboard_empty', 'Буфер обміну порожній'),
+                text: q ? tf('nothing_found_for', { query: this._searchEntry.text }, 'Nothing found for “{query}”') : t('clipboard_empty', 'Clipboard is empty'),
                 style: 'color: rgba(255, 255, 255, 0.40); font-size: 14px; text-align: center; margin: 40px 0;',
                 x_align: Clutter.ActorAlign.CENTER,
             });

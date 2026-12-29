@@ -1089,7 +1089,7 @@ static int get_row_priority(GtkListBoxRow *row)
             rank = 300;
         }
     } else {
-        if (label && (g_str_equal(label, "Створити закладку") || g_str_equal(label, "New bookmark"))) {
+        if (label && (g_str_equal(label, "Створити закладку") || g_str_equal(label, "Создать закладку") || g_str_equal(label, "New bookmark"))) {
             rank = 999;
         } else if (section_type == 4) {
             rank = 300;
@@ -4987,7 +4987,7 @@ void adw_dialog_present(AdwDialog *self, GtkWidget *parent)
 
     if (ADW_IS_ALERT_DIALOG(self)) {
         const char *heading = adw_alert_dialog_get_heading(ADW_ALERT_DIALOG(self));
-        if (heading && (strstr(heading, "смітник") || strstr(heading, "Trash") || strstr(heading, "Смітник"))) {
+        if (heading && (strstr(heading, "смітник") || strstr(heading, "Trash") || strstr(heading, "Смітник") || strstr(heading, "корзин") || strstr(heading, "Корзин"))) {
 
             GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
             if (bus) {

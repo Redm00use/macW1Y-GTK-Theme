@@ -1,0 +1,215 @@
+<?xml version='1.0' encoding='utf-8'?>
+<interface>
+  <requires lib="gtk" version="4.0" />
+  <object class="AdwNavigationPage" id="screenshot_page">
+    <property name="title">Снимок экрана</property>
+    <property name="tag">screenshot</property>
+    <property name="child">
+      <object class="AdwToolbarView">
+        <property name="extend-content-to-top-edge">False</property>
+        <property name="extend-content-to-bottom-edge">True</property>
+        <property name="top-bar-style">flat</property>
+        <child type="top">
+          <object class="AdwHeaderBar">
+            <style>
+              <class name="flat" />
+            </style>
+          </object>
+        </child>
+        <property name="content">
+          <object class="AdwPreferencesPage">
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title">Снимки экрана (фото)</property>
+                <property name="description">Параметры сохранения и формата снимков экрана</property>
+                <child>
+                  <object class="AdwComboRow" id="screenshot_format_row">
+                    <property name="title">Формат файла фото</property>
+                    <property name="subtitle">Формат сохранения снимков экрана</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item>PNG (без потери качества / чёткий текст)</item>
+                          <item>JPEG (сжатый фотоформат)</item>
+                          <item>WebP (современный компактный формат)</item>
+                        </items>
+                      </object>
+                    </property>
+                    <signal name="realize" handler="init_screenshot_format" />
+                    <signal name="notify::selected" handler="on_screenshot_format_changed" />
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwSwitchRow" id="screenshot_cursor_row">
+                    <property name="title">Показывать курсор на снимке</property>
+                    <property name="subtitle">Включать указатель мыши в готовый снимок</property>
+                    <property name="active">true</property>
+                    <signal name="realize" handler="init_screenshot_cursor" />
+                    <signal name="notify::active" handler="on_screenshot_cursor_changed" />
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwSwitchRow" id="screenshot_sound_row">
+                    <property name="title">Звук затвора камеры</property>
+                    <property name="subtitle">Воспроизводить звук затвора macW1Y при создании снимка</property>
+                    <property name="active">true</property>
+                    <signal name="realize" handler="init_screenshot_sound" />
+                    <signal name="notify::active" handler="on_screenshot_sound_changed" />
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title">Запись экрана (видео)</property>
+                <property name="description">Параметры видеокодеков, формата и частоты кадров записи экрана</property>
+                <child>
+                  <object class="AdwComboRow" id="screencast_container_row">
+                    <property name="title">Формат видеоконтейнера</property>
+                    <property name="subtitle">Тип файла для сохранения записи экрана</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item>MP4 (.mp4 — максимальная совместимость macW1Y/iOS/Windows)</item>
+                          <item>WebM (.webm — открытый формат, оптимизированный для веба)</item>
+                          <item>MKV (.mkv — контейнер без ограничений)</item>
+                        </items>
+                      </object>
+                    </property>
+                    <signal name="realize" handler="init_screencast_container" />
+                    <signal name="notify::selected" handler="on_screencast_container_changed" />
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="screencast_fps_row">
+                    <property name="title">Частота кадров (FPS)</property>
+                    <property name="subtitle">Плавность записи видео</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item>60 FPS (плавно, в стиле macW1Y)</item>
+                          <item>30 FPS (стандартный баланс размера)</item>
+                        </items>
+                      </object>
+                    </property>
+                    <signal name="realize" handler="init_screencast_fps" />
+                    <signal name="notify::selected" handler="on_screencast_fps_changed" />
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwSwitchRow" id="screencast_cursor_row">
+                    <property name="title">Показывать курсор на видео</property>
+                    <property name="subtitle">Записывать движения указателя мыши во время записи экрана</property>
+                    <property name="active">true</property>
+                    <signal name="realize" handler="init_screencast_cursor" />
+                    <signal name="notify::active" handler="on_screencast_cursor_changed" />
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title">Обработка и улучшение качества</property>
+                <property name="description">Автоматическое масштабирование и оптимизация фото и видео после съёмки</property>
+                <child>
+                  <object class="AdwSwitchRow" id="processing_enabled_row">
+                    <property name="title">Автоматическая постобработка</property>
+                    <property name="subtitle">Обрабатывать снимки и видео до выбранного разрешения (1080p / 2K / 4K)</property>
+                    <property name="active">true</property>
+                    <signal name="realize" handler="init_processing_enabled" />
+                    <signal name="notify::active" handler="on_processing_enabled_changed" />
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="processing_resolution_row">
+                    <property name="title">Целевое разрешение обработки</property>
+                    <property name="subtitle">Разрешение, до которого масштабируется снимок или запись</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item>Исходное (1:1, без изменений)</item>
+                          <item>1080p Full HD (1920×1080)</item>
+                          <item>2K Quad HD (2560×1440 — оптимально для Retina/HiDPI)</item>
+                          <item>4K Ultra HD (3840×2160 — максимальное качество)</item>
+                        </items>
+                      </object>
+                    </property>
+                    <signal name="realize" handler="init_processing_resolution" />
+                    <signal name="notify::selected" handler="on_processing_resolution_changed" />
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwComboRow" id="processing_scope_row">
+                    <property name="title">Применять обработку к</property>
+                    <property name="subtitle">Какие медиафайлы улучшать автоматически</property>
+                    <property name="model">
+                      <object class="GtkStringList">
+                        <items>
+                          <item>Снимки и видео (фото + видео)</item>
+                          <item>Только снимки (фото)</item>
+                          <item>Только записи экрана (видео)</item>
+                        </items>
+                      </object>
+                    </property>
+                    <signal name="realize" handler="init_processing_scope" />
+                    <signal name="notify::selected" handler="on_processing_scope_changed" />
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="AdwPreferencesGroup">
+                <property name="title">Место сохранения файлов</property>
+                <property name="description">Папки для сохранения снимков и записей экрана</property>
+                <child>
+                  <object class="AdwActionRow" id="open_screenshots_folder_row">
+                    <property name="title">Папка для снимков экрана</property>
+                    <property name="subtitle">~/Изображения/Снимки экрана</property>
+                    <child type="suffix">
+                      <object class="GtkButton" id="btn_open_screenshots_folder">
+                        <property name="label">Открыть в Finder</property>
+                        <property name="valign">center</property>
+                        <property name="icon-name">folder-open-symbolic</property>
+                        <signal name="clicked" handler="on_open_screenshots_folder_clicked" />
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow" id="open_screencasts_folder_row">
+                    <property name="title">Папка для записей экрана</property>
+                    <property name="subtitle">~/Видео/Записи экрана</property>
+                    <child type="suffix">
+                      <object class="GtkButton" id="btn_open_screencasts_folder">
+                        <property name="label">Открыть в Finder</property>
+                        <property name="valign">center</property>
+                        <property name="icon-name">folder-open-symbolic</property>
+                        <signal name="clicked" handler="on_open_screencasts_folder_clicked" />
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwActionRow">
+                    <property name="title">Восстановить исходные значения</property>
+                    <property name="subtitle">Сбросить все настройки снимков экрана до стандартных macW1Y</property>
+                    <child type="suffix">
+                      <object class="GtkButton" id="btn_reset_screenshot_defaults">
+                        <property name="label">Сбросить…</property>
+                        <property name="valign">center</property>
+                        <style>
+                          <class name="destructive-action" />
+                        </style>
+                        <signal name="clicked" handler="on_reset_screenshot_defaults_clicked" />
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+</interface>

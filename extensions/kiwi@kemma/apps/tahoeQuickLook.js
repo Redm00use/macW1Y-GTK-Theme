@@ -788,7 +788,7 @@ function _startMediaPlayback(q, uri, isVideo, videoActor, mediaBar, metaLabel) {
                 mediaBar?.updateProgress(posS, durS);
                 if (metaLabel && durS > 0 && !metaLabel._durSet) {
                     metaLabel._durSet = true;
-                    metaLabel.text = `${t('ql_time', 'Час')}: ${_formatTime(durS)}`;
+                    metaLabel.text = `${t('ql_time', 'Time')}: ${_formatTime(durS)}`;
                 }
                 if (durS > 0 && posS >= durS - 0.12 && q.isPlaying) {
                     q.isPlaying = false;
@@ -1122,7 +1122,7 @@ function _buildWindow(uri, originRect, skipZoom = false) {
     header.add_child(shareBtn);
 
     if (kind !== 'folder' && appName) {
-        const openText = `${t('ql_open_with', 'Відкрити у')} ${appName}`;
+        const openText = `${t('ql_open_with', 'Open With')} ${appName}`;
         const openPill = new St.Button({
             style_class: 'mac-tahoe-hb-pill',
             reactive: true,
@@ -1316,11 +1316,11 @@ function _buildWindow(uri, originRect, skipZoom = false) {
         });
         nameLbl.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
         const subLbl = new St.Label({
-            text: kind === 'folder' ? t('ql_calculating', 'Підрахунок...') : _formatBytes(sizeBytes),
+            text: kind === 'folder' ? t('ql_calculating', 'Calculating…') : _formatBytes(sizeBytes),
             style: 'color: rgba(255, 255, 255, 0.72); font-size: 13px; font-weight: 500;',
         });
         const modLbl = new St.Label({
-            text: modUnix ? `${t('ql_last_modified', 'Змінено')}: ${_formatDate(modUnix)}` : '',
+            text: modUnix ? `${t('ql_last_modified', 'Modified')}: ${_formatDate(modUnix)}` : '',
             style: 'color: rgba(255, 255, 255, 0.56); font-size: 12px;',
         });
         metaCol.add_child(nameLbl);
@@ -1370,7 +1370,7 @@ function _buildWindow(uri, originRect, skipZoom = false) {
             y_align: Clutter.ActorAlign.CENTER,
         }));
         const timeLbl = new St.Label({
-            text: `${t('ql_time', 'Час')}: --:--`,
+            text: `${t('ql_time', 'Time')}: --:--`,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: rgba(255, 255, 255, 0.88); font-size: 15px; font-weight: 500;',
         });

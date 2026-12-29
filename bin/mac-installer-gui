@@ -1628,7 +1628,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
                 GLib.timeout_add(1400, lambda name=m_name: self._popup_menu_by_name(name))
 
     def tr(self, key, fallback="", **kwargs):
-        res = mac_i18n.t(key, fallback=fallback, override_locale=getattr(self, "selected_language", "uk"))
+        res = mac_i18n.t(key, fallback=fallback, override_locale=getattr(self, "selected_language", None))
         if kwargs:
             try:
                 return res.format(**kwargs)
@@ -3411,16 +3411,11 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         img_icon.set_halign(Gtk.Align.CENTER)
         content.append(img_icon)
 
-        lbl_t = Gtk.Label(label=self.tr("benchmark_title", "Бенчмарк продуктивності"))
+        lbl_t = Gtk.Label(label=self.tr("benchmark_title", "Liquid Glass Benchmark"))
         lbl_t.add_css_class("mac-title-large")
         content.append(lbl_t)
 
-        lbl_d = Gtk.Label(label=self.tr("benchmark_desc",
-            "Тестування швидкодії комп'ютера для оптимального вибору графічного режиму скла.\n\n"
-            "Інсталятор проведе 10-секундний стрес-тест шейдера Liquid Glass у фоновому режимі (до 50 елементів при 120 FPS) "
-            "та допоможе визначити, чи підходить вашому комп'ютеру фізичний шейдер скла, чи краще увімкнути режим простого "
-            "розмиття (Blur) для максимальної плавності та стабільності."
-        ))
+        lbl_d = Gtk.Label(label=self.tr("benchmark_desc", "GPU stress testing for Liquid Glass shader modes"))
         lbl_d.add_css_class("mac-subtitle")
         lbl_d.set_wrap(True)
         lbl_d.set_halign(Gtk.Align.CENTER)
@@ -3435,7 +3430,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         btn_row.set_valign(Gtk.Align.END)
         btn_row.set_margin_bottom(6)
 
-        btn_back = Gtk.Button(label=self.tr("wizard_btn_back", "Назад"))
+        btn_back = Gtk.Button(label=self.tr("wizard_btn_back", "Back"))
         btn_back.add_css_class("mac-btn-secondary")
         btn_back.set_halign(Gtk.Align.START)
         btn_back.connect("clicked", lambda b: self._on_benchmark_back())
@@ -3445,7 +3440,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         spacer.set_hexpand(True)
         btn_row.append(spacer)
 
-        btn_next = Gtk.Button(label=self.tr("wizard_btn_continue", "Вперед"))
+        btn_next = Gtk.Button(label=self.tr("wizard_btn_continue", "Continue"))
         btn_next.add_css_class("mac-btn-pill-primary")
         btn_next.set_halign(Gtk.Align.END)
         btn_next.connect("clicked", lambda b: self._show_modal_benchmark_warning())
@@ -3462,7 +3457,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         sheet.set_valign(Gtk.Align.CENTER)
         sheet.set_size_request(310, -1)
 
-        lbl_t = Gtk.Label(label=self.tr("benchmark_warn_title", "Тестування Liquid Glass"))
+        lbl_t = Gtk.Label(label=self.tr("benchmark_warn_title", "Start Stress Test?"))
         lbl_t.add_css_class("mac-modal-title")
         lbl_t.set_halign(Gtk.Align.START)
         lbl_t.set_xalign(0.0)
@@ -3470,10 +3465,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         lbl_t.set_max_width_chars(28)
         sheet.append(lbl_t)
 
-        lbl_s = Gtk.Label(label=self.tr("benchmark_warn_desc",
-            "Стрес-тест триває 10 секунд. Комп'ютер може короткочасно сповільнитись.\n\n"
-            "Розпочати тестування?"
-        ))
+        lbl_s = Gtk.Label(label=self.tr("benchmark_warn_desc", "The stress test lasts 10 seconds. The computer may briefly become less responsive."))
         lbl_s.add_css_class("mac-modal-desc")
         lbl_s.set_halign(Gtk.Align.START)
         lbl_s.set_xalign(0.0)
@@ -3488,12 +3480,12 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         btn_row.set_halign(Gtk.Align.FILL)
         btn_row.set_margin_top(10)
 
-        btn_cancel = Gtk.Button(label=self.tr("modal_btn_cancel", "Скасувати"))
+        btn_cancel = Gtk.Button(label=self.tr("modal_btn_cancel", "Cancel"))
         btn_cancel.add_css_class("mac-modal-btn-secondary")
         btn_cancel.connect("clicked", lambda b: self.hide_modal())
         btn_row.append(btn_cancel)
 
-        btn_cont = Gtk.Button(label=self.tr("modal_btn_continue", "Продовжити"))
+        btn_cont = Gtk.Button(label=self.tr("modal_btn_continue", "Continue"))
         btn_cont.add_css_class("mac-modal-btn-primary")
         btn_cont.connect("clicked", lambda b: self._on_confirm_start_benchmark())
         btn_row.append(btn_cont)
@@ -3520,7 +3512,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         img_icon.set_halign(Gtk.Align.CENTER)
         content.append(img_icon)
 
-        lbl_t = Gtk.Label(label=self.tr("benchmark_prog_title", "Випробування швидкодії Liquid Glass..."))
+        lbl_t = Gtk.Label(label=self.tr("benchmark_prog_title", "Running Liquid Glass Stress Test"))
         lbl_t.add_css_class("mac-title-large")
         content.append(lbl_t)
 
@@ -3534,11 +3526,11 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         self.bench_prog_bar.set_fraction(0.0)
         prog_box.append(self.bench_prog_bar)
 
-        self.bench_lbl_status = Gtk.Label(label=self.tr("benchmark_starting", "Запуск фонового тестування..."))
+        self.bench_lbl_status = Gtk.Label(label=self.tr("benchmark_starting", "Preparing benchmark…"))
         self.bench_lbl_status.add_css_class("mac-subtitle")
         prog_box.append(self.bench_lbl_status)
 
-        self.bench_lbl_detail = Gtk.Label(label=self.tr("benchmark_measuring", "Вимірювання FPS (до 50 елементів)..."))
+        self.bench_lbl_detail = Gtk.Label(label=self.tr("benchmark_fps_sampling", "Measuring FPS (up to 50 elements)…"))
         self.bench_lbl_detail.add_css_class("mac-subtitle")
         prog_box.append(self.bench_lbl_detail)
 
@@ -3550,7 +3542,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         btn_row.set_valign(Gtk.Align.END)
         btn_row.set_margin_bottom(6)
 
-        btn_abort = Gtk.Button(label=self.tr("installer_cancel_btn", "Скасувати"))
+        btn_abort = Gtk.Button(label=self.tr("installer_cancel_btn", "Cancel"))
         btn_abort.add_css_class("mac-btn-secondary")
         btn_abort.connect("clicked", lambda b: self._abort_benchmark())
         btn_row.append(btn_abort)
@@ -3577,7 +3569,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         img_icon.set_halign(Gtk.Align.CENTER)
         content.append(img_icon)
 
-        lbl_t = Gtk.Label(label=self.tr("benchmark_res_title", "Результати тестування продуктивності"))
+        lbl_t = Gtk.Label(label=self.tr("benchmark_res_title", "Benchmark Complete"))
         lbl_t.add_css_class("mac-title-large")
         content.append(lbl_t)
 
@@ -3613,7 +3605,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         btn_row.set_valign(Gtk.Align.END)
         btn_row.set_margin_bottom(6)
 
-        btn_retry = Gtk.Button(label=self.tr("benchmark_btn_retest", "Повторити тест"))
+        btn_retry = Gtk.Button(label=self.tr("benchmark_btn_retest", "Run Again"))
         btn_retry.add_css_class("mac-btn-secondary")
         btn_retry.set_halign(Gtk.Align.START)
         btn_retry.connect("clicked", lambda b: self._open_benchmark_screen())
@@ -3623,7 +3615,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         spacer.set_hexpand(True)
         btn_row.append(spacer)
 
-        btn_apply = Gtk.Button(label=self.tr("benchmark_btn_apply", "Застосувати та повернутися"))
+        btn_apply = Gtk.Button(label=self.tr("benchmark_btn_apply", "Apply"))
         btn_apply.add_css_class("mac-btn-pill-primary")
         btn_apply.set_halign(Gtk.Align.END)
         btn_apply.connect("clicked", lambda b: self._apply_benchmark_choice())
@@ -3651,8 +3643,8 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
 
     def _start_benchmark_execution(self):
         self.bench_prog_bar.set_fraction(0.0)
-        self.bench_lbl_status.set_text(self.tr("benchmark_starting", "Запуск фонового тестування..."))
-        self.bench_lbl_detail.set_text(self.tr("benchmark_measuring", "Вимірювання FPS (до 50 елементів)..."))
+        self.bench_lbl_status.set_text(self.tr("benchmark_starting", "Preparing benchmark…"))
+        self.bench_lbl_detail.set_text(self.tr("benchmark_fps_sampling", "Measuring FPS (up to 50 elements)…"))
         self._benchmark_cancelled = False
         self._benchmark_recommendation = "shader"
         self._benchmark_min_fps = 60.0
@@ -3743,9 +3735,9 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         self._benchmark_avg_fps = peak_fps
         self._benchmark_recommendation = "shader"
 
-        peak_lbl = self.tr("benchmark_peak_fps", "Піковий FPS (50 ел.)")
+        peak_lbl = self.tr("benchmark_peak_short", "Peak FPS (50 elements)")
         self.bench_res_fps.set_text(f"{peak_lbl}: {peak_fps:.1f} FPS")
-        self.bench_res_rec.set_text(self.tr("benchmark_rec_shader", "Рекомендовано: Ефект Liquid Glass (шейдер скла)"))
+        self.bench_res_rec.set_text(self.tr("benchmark_rec_shader", "Liquid Glass shader is optimized and runs smoothly."))
         self.bench_res_desc.set_text(
             self.tr("benchmark_res_desc_tpl", "Peak performance with 50 glass elements: {peak_fps} FPS. Liquid Glass shader is optimized and runs smoothly on your GPU.", peak_fps=f"{peak_fps:.1f}")
         )

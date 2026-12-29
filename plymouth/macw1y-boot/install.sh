@@ -7,8 +7,8 @@ set -e
 # ==============================================================================
 
 if [ "$(id -u)" -ne 0 ]; then
-    echo "❌ Цей скрипт потребує прав суперкористувача (root)."
-    echo "Будь ласка, запустіть його через sudo:"
+    echo "❌ This script requires superuser (root) rights."
+    echo "Please run it with sudo:"
     echo "   sudo bash $0"
     exit 1
 fi
@@ -18,30 +18,30 @@ THEME_NAME="macw1y-boot"
 THEME_DIR="/usr/share/plymouth/themes/${THEME_NAME}"
 
 echo "=================================================="
-echo " Встановлення macW1Y Boot Splash "
+echo " Installing macW1Y Boot Splash "
 echo "=================================================="
 
 # 1. Створення каталогу теми
-echo "📁 Копіювання файлів теми у ${THEME_DIR}..."
+echo "📁 Copying theme files to ${THEME_DIR}..."
 mkdir -p "${THEME_DIR}"
 cp -r "${SCRIPT_DIR}/"* "${THEME_DIR}/"
 chmod 644 "${THEME_DIR}"/*
 chmod 755 "${THEME_DIR}"
 
 # 2. Реєстрація теми у Plymouth Alternatives
-echo "⚙️ Реєстрація теми у системі Plymouth..."
+echo "⚙️ Registering the theme with Plymouth..."
 update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "${THEME_DIR}/${THEME_NAME}.plymouth" 200
 update-alternatives --set default.plymouth "${THEME_DIR}/${THEME_NAME}.plymouth"
 
 # 3. Налаштування GRUB для відключення логотипу материнської плати (BGRT)
 GRUB_CONFIG="/etc/default/grub"
 if [ -f "${GRUB_CONFIG}" ]; then
-    echo "🔧 Налаштування параметрів ядра у GRUB (приховування логотипу ноутбука/материнки)..."
+    echo "🔧 Setting GRUB kernel parameters (hiding the laptop/motherboard logo)..."
     
     # Резервна копія
     if [ ! -f "${GRUB_CONFIG}.bak_mactheme" ]; then
         cp "${GRUB_CONFIG}" "${GRUB_CONFIG}.bak_mactheme"
-        echo "   Створено резервну копію GRUB: ${GRUB_CONFIG}.bak_mactheme"
+        echo "   GRUB backup created: ${GRUB_CONFIG}.bak_mactheme"
     fi
 
     # Додаємо bgrt.disable=1 та vt.global_cursor_default=0 якщо їх немає
@@ -49,24 +49,24 @@ if [ -f "${GRUB_CONFIG}" ]; then
         sed -i 's/GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 bgrt.disable=1 vt.global_cursor_default=0"/' "${GRUB_CONFIG}"
         # Очищуємо зайві подвійні пробіли
         sed -i 's/  */ /g' "${GRUB_CONFIG}"
-        echo "   Додано параметри ядра: bgrt.disable=1 vt.global_cursor_default=0"
+        echo "   Kernel parameters added: bgrt.disable=1 vt.global_cursor_default=0"
     else
-        echo "   Параметри bgrt.disable вже присутні у GRUB."
+        echo "   bgrt.disable parameters are already present in GRUB."
     fi
 
     # Оновлення конфігурації GRUB
-    echo "🔄 Оновлення GRUB (update-grub)..."
+    echo "🔄 Updating GRUB (update-grub)..."
     update-grub
 fi
 
 # 4. Оновлення initramfs
-echo "📦 Оновлення образу завантаження ядра (update-initramfs -u)..."
-echo "   Це може зайняти 20-30 секунд..."
+echo "📦 Updating the kernel boot image (update-initramfs -u)..."
+echo "   This may take 20-30 seconds..."
 update-initramfs -u
 
 echo "=================================================="
-echo "✅ Тема завантаження macW1Y успішно встановлена!"
-echo "   - Логотип macW1Y по центру на чисто чорному фоні"
-echo "   - Фірмовий повзунок прогресу завантаження macW1Y"
-echo "   - Логотип ноутбука/Acer та надпис Ubuntu повністю вимкнено"
+echo "✅ The macW1Y boot theme is installed!"
+echo "   - macW1Y logo centered on a pure black background"
+echo "   - macW1Y boot progress bar"
+echo "   - Laptop vendor logo and Ubuntu text are disabled"
 echo "=================================================="

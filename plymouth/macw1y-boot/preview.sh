@@ -6,18 +6,18 @@
 # ==============================================================================
 
 if [ "$(id -u)" -ne 0 ]; then
-    echo "❌ Для тестування потрібні права root."
-    echo "Будь ласка, запустіть:"
+    echo "❌ Testing requires root rights."
+    echo "Please run:"
     echo "   sudo bash $0"
     exit 1
 fi
 
 if ! dpkg -l | grep -q "plymouth-x11"; then
-    echo "📦 Встановлення plymouth-x11 для віконного передперегляду..."
+    echo "📦 Installing plymouth-x11 for the windowed preview..."
     apt-get update -qq && apt-get install -y plymouth-x11
 fi
 
-echo "Запуск попереднього перегляду екрану завантаження macW1Y (10 секунд)..."
+echo "Starting the macW1Y boot screen preview (10 seconds)..."
 plymouthd --debug --no-daemon &
 DAEMON_PID=$!
 sleep 0.5
@@ -33,4 +33,4 @@ done
 sleep 1
 plymouth --quit
 kill $DAEMON_PID 2>/dev/null || true
-echo "✅ Тест завершено."
+echo "✅ Test finished."

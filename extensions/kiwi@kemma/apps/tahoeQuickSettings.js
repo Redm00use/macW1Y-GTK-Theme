@@ -871,7 +871,7 @@ function _buildPanel() {
     });
     leftCol.add_child(btPill.btn);
 
-    const modePill = _makePill('power-profile-balanced-symbolic', t('power_mode_short', 'Режим'), t('power_balanced', 'Баланс'));
+    const modePill = _makePill('power-profile-balanced-symbolic', t('power_mode_short', 'Mode'), t('power_balanced', 'Balanced'));
     modePill.btn.connect('clicked', () => _cyclePowerMode(state));
     modePill.btn.connect('button-press-event', (_actor, event) => {
         if (event.get_button() === 3) {
@@ -1845,7 +1845,7 @@ function _refreshPowerMode(pill) {
             isActive = false;
         }
 
-        if (pill.title) pill.title.text = t('power_mode_short', 'Режим');
+        if (pill.title) pill.title.text = t('power_mode_short', 'Mode');
         if (pill.subtitle) pill.subtitle.text = subtitle;
         if (pill.icon) pill.icon.icon_name = iconName;
         _setActive(pill.btn, isActive);
@@ -1939,7 +1939,7 @@ async function _openPowerModeSubmenu(sourceActor, state) {
 
         const secHeader = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         const headerLbl = new St.Label({
-            text: t('power_mode', 'Режим живлення'),
+            text: t('power_mode', 'Power Mode'),
             style: 'font-size: 11px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.6) !important; letter-spacing: 0.5px !important; margin: 4px 8px !important;',
         });
         secHeader.add_child(headerLbl);
@@ -1948,20 +1948,20 @@ async function _openPowerModeSubmenu(sourceActor, state) {
         const modes = [
             {
                 id: 'performance',
-                title: t('power_performance', 'Швидкодія'),
-                desc: t('power_performance_desc', 'Висока швидкодія та споживання енергії'),
+                title: t('power_performance', 'Performance'),
+                desc: t('power_performance_desc', 'High performance and power usage'),
                 icon: 'power-profile-performance-symbolic',
             },
             {
                 id: 'balanced',
-                title: t('power_balanced', 'Баланс'),
-                desc: t('power_balanced_desc', 'Стандартна швидкодія та споживання енергії'),
+                title: t('power_balanced', 'Balanced'),
+                desc: t('power_balanced_desc', 'Standard performance and power usage'),
                 icon: 'power-profile-balanced-symbolic',
             },
             {
                 id: 'power-saver',
-                title: t('power_saver', 'Заощадження'),
-                desc: t('power_saver_desc', 'Знижена швидкодія та споживання енергії'),
+                title: t('power_saver', 'Power Saver'),
+                desc: t('power_saver_desc', 'Reduced performance and power usage'),
                 icon: 'power-profile-power-saver-symbolic',
             },
         ];
@@ -2019,7 +2019,7 @@ async function _openPowerModeSubmenu(sourceActor, state) {
         const settItem = new PopupMenu.PopupBaseMenuItem({reactive: true, can_focus: false, style_class: 'mac-menu-item-row'});
         sharedMod.setupMacMenuItem(settItem);
         const settLbl = new St.Label({
-            text: t('power_settings', 'Параметри живлення…'),
+            text: t('power_settings', 'Power Settings…'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: #ffffff !important;',
