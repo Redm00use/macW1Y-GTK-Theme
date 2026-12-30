@@ -158,7 +158,11 @@ function _restoreShrunkActors(animated = true) {
     _shrunkActors.clear();
 }
 
+let _panelIsSolid = false;
 function _setPanelSolidDarkStyle(enable) {
+    if (enable ? _panelIsSolid : !_panelIsSolid)
+        return;
+    _panelIsSolid = enable;
     try {
         const panelBox = _getPanelBox();
         const panel = Main.panel;
@@ -166,10 +170,10 @@ function _setPanelSolidDarkStyle(enable) {
 
         if (enable) {
             if (panelBox) {
-                panelBox.set_style('background-color: #000000 !important; background: #000000 !important; border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.60) !important;');
+                // Drawn by the actor itself: a style would restyle all that is in the bar
+                panelBox.set_background_color(new Cogl.Color({red: 0, green: 0, blue: 0, alpha: 255}));
             }
             if (panel) {
-                panel.set_style('background-color: #000000 !important; background: #000000 !important; background-gradient-direction: none !important;');
                 panel.remove_style_class_name('tahoe-ink-dark');
                 panel.add_style_class_name('tahoe-ink-light');
             }
@@ -178,10 +182,7 @@ function _setPanelSolidDarkStyle(enable) {
             }
         } else {
             if (panelBox) {
-                panelBox.set_style('');
-            }
-            if (panel) {
-                panel.set_style('');
+                panelBox.set_background_color(null);
             }
             if (bmsBg) {
                 bmsBg.opacity = 255;
@@ -200,111 +201,13 @@ function _setPanelSolidDarkStyle(enable) {
 
 
 
+// The movement itself is drawn by fullscreenTransition.js
 export function animateEnterFullscreen(win, startRect = null) {
     if (!win || win.window_type !== Meta.WindowType.NORMAL)
         return;
-
-    const actor = win.get_compositor_private();
-    if (!actor) {
-        try { win.make_fullscreen(); } catch (_) {}
-        return;
-    }
-
-    const currentRect = win.get_frame_rect();
-    const fromRect = startRect || {
-        x: currentRect.x,
-        y: currentRect.y,
-        width: currentRect.width,
-        height: currentRect.height,
-    };
-
-    const monIndex = win.get_monitor();
-    const mon = Main.layoutManager.monitors[monIndex] || Main.layoutManager.primaryMonitor;
-    const targetRect = {
-        x: mon.x,
-        y: mon.y,
-        width: mon.width,
-        height: mon.height,
-    };
-
-
-    win._macFullscreenFromRect = { ...fromRect };
-
-    let clone = null;
-    try {
-        const content = actor.paint_to_content(null);
-        if (content) {
-            clone = new Clutter.Actor({
-                name: 'mac-fullscreen-expand-clone',
-                content,
-                x: fromRect.x,
-                y: fromRect.y,
-                width: fromRect.width,
-                height: fromRect.height,
-                opacity: 255,
-                reactive: false,
-            });
-            Main.uiGroup.add_child(clone);
-        }
-    } catch (e) {
-        console.warn(`[macWindowManagement] enter snapshot error: ${e}`);
-    }
-
-    if (win._fullscreenAnimClone) {
-        try { win._fullscreenAnimClone.destroy(); } catch (_) {}
-    }
-    win._fullscreenAnimClone = clone;
-
-
-    if (clone) {
-        actor.opacity = 0;
-    }
-
-    win._justMaximizedFromDrag = Date.now();
-    try {
-        win.make_fullscreen();
-    } catch (_) {}
-
-
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
-        try {
-            if (actor && !actor.is_finalized?.() && actor.opacity === 0) {
-                actor.opacity = 255;
-            }
-        } catch (_) {}
-        return GLib.SOURCE_REMOVE;
-    });
-
-    if (clone) {
-        clone.ease({
-            x: targetRect.x,
-            y: targetRect.y,
-            width: targetRect.width,
-            height: targetRect.height,
-            duration: 260,
-            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            onComplete: () => {
-                try {
-                    if (actor && !actor.is_finalized?.()) {
-                        actor.opacity = 255;
-                    }
-                } catch (_) {}
-                clone.ease({
-                    opacity: 0,
-                    duration: 60,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        try { clone.destroy(); } catch (_) {}
-                        if (win._fullscreenAnimClone === clone) {
-                            win._fullscreenAnimClone = null;
-                        }
-                    },
-                });
-            },
-        });
-    } else {
-        actor.opacity = 255;
-    }
+    const rect = startRect || win.get_frame_rect();
+    win._macFullscreenFromRect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    try { win.make_fullscreen(); } catch (_) {}
 }
 
 function _startMenubarDockUnfullscreenAnim() {
@@ -333,28 +236,14 @@ function _startMenubarDockUnfullscreenAnim() {
     }
 }
 
-function _destroyFullscreenAnimClone(win) {
-    if (!win) return;
-    if (win._fullscreenAnimClone) {
-        try { win._fullscreenAnimClone.destroy(); } catch (_) {}
-        win._fullscreenAnimClone = null;
-    }
-    if (win._fullscreenAnimWrapper) {
-        try { win._fullscreenAnimWrapper.destroy(); } catch (_) {}
-        win._fullscreenAnimWrapper = null;
-    }
-}
-
 function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null, animGen = null) {
     if (win && animGen !== null && win._macFsAnimGen !== animGen)
         return;
     _isUnfullscreenAnimating = false;
     if (win) {
         win._macExitingFullscreen = false;
-        _destroyFullscreenAnimClone(win);
         const actor = win.get_compositor_private();
         if (actor && !actor.is_finalized?.()) {
-            actor.opacity = 255;
             actor.translation_x = 0;
             actor.translation_y = 0;
             actor.scale_x = 1.0;
@@ -380,141 +269,20 @@ function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null
 
     _queueRecomputeFullscreen();
 }
-function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, callUnmakeFullscreen, onComplete = null) {
+function _leaveFullscreen(win, targetRect, onComplete = null) {
     _startMenubarDockUnfullscreenAnim();
     const animGen = (win._macFsAnimGen = (win._macFsAnimGen || 0) + 1);
-
-    const panelBox = _getPanelBox();
-    let wrapper = null;
-    let clone = null;
-    try {
-        const content = actor.paint_to_content(null);
-        if (content) {
-            const safeW = Math.max(1, targetRect.width);
-            const safeH = Math.max(1, targetRect.height);
-            wrapper = new Clutter.Actor({
-                name: 'mac-unfullscreen-shrink-wrapper',
-                x: targetRect.x,
-                y: targetRect.y,
-                opacity: 255,
-                reactive: false,
-            });
-            clone = new Clutter.Actor({
-                name: 'mac-unfullscreen-shrink-clone',
-                content,
-                x: 0,
-                y: 0,
-                width: safeW,
-                height: safeH,
-                opacity: 255,
-                reactive: false,
-            });
-            clone.set_pivot_point(0, 0);
-            clone.scale_x = fsRect.width / safeW;
-            clone.scale_y = fsRect.height / safeH;
-            clone.translation_x = fsRect.x - targetRect.x;
-            clone.translation_y = fsRect.y - targetRect.y;
-            wrapper.add_child(clone);
-
-            if (panelBox && panelBox.get_parent() === Main.uiGroup) {
-                Main.uiGroup.insert_child_below(wrapper, panelBox);
-            } else {
-                Main.uiGroup.add_child(wrapper);
-            }
-        }
-    } catch (e) {
-        console.warn(`[macWindowManagement] unfullscreen snapshot error: ${e}`);
-        wrapper = null;
-        clone = null;
-    }
-
-    _destroyFullscreenAnimClone(win);
-    win._fullscreenAnimWrapper = wrapper;
-    win._fullscreenAnimClone = clone;
-
-    if (clone) {
-        actor.opacity = 0;
-    }
-
-    if (callUnmakeFullscreen) {
+    if (targetRect) {
         try {
             win.unmake_fullscreen();
             win.unmaximize();
-        } catch (_) {}
-        try {
             win.move_resize_frame(true, targetRect.x, targetRect.y, targetRect.width, targetRect.height);
         } catch (_) {}
     }
-
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 420, () => {
-        if (win._macFsAnimGen !== animGen)
-            return GLib.SOURCE_REMOVE;
-        try {
-            if (actor && !actor.is_finalized?.() && actor.opacity === 0) {
-                actor.opacity = 255;
-            }
-        } catch (_) {}
-        if (_isUnfullscreenAnimating) {
-            _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
-        }
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+        _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
         return GLib.SOURCE_REMOVE;
     });
-
-    if (clone && wrapper) {
-        clone.ease({
-            scale_x: 1.0,
-            scale_y: 1.0,
-            translation_x: 0,
-            translation_y: 0,
-            duration: 280,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            onComplete: () => {
-                if (win._macFsAnimGen !== animGen)
-                    return;
-                try {
-                    if (actor && !actor.is_finalized?.()) {
-                        actor.opacity = 255;
-                    }
-                } catch (_) {}
-                clone.ease({
-                    opacity: 0,
-                    duration: 40,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
-                    },
-                });
-            },
-        });
-    } else {
-        const scaleX = fsRect.width / Math.max(1, targetRect.width);
-        const scaleY = fsRect.height / Math.max(1, targetRect.height);
-        actor.remove_all_transitions();
-        actor.set_pivot_point(0, 0);
-        actor.scale_x = scaleX;
-        actor.scale_y = scaleY;
-        actor.translation_x = fsRect.x - targetRect.x;
-        actor.translation_y = fsRect.y - targetRect.y;
-        actor.opacity = 255;
-        actor.ease({
-            scale_x: 1.0,
-            scale_y: 1.0,
-            translation_x: 0,
-            translation_y: 0,
-            duration: 280,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            onComplete: () => {
-                try {
-                    actor.set_pivot_point(0, 0);
-                    actor.scale_x = 1.0;
-                    actor.scale_y = 1.0;
-                    actor.translation_x = 0;
-                    actor.translation_y = 0;
-                } catch (_) {}
-                _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
-            },
-        });
-    }
 }
 
 export function animateExitFullscreen(win, onComplete = null, targetRectOverride = null) {
@@ -536,7 +304,6 @@ export function animateExitFullscreen(win, onComplete = null, targetRectOverride
     win._macExitingFullscreen = true;
     _restoreShrunkActors(false);
 
-    const fsRect = win.get_frame_rect();
     const monIndex = win.get_monitor();
     const mon = Main.layoutManager.monitors[monIndex] || Main.layoutManager.primaryMonitor;
     const wa = Main.layoutManager.getWorkAreaForMonitor(monIndex);
@@ -554,42 +321,13 @@ export function animateExitFullscreen(win, onComplete = null, targetRectOverride
         };
     }
 
-    _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, true, onComplete);
+    _leaveFullscreen(win, targetRect, onComplete);
 }
 
-function _animateUnfullscreenFromSizeChange(win, actor, oldFrameRect) {
-    if (!win || !actor) return;
-
+function _animateUnfullscreenFromSizeChange(win) {
     win._macExitingFullscreen = true;
     _restoreShrunkActors(false);
-
-    const monIndex = win.get_monitor();
-    const mon = Main.layoutManager.monitors[monIndex] || Main.layoutManager.primaryMonitor;
-    const wa = Main.layoutManager.getWorkAreaForMonitor(monIndex);
-
-    const fsRect = (oldFrameRect && oldFrameRect.width >= 200 && oldFrameRect.height >= 150)
-        ? { x: oldFrameRect.x, y: oldFrameRect.y, width: oldFrameRect.width, height: oldFrameRect.height }
-        : { x: mon.x, y: mon.y, width: mon.width, height: mon.height };
-
-    let targetRect = win.get_frame_rect();
-    if (!targetRect || targetRect.width < 200 || targetRect.height < 150) {
-        targetRect = win._macFullscreenFromRect;
-    }
-    if (!targetRect || targetRect.width < 200 || targetRect.height < 150) {
-        const defaultW = Math.min(1280, Math.round(mon.width * 0.75));
-        const defaultH = Math.min(800, Math.round(mon.height * 0.75));
-        targetRect = {
-            x: Math.round(mon.x + (mon.width - defaultW) / 2),
-            y: Math.round(wa.y + Math.max(20, (wa.height - defaultH) / 2)),
-            width: defaultW,
-            height: defaultH,
-        };
-        try {
-            win.move_resize_frame(true, targetRect.x, targetRect.y, targetRect.width, targetRect.height);
-        } catch (_) {}
-    }
-
-    _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, false, null);
+    _leaveFullscreen(win, null);
 }
 
 let _dragLeftMenubar = false;
@@ -657,11 +395,6 @@ function _onGrabOpBegin(_display, window, op) {
         try {
             const [px, py] = global.get_pointer();
             const frame = _draggingWindow.get_frame_rect();
-            if (_draggingWindow._fullscreenAnimWrapper) {
-                try {
-                    _draggingWindow._fullscreenAnimWrapper.set_position(frame.x, frame.y);
-                } catch (_) {}
-            }
             const monitor = _draggingWindow.get_monitor();
             const wa = Main.layoutManager.getWorkAreaForMonitor(monitor);
             const menubarBottom = wa.y;
@@ -670,7 +403,7 @@ function _onGrabOpBegin(_display, window, op) {
                 _dragLeftMenubar = true;
             }
 
-            const isNearMenubar = _dragLeftMenubar && !_draggingWindow._macExitingFullscreen && (frame.y <= menubarBottom + 14 || py <= menubarBottom + 16) && py >= 0;
+            const isNearMenubar = (globalThis._macTahoeSettings?.get_boolean('drag-to-fill') ?? true) && _dragLeftMenubar && !_draggingWindow._macExitingFullscreen && (frame.y <= menubarBottom + 14 || py <= menubarBottom + 16) && py >= 0;
 
             if (isNearMenubar) {
                 if (!_showingTilePreview) {
@@ -742,10 +475,10 @@ function _onSizeChange(_wm, actor, whichChange, oldFrameRect) {
     }
 
     if (whichChange === Meta.SizeChange.UNFULLSCREEN) {
-        if (win._macExitingFullscreen || win._fullscreenAnimClone) {
+        if (win._macExitingFullscreen) {
             return;
         }
-        _animateUnfullscreenFromSizeChange(win, actor, oldFrameRect);
+        _animateUnfullscreenFromSizeChange(win);
         return;
     }
 
@@ -876,11 +609,6 @@ function _startFullscreenWatcher() {
                     const targetX = px - _fsDragState.offsetX;
                     const targetY = py - _fsDragState.offsetY;
                     try { _fsDragState.win.move_frame(true, targetX, targetY); } catch (_) {}
-                    if (_fsDragState.win._fullscreenAnimWrapper) {
-                        try {
-                            _fsDragState.win._fullscreenAnimWrapper.set_position(targetX, targetY);
-                        } catch (_) {}
-                    }
                 }
             } else {
                 if (_fsDragState) {
@@ -953,6 +681,9 @@ function _startFullscreenWatcher() {
 }
 
 function _showPanelAnimated() {
+    // The bar rides with its desktop while the spaces slide
+    if (Main.wm._workspaceAnimation?._switchData)
+        return;
     if (_installerOwnsFullscreen()) return;
     if (!_enabled) return;
     if (_panelRevealed && !_panelHiding) return;
@@ -1292,7 +1023,9 @@ export function enable() {
     _enableGlobalWindowCorners();
 }
 
-const _WINDOW_CORNER_RADIUS_PX = 24.0;
+// Measured on a macOS Tahoe window: a continuous (superellipse) corner that
+// reads like a 16 px circle, with a one pixel light rim and a dark hairline
+const _WINDOW_CORNER_RADIUS_PX = 20.0;
 const _WINDOW_CORNER_DECL = `
 uniform float buf_w;
 uniform float buf_h;
@@ -1305,31 +1038,47 @@ uniform float corner_r;
 const _WINDOW_CORNER_BODY = `
 vec2 uv = cogl_tex_coord_in[0].st;
 if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
-    vec2 px = uv * vec2(buf_w, buf_h);
-    vec2 fMin = vec2(frame_x, frame_y);
-    vec2 fMax = fMin + vec2(frame_w, frame_h);
+    // Clutter renders the actor into a texture that starts 2 px earlier and is 3 px larger
+    vec2 px = uv * vec2(buf_w + 3.0, buf_h + 3.0) - vec2(2.0);
     vec2 halfSize = vec2(frame_w, frame_h) * 0.5;
-    vec2 p = px - (fMin + halfSize);
+    vec2 p = px - (vec2(frame_x, frame_y) + halfSize);
     float r = min(corner_r, min(halfSize.x, halfSize.y));
-    vec2 d = abs(p) - halfSize + vec2(r);
-    float dist = min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
-    float fw = max(fwidth(dist), 1.5);
-    float alpha = 1.0 - smoothstep(-1.25 * fw, 0.25, dist);
-    bool in_frame = (px.x >= fMin.x && px.x <= fMax.x && px.y >= fMin.y && px.y <= fMax.y);
-    bool in_corner_quad = (abs(p.x) > halfSize.x - r) && (abs(p.y) > halfSize.y - r);
-    if (in_frame) {
-        if (in_corner_quad) {
-            cogl_color_out *= alpha;
+    vec2 q = abs(p) - halfSize + vec2(r);
+    float dist = max(q.x, q.y) - r;
+    if (q.x > 0.0 && q.y > 0.0) {
+        vec2 e = pow(q, vec2(1.6));
+        float len = pow(e.x * q.x + e.y * q.y, 1.0 / 2.6);
+        dist = (len - r) * pow(len, 1.6) / max(length(e), 0.0001);
+    }
+    // Window pixels in one pixel of the screen: more than one in the overview
+    float step_px = max(length(vec2(dFdx(p.x), dFdy(p.y))) * 0.7071, 1.0);
+    if (dist > -2.0 * step_px) {
+        float inside = clamp(0.5 - dist / step_px, 0.0, 1.0);
+        float rim = clamp(1.0 - abs(dist + 0.5) / step_px, 0.0, 1.0) * inside / step_px;
+        float light = mix(0.21, 0.29, clamp(-p.y / halfSize.y * 4.0 - 3.0, 0.0, 1.0));
+        vec4 body = cogl_color_out;
+        body.rgb = mix(body.rgb, vec3(body.a), rim * light);
+        vec4 around = vec4(0.0);
+        if (frame_x > 0.5 || frame_y > 0.5) {
+            // The notch and the first pixels around it take the shadow found just outside
+            around = cogl_color_out;
+            if (dist < 3.0 || (abs(p.x) <= halfSize.x && abs(p.y) <= halfSize.y)) {
+                vec2 off = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+                vec2 edge = q.x > 0.0 && q.y > 0.0 ? off * (halfSize + vec2(2.5)) :
+                    (q.x > q.y ? vec2(off.x * (halfSize.x + 2.5), p.y) : vec2(p.x, off.y * (halfSize.y + 2.5)));
+                vec2 at = (edge + halfSize + vec2(frame_x + 2.0, frame_y + 2.0)) / vec2(buf_w + 3.0, buf_h + 3.0);
+                // A jump in the coordinates would pick a far too small mipmap
+                around = vec4(0.0, 0.0, 0.0, textureLod(cogl_sampler0, clamp(at, 0.0, 1.0), 0.0).a);
+            }
+            float line = clamp(1.0 - abs(dist - 0.5) / step_px, 0.0, 1.0) * 0.45 / step_px;
+            around = around * (1.0 - line) + vec4(0.0, 0.0, 0.0, line);
         }
-    } else if (in_corner_quad && dist > 0.0) {
-        float max_margin = max(1.0, max(frame_x, frame_y));
-        float sh_fade = exp(-dist * 0.16) * (1.0 - smoothstep(max_margin * 0.5, max_margin, dist));
-        cogl_color_out *= clamp(sh_fade, 0.0, 1.0);
+        cogl_color_out = mix(around, body, inside);
     }
 }
 `;
 
-function _createWindowCornerEffect() {
+export function createWindowCornerEffect() {
     if (Clutter.ShaderEffect.prototype.set_shader_source) {
         if (!globalThis.__macWindowCornerShaderClass) {
             const shaderSrc = `
@@ -1362,9 +1111,27 @@ function _createWindowCornerEffect() {
         }
         return new globalThis.__macWindowCornerShaderClass();
     }
-    return Clutter.ShaderEffect.new_with_snippet(
-        Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY)
-    );
+    if (!globalThis.__macWindowCornerClass) {
+        // Clutter draws the result of an effect with the nearest pixel, which is
+        // right only at full size. In the overview and in every window animation
+        // the window is scaled, and the letters lost their strokes.
+        globalThis.__macWindowCornerClass = GObject.registerClass({
+            GTypeName: `MacWindowCorner_${Date.now()}`,
+        }, class extends Clutter.ShaderEffect {
+            vfunc_get_static_snippet() {
+                return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY);
+            }
+
+            vfunc_paint_target(node, context) {
+                const small = Main.overview.visible;
+                this.get_pipeline()?.set_layer_filters(0,
+                    small ? Cogl.PipelineFilter.LINEAR_MIPMAP_LINEAR : Cogl.PipelineFilter.LINEAR,
+                    Cogl.PipelineFilter.LINEAR);
+                super.vfunc_paint_target(node, context);
+            }
+        });
+    }
+    return new globalThis.__macWindowCornerClass();
 }
 
 const _cornerTrackedActors = new Map();
@@ -1382,7 +1149,7 @@ function _isCornerTargetWindow(win) {
     return true;
 }
 
-function _setCornerFloatUniform(effect, name, value) {
+export function setCornerFloatUniform(effect, name, value) {
     const v = new GObject.Value();
     v.init(GObject.TYPE_FLOAT);
     v.set_float(value);
@@ -1403,16 +1170,18 @@ function _syncActorCornerEffect(actor) {
     if (!buf || !frm || buf.width <= 0 || buf.height <= 0 || frm.width <= 0 || frm.height <= 0)
         return;
 
-    const r = (isMax || isFs || isTiled) ? 0.0 : _WINDOW_CORNER_RADIUS_PX;
+    // Windows with a sidebar and toolbar are rounder in Tahoe: 26 pt, which this curve meets at 32.5
+    const toolbar = win.get_wm_class?.() === 'org.gnome.Settings';
+    const r = (isMax || isFs || isTiled) ? 0.0 : toolbar ? 32.5 : _WINDOW_CORNER_RADIUS_PX;
     const e = entry.effect;
     try {
-        _setCornerFloatUniform(e, 'buf_w', buf.width);
-        _setCornerFloatUniform(e, 'buf_h', buf.height);
-        _setCornerFloatUniform(e, 'frame_x', frm.x - buf.x);
-        _setCornerFloatUniform(e, 'frame_y', frm.y - buf.y);
-        _setCornerFloatUniform(e, 'frame_w', frm.width);
-        _setCornerFloatUniform(e, 'frame_h', frm.height);
-        _setCornerFloatUniform(e, 'corner_r', r);
+        setCornerFloatUniform(e, 'buf_w', buf.width);
+        setCornerFloatUniform(e, 'buf_h', buf.height);
+        setCornerFloatUniform(e, 'frame_x', frm.x - buf.x);
+        setCornerFloatUniform(e, 'frame_y', frm.y - buf.y);
+        setCornerFloatUniform(e, 'frame_w', frm.width);
+        setCornerFloatUniform(e, 'frame_h', frm.height);
+        setCornerFloatUniform(e, 'corner_r', r);
     } catch (_) {}
 }
 
@@ -1424,7 +1193,7 @@ function _attachCornerEffect(actor) {
         return;
     let effect = null;
     try {
-        effect = _createWindowCornerEffect();
+        effect = createWindowCornerEffect();
         actor.add_effect_with_name('mac-global-window-corners', effect);
     } catch (e) {
         return;

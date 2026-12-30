@@ -21,7 +21,9 @@ import { enable as macWindowManagementEnable, disable as macWindowManagementDisa
 import { enable as windowControlsEnable, disable as windowControlsDisable } from './apps/windowControls.js';
 import { enable as tahoeScreenCastEnable, disable as tahoeScreenCastDisable } from './apps/tahoeScreenCast.js';
 import { enable as tahoeOSDEnable, disable as tahoeOSDDisable } from './apps/tahoeOSD.js';
+import { enable as fullscreenSpacesEnable, disable as fullscreenSpacesDisable } from './apps/moveFullscreenWindow.js';
 import { enable as dockStacksEnable, disable as dockStacksDisable } from './apps/dockStacks.js';
+import { enable as minimizedToDockEnable, disable as minimizedToDockDisable } from './apps/minimizedToDock.js';
 
 export default class KiwiExtension extends Extension {
     _resolveDark() {
@@ -66,6 +68,11 @@ export default class KiwiExtension extends Extension {
             } catch (e) { console.warn(`[kiwi] windowControls: ${e}`); }
             try { tahoeScreenCastEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeScreenCast: ${e}`); }
             try { dockStacksEnable(); } catch (e) { console.warn(`[kiwi] dockStacks: ${e}`); }
+            try {
+                if (this._settings.get_boolean('move-window-to-new-workspace'))
+                    fullscreenSpacesEnable();
+            } catch (e) { console.warn(`[kiwi] fullscreenSpaces: ${e}`); }
+            this._syncMinimizedToDock();
             return;
         }
 
@@ -227,7 +234,13 @@ export default class KiwiExtension extends Extension {
             this._settings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.kiwi' });
         }
         if (this._settings) {
-            this._settingsChangedId = this._settings.connect('changed', (_settings, key) => this._on_settings_changed(key));
+            this._settingsChangedId = this._settings.connect('changed', (_settings, key) => {
+                // Only the Dock depends on this one: do not reload every module.
+                if (key === 'minimize-to-dock')
+                    this._syncMinimizedToDock();
+                else
+                    this._on_settings_changed(key);
+            });
         }
         try {
             this._interfaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
@@ -244,6 +257,18 @@ export default class KiwiExtension extends Extension {
         this._setupMutualExclusion();
         this._on_settings_changed(null);
         globalThis._macKiwiReady = true;
+    }
+
+    // On: thumbnails beside the Trash. Off: windows go into their app's icon.
+    _syncMinimizedToDock() {
+        try {
+            if (this._settings?.get_boolean('minimize-to-dock'))
+                minimizedToDockEnable();
+            else
+                minimizedToDockDisable();
+        } catch (e) {
+            console.warn(`[kiwi] minimizedToDock: ${e}`);
+        }
     }
 
     _setupMutualExclusion() {
@@ -375,6 +400,7 @@ export default class KiwiExtension extends Extension {
                 this._macWindowManagementMod = null;
             }
             macWindowManagementDisable();
+            fullscreenSpacesDisable();
         } catch (_) {}
         try {
             if (this._windowControlsMod) {
@@ -390,6 +416,7 @@ export default class KiwiExtension extends Extension {
             }
             tahoeScreenCastDisable();
         } catch (_) {}
+        try { minimizedToDockDisable(); } catch (_) {}
         try { dockStacksDisable(); } catch (_) {}
 
         this._settings = null;

@@ -55,6 +55,8 @@ export class AppIconIndicator {
             runningIndicatorStyle = RunningIndicatorStyle.DOTS;
         else
             ({runningIndicatorStyle} = settings);
+        if (!settings.showRunningIndicators)
+            runningIndicatorStyle = -1; // the base indicator draws nothing
 
         const {notificationsMonitor, remoteModel} = Docking.DockManager.getDefault();
 
@@ -289,6 +291,11 @@ class IndicatorDrawingArea extends St.DrawingArea {
 });
 
 class RunningIndicatorDots extends RunningIndicatorBase {
+    // macOS draws one dot, however many windows the app has.
+    get _number() {
+        return Math.min(super._number, 1);
+    }
+
     constructor(source) {
         super(source);
 

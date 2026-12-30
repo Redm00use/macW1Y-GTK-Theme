@@ -554,7 +554,7 @@ window.nautilus-window placessidebar row image.sidebar-orange-icon,
 window.nautilus-window placessidebar row:selected image.sidebar-orange-icon,
 .nautilus-window .sidebar-pane row image.sidebar-orange-icon,
 .nautilus-window .sidebar-pane row:selected image.sidebar-orange-icon {{
-  color: #f28617;
+  color: @accent_bg_color;
 }}
 
 navigation-split-view list row:selected:hover,

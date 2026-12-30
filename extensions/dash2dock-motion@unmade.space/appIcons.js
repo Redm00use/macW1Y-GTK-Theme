@@ -296,6 +296,7 @@ export const DockAbstractAppIcon = GObject.registerClass({
         [
             'apply-custom-theme',
             'running-indicator-style',
+            'show-running-indicators',
             'show-icons-emblems',
             'show-icons-notifications-counter',
             'application-counter-overrides-notifications',
@@ -984,6 +985,8 @@ export const DockAbstractAppIcon = GObject.registerClass({
 
 
     animateLaunch() {
+        if (!Docking.DockManager.settings.animateLaunch)
+            return;
         const cupertinoExt = Main.extensionManager?.lookup?.('cupertino-dock-lite@rinzler69-wastaken.github.com');
         if (cupertinoExt?.stateObj?.animator)
             return;

@@ -51,12 +51,13 @@ import(resolveExtUri('liquid-glass@thinkingcoding1231.gmail.com', 'dist/utils.js
         glassForceRefresh = m.glassForceRefresh;
 }).catch(e => console.warn(`[tahoe-osd] liquid-glass utils unavailable: ${e}`));
 
-const OSD_W = 280;
+const OSD_W = 290;
 const OSD_H = 64;
-const MAX_TITLE_W = OSD_W - 32;
+const MAX_TITLE_W = OSD_W - 30;
 const HIDE_MS = 1800;
+const BAR_MS = 160;
 const OSD_PAD = 20;
-const OSD_RADIUS = 32;
+const OSD_RADIUS = 22;
 
 function _setTitleText(text) {
     if (!_title)
@@ -112,10 +113,15 @@ function _isOverampAllowed() {
 
 const TahoeSegSlider = GObject.registerClass({
     GTypeName: `TahoeSegSlider_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
+    Properties: {
+        // What is drawn: it travels to the value instead of jumping there
+        'shown': GObject.ParamSpec.double('shown', '', '', GObject.ParamFlags.READWRITE, 0, 1.53, 0),
+    },
 }, class TahoeSegSlider extends St.DrawingArea {
     _init() {
-        super._init({reactive: false, height: 32});
+        super._init({reactive: false, height: 14});
         this._v = 0;
+        this._shown = 0;
         this._isOveramp = false;
         this.connect('repaint', () => {
             try {
@@ -124,16 +130,34 @@ const TahoeSegSlider = GObject.registerClass({
         });
     }
 
-    setValue(v, isOveramp = false) {
+    get shown() {
+        return this._shown;
+    }
+
+    set shown(v) {
+        if (v === this._shown)
+            return;
+        this._shown = v;
+        this.queue_repaint();
+    }
+
+    setValue(v, isOveramp = false, animate = true) {
         const nv = Math.max(0, Math.min(1.53, v));
         const noa = !!isOveramp;
         if (Math.abs(nv - this._v) < 0.0005 && this._isOveramp === noa)
             return;
         this._v = nv;
         this._isOveramp = noa;
-        try {
-            this.queue_repaint();
-        } catch (_) {}
+        this.remove_transition('shown');
+        if (animate && this.mapped) {
+            this.ease_property('shown', nv, {
+                duration: BAR_MS,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+        } else {
+            this.shown = nv;
+        }
+        this.queue_repaint();
     }
 
     _rr(cr, x, y, w, h, r) {
@@ -155,48 +179,32 @@ const TahoeSegSlider = GObject.registerClass({
             const k = sw / (w || 1);
             cr.save();
             cr.scale(k, k);
-            let v = this._v;
+            const v = this._shown;
             const isOveramp = this._isOveramp || v > 1.0001;
 
-            const n = 16;
-            const gap = 1.0;
-            const barH = 5;
-            const barY = Math.round((h - barH) / 2);
+            const barH = 4;
+            const barY = 1;
             const r = barH / 2;
-
 
             cr.setSourceRGBA(1, 1, 1, 0.22);
             this._rr(cr, 0, barY, w, barH, r);
             cr.fill();
 
-
-            const RED = [1.00, 0.23, 0.19];
-            const WHITE = [1.00, 1.00, 1.00];
-            const [colorR, colorG, colorB] = isOveramp ? RED : WHITE;
-
-            const stepIdx = Math.max(0, Math.min(n, Math.round(v * n)));
-            const activeCount = isOveramp ? n : stepIdx;
-
-            if (activeCount > 0) {
-                const fillW = (w / n) * activeCount;
-                cr.save();
-                this._rr(cr, 0, barY, w, barH, r);
-                cr.clip();
-                cr.setSourceRGBA(colorR, colorG, colorB, 1.0);
-                cr.rectangle(0, barY, fillW, barH);
-                cr.fill();
-                cr.restore();
-            }
-
-
-            cr.setOperator(0);
-            const segW = w / n;
-            for (let i = 1; i < n; i++) {
-                const gx = Math.round(i * segW) - gap / 2.0;
-                cr.rectangle(gx, barY - 1, gap, barH + 2);
+            if (v > 0.001) {
+                if (isOveramp)
+                    cr.setSourceRGBA(1.00, 0.23, 0.19, 1.0);
+                else
+                    cr.setSourceRGBA(1.0, 1.0, 1.0, 1.0);
+                this._rr(cr, 0, barY, Math.max(barH, Math.min(1, v) * w), barH, r);
                 cr.fill();
             }
-            cr.setOperator(2);
+
+            const ticks = 16;
+            cr.setSourceRGBA(1, 1, 1, 0.28);
+            for (let i = 0; i <= ticks; i++) {
+                cr.arc(r + i * (w - 2 * r) / ticks, barY + barH + 5, 1, 0, Math.PI * 2);
+                cr.fill();
+            }
 
             cr.restore();
         } finally {
@@ -208,6 +216,14 @@ const TahoeSegSlider = GObject.registerClass({
 });
 
 let _box = null;
+let _w = OSD_W;
+let _h = OSD_H;
+let _r = OSD_RADIUS;
+let _sliderParts = [];
+let _device = null;
+let _btSignal = 0;
+let _btTimers = new Set();
+let _lastDeviceName = '';
 let _osdShadow = null;
 let _title = null;
 let _iconL = null;
@@ -219,6 +235,7 @@ let _osdTickId = 0;
 let _osdWakeUnsub = null;
 let _control = null;
 let _sinkIds = [];
+let _hookedSink = null;
 let _sinkReady = false;
 let _brightScale = null;
 let _brightIds = [];
@@ -265,7 +282,7 @@ function _anchorX(monitor, kind = 'volume') {
             }
         }
     } catch (_) {}
-    return Math.round(monitor.x + monitor.width - (OSD_W / 2 + 24));
+    return Math.round(monitor.x + monitor.width - (_w / 2 + 24));
 }
 
 function _isFullscreenOrPanelHidden(monitor, fsOverride = null) {
@@ -323,14 +340,14 @@ function _computeTargetCoordinates(fsOverride = null, kind = 'volume') {
     let targetX;
     if (_isFullscreenOrPanelHidden(monitor, fsOverride)) {
 
-        targetX = Math.round(monitor.x + (monitor.width - OSD_W) / 2);
+        targetX = Math.round(monitor.x + (monitor.width - _w) / 2);
     } else {
 
         const anchorCenter = _anchorX(monitor, kind);
         const margin = 16;
-        const cx = Math.round(anchorCenter - OSD_W / 2);
+        const cx = Math.round(anchorCenter - _w / 2);
 
-        targetX = Math.max(monitor.x + margin, Math.min(monitor.x + monitor.width - OSD_W - margin, cx));
+        targetX = Math.max(monitor.x + margin, Math.min(monitor.x + monitor.width - _w - margin, cx));
     }
     const targetY = monitor.y + panelH + 12;
     return { monitor, targetX, targetY };
@@ -424,8 +441,8 @@ function _applyPredictedPosition(smoothIfVisible = true, fsOverride = null) {
         _box.set_position(targetX, targetY);
         if (_osdShadow) {
             _osdShadow.set_position(targetX, targetY);
-            _osdShadow.set_width(OSD_W);
-            _osdShadow.set_height(_box.height > 0 ? _box.height : OSD_H);
+            _osdShadow.set_width(_w);
+            _osdShadow.set_height(_box.height > 0 ? _box.height : _h);
         }
         if (_glass) {
             _syncGlass();
@@ -599,6 +616,11 @@ function _handleOsdCall(monitorIndex, icon, label, level, maxLevel) {
     }
     iconName = (iconName || '').toLowerCase();
 
+    if (iconName.includes('headphones') && /\d\s?%/.test(label ?? '') && level !== null && level !== undefined) {
+        _showDevice(_lastDeviceName || 'AirPods', label, Math.round(level * 100));
+        return true;
+    }
+
     const isVolume = iconName.includes('audio') || iconName.includes('volume') ||
                      iconName.includes('speaker') || iconName.includes('headphone') ||
                      iconName.includes('sound');
@@ -629,11 +651,9 @@ function _handleOsdCall(monitorIndex, icon, label, level, maxLevel) {
         const maxLimit = overampAllowed ? 1.53 : 1.0;
 
         if (level !== undefined && level !== null) {
-            if (maxLevel && maxLevel > 0) {
-                val = maxLevel === 150 ? (level / 100) : (level / maxLevel);
-            } else {
-                val = level;
-            }
+            // The level is already a share of 100 %; maxLevel only tells how far
+            // over 100 % it may go (1.5), so it is not a divisor.
+            val = maxLevel === 150 ? level / 100 : level;
             if (val <= 0)
                 isMuted = true;
         } else if (_control && _control.get_state() === Gvc.MixerControlState.READY && _control.get_default_sink()) {
@@ -655,6 +675,132 @@ function _handleOsdCall(monitorIndex, icon, label, level, maxLevel) {
     }
 
     return false;
+}
+
+// macOS Tahoe: the capsule that appears when headphones connect
+function _buildDevice() {
+    const card = new St.BoxLayout({x_expand: true, y_expand: true, visible: false});
+    const icon = new St.Icon({icon_size: 30, style: 'color: #ffffff;', y_align: Clutter.ActorAlign.CENTER});
+    const text = new St.BoxLayout({
+        orientation: Clutter.Orientation.VERTICAL,
+        x_expand: true,
+        y_align: Clutter.ActorAlign.CENTER,
+        style: 'padding: 0 10px;',
+    });
+    const name = new St.Label({style: 'font-size: 13px; font-weight: 600; color: #ffffff;', x_align: Clutter.ActorAlign.CENTER});
+    const status = new St.Label({style: 'font-size: 12px; color: rgba(255, 255, 255, 0.65);', x_align: Clutter.ActorAlign.CENTER});
+    text.add_child(name);
+    text.add_child(status);
+    const ring = new St.Widget({layout_manager: new Clutter.BinLayout(), width: 36, height: 36, y_align: Clutter.ActorAlign.CENTER});
+    const arc = new St.DrawingArea({width: 36, height: 36});
+    const percent = new St.Label({
+        style: 'font-size: 11px; font-weight: 600; color: #ffffff;',
+        x_expand: true, y_expand: true,
+        x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER,
+    });
+    let value = 0;
+    arc.connect('repaint', () => {
+        const cr = arc.get_context();
+        const [w, h] = arc.get_surface_size();
+        const line = w / 12;
+        cr.setLineWidth(line);
+        cr.setLineCap(1);
+        cr.setSourceRGBA(1, 1, 1, 0.22);
+        cr.arc(w / 2, h / 2, (w - line) / 2, 0, Math.PI * 2);
+        cr.stroke();
+        if (value <= 20)
+            cr.setSourceRGBA(1.00, 0.23, 0.19, 1);
+        else
+            cr.setSourceRGBA(0.20, 0.78, 0.35, 1);
+        cr.arc(w / 2, h / 2, (w - line) / 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * value / 100);
+        cr.stroke();
+        cr.$dispose();
+    });
+    ring.add_child(arc);
+    ring.add_child(percent);
+    card.add_child(icon);
+    card.add_child(text);
+    card.add_child(ring);
+    return {
+        card,
+        set(title, detail, battery) {
+            const pods = resolveExtPath('airpods-native@local.fedora', 'icons/pods-symbolic.svg');
+            if (/airpods/i.test(title) && GLib.file_test(pods, GLib.FileTest.EXISTS))
+                icon.gicon = new Gio.FileIcon({file: Gio.File.new_for_path(pods)});
+            else
+                icon.icon_name = 'audio-headphones-symbolic';
+            name.text = title;
+            status.text = detail;
+            const known = Number.isInteger(battery) && battery >= 0 && battery <= 100;
+            // keeps the text centred when the charge is unknown
+            ring.opacity = known ? 255 : 0;
+            value = known ? battery : 0;
+            percent.text = known ? `${battery}` : '';
+            arc.queue_repaint();
+        },
+    };
+}
+
+function _setMode(device) {
+    const [w, h, r] = device ? [280, 52, 26] : [OSD_W, OSD_H, OSD_RADIUS];
+    if (!_box || !_device)
+        return;
+    // a capsule of another size has to be placed anew
+    if (w !== _w && _box.visible)
+        _box.hide();
+    [_w, _h, _r] = [w, h, r];
+    _box.set_size(w, h);
+    _box.set_style(`padding: ${device ? '8px 10px 8px 16px' : '10px 14px 8px 14px'} !important; border-radius: ${r}px !important; box-shadow: none !important;`);
+    for (const part of _sliderParts)
+        part.visible = !device;
+    _device.card.visible = device;
+}
+
+function _showDevice(name, detail, battery) {
+    if (!_device)
+        return;
+    _device.set(name, detail, battery);
+    _show('device', name, null, null, 0);
+}
+
+function _bluezProperty(path, iface, key, done) {
+    Gio.DBus.system.call('org.bluez', path, 'org.freedesktop.DBus.Properties', 'Get',
+        new GLib.Variant('(ss)', [iface, key]), null, Gio.DBusCallFlags.NONE, 2000, null,
+        (bus, res) => {
+            try {
+                done(bus.call_finish(res).recursiveUnpack()[0]);
+            } catch (_) {
+                done(null);
+            }
+        });
+}
+
+function _watchBluetooth() {
+    _btSignal = Gio.DBus.system.signal_subscribe('org.bluez', 'org.freedesktop.DBus.Properties',
+        'PropertiesChanged', null, 'org.bluez.Device1', Gio.DBusSignalFlags.NONE,
+        (_bus, _sender, path, _iface, _signal, params) => {
+            const changed = params.recursiveUnpack()[1];
+            if (changed.Connected !== true || Main.sessionMode.isLocked)
+                return;
+            // the battery interface shows up a moment after the link
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+                _btTimers.delete(id);
+                _bluezProperty(path, 'org.bluez.Device1', 'Icon', icon => {
+                    if (!icon?.startsWith('audio'))
+                        return;
+                    _bluezProperty(path, 'org.bluez.Device1', 'Alias', alias => {
+                        _lastDeviceName = alias ?? '';
+                        // the AirPods service may already have shown the charge
+                        if (_box?.visible && _device?.card.visible)
+                            return;
+                        _bluezProperty(path, 'org.bluez.Battery1', 'Percentage', battery =>
+                            _showDevice(_lastDeviceName, t('connected', 'Подключено'), battery));
+                    });
+                });
+                return GLib.SOURCE_REMOVE;
+            });
+            _btTimers.add(id);
+        });
 }
 
 function _osdSurf() {
@@ -726,7 +872,7 @@ function _applyOsdShadowStyle() {
     const sAlpha = (shadowVal * 0.35).toFixed(2);
     const sBlur = Math.round(shadowVal * 28);
     const sY = Math.round(shadowVal * 8);
-    _osdShadow.set_style(`border-radius: 9999px !important; background-color: transparent !important; border: none !important; box-shadow: 0 ${sY}px ${sBlur}px rgba(0, 0, 0, ${sAlpha}) !important;`);
+    _osdShadow.set_style(`border-radius: ${OSD_RADIUS}px !important; background-color: transparent !important; border: none !important; box-shadow: 0 ${sY}px ${sBlur}px rgba(0, 0, 0, ${sAlpha}) !important;`);
 }
 
 function _startOsdTick() {
@@ -852,8 +998,8 @@ function _syncGlass() {
         const uiGroup = Main.layoutManager.uiGroup;
         const bx = (uiGroup?.x ?? 0) + _box.x;
         const by = (uiGroup?.y ?? 0) + _box.y;
-        const bw = _box.width > 0 ? _box.width : OSD_W;
-        const bh = _box.height > 0 ? _box.height : OSD_H;
+        const bw = _box.width > 0 ? _box.width : _w;
+        const bh = _box.height > 0 ? _box.height : _h;
         if (typeof bx !== 'number' || typeof by !== 'number' || !Number.isFinite(bx) || !Number.isFinite(by) || bx <= 0 || by <= 0)
             return false;
         if (typeof bw !== 'number' || typeof bh !== 'number' || !Number.isFinite(bw) || !Number.isFinite(bh) || bw <= 0 || bh <= 0)
@@ -886,7 +1032,7 @@ function _syncGlass() {
             s.effect.setBlurRadius(blurRad);
         } catch (_) {}
 
-        const radius = Math.round(bh / 2);
+        const radius = _r;
         if (typeof s.effect.setShapeType === 'function')
             s.effect.setShapeType(0.0);
         else if (typeof s.effect._setFloat === 'function')
@@ -958,147 +1104,10 @@ function _destroyGlass() {
     } catch (_) {}
 }
 
-function _setCcOsdIcon(iconName) {
-    try {
-        if (typeof globalThis._macSetControlCenterOsdIcon === 'function') {
-            globalThis._macSetControlCenterOsdIcon(iconName);
-            return;
-        }
-        const ydoBtn = Main.panel?.statusArea?.['ydotool-trigger-button'];
-        if (ydoBtn?._setOsdOverride) {
-            ydoBtn._setOsdOverride(iconName);
-            return;
-        }
-        if (ydoBtn) {
-            const icon = ydoBtn.get_first_child ? ydoBtn.get_first_child() : null;
-            if (icon && (icon instanceof St.Icon || icon.icon_name !== undefined)) {
-                ydoBtn.add_style_pseudo_class('checked');
-                ydoBtn._isOsdIconActive = true;
-                icon.remove_all_transitions?.();
-                icon.ease?.({
-                    opacity: 0,
-                    duration: 100,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        icon.gicon = null;
-                        icon.icon_name = iconName;
-                        icon.ease?.({
-                            opacity: 255,
-                            duration: 100,
-                            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                        });
-                    }
-                });
-            }
-        }
-        const qs = Main.panel?.statusArea?.quickSettings;
-        if (qs && qs.visible) {
-            const ccIcon = qs.get_children?.().find(c => c.has_style_class_name && c.has_style_class_name('mac-control-center-icon'));
-            if (ccIcon) {
-                qs.add_style_pseudo_class('checked');
-                qs._isOsdIconActive = true;
-                ccIcon.remove_all_transitions?.();
-                ccIcon.ease?.({
-                    opacity: 0,
-                    duration: 100,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        ccIcon.gicon = null;
-                        ccIcon.icon_name = iconName;
-                        ccIcon.ease?.({
-                            opacity: 255,
-                            duration: 100,
-                            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                        });
-                    }
-                });
-            }
-        }
-    } catch (_) {}
-}
-
-function _restoreCcIcon() {
-    try {
-        if (typeof globalThis._macRestoreControlCenterIcon === 'function') {
-            globalThis._macRestoreControlCenterIcon();
-            return;
-        }
-        const ydoBtn = Main.panel?.statusArea?.['ydotool-trigger-button'];
-        if (ydoBtn?._clearOsdOverride) {
-            ydoBtn._clearOsdOverride();
-            return;
-        }
-        if (ydoBtn && ydoBtn._isOsdIconActive) {
-            ydoBtn._isOsdIconActive = false;
-            ydoBtn.remove_style_pseudo_class('checked');
-            const icon = ydoBtn.get_first_child ? ydoBtn.get_first_child() : null;
-            if (icon) {
-                icon.remove_all_transitions?.();
-                icon.ease?.({
-                    opacity: 0,
-                    duration: 100,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        icon.icon_name = null;
-                        const lightPath = '/usr/share/mactheme/icons/controlcenter.png';
-                        const chosenPath = lightPath;
-                        if (GLib.file_test(chosenPath, GLib.FileTest.EXISTS)) {
-                            icon.gicon = new Gio.FileIcon({ file: Gio.File.new_for_path(chosenPath) });
-                        }
-                        icon.ease?.({
-                            opacity: 255,
-                            duration: 100,
-                            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                        });
-                    }
-                });
-            }
-        }
-        const qs = Main.panel?.statusArea?.quickSettings;
-        if (qs && qs._isOsdIconActive) {
-            qs._isOsdIconActive = false;
-            qs.remove_style_pseudo_class('checked');
-            const ccIcon = qs.get_children?.().find(c => c.has_style_class_name && c.has_style_class_name('mac-control-center-icon'));
-            if (ccIcon) {
-                ccIcon.remove_all_transitions?.();
-                ccIcon.ease?.({
-                    opacity: 0,
-                    duration: 100,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        ccIcon.icon_name = null;
-                        const home = GLib.get_home_dir();
-                        const candidates = [
-                            `${home}/.themes/macW1Y-Dark/icons/control-center.png`,
-                            `${home}/.themes/macW1Y-Dark/icons/control-center.png`,
-                            `/usr/share/mactheme/icons/controlcenter.png`
-                        ];
-                        let found = null;
-                        for (const p of candidates) {
-                            if (GLib.file_test(p, GLib.FileTest.EXISTS)) { found = p; break; }
-                        }
-                        if (found) {
-                            ccIcon.gicon = new Gio.FileIcon({ file: Gio.File.new_for_path(found) });
-                        } else {
-                            ccIcon.icon_name = 'preferences-system-symbolic';
-                        }
-                        ccIcon.ease?.({
-                            opacity: 255,
-                            duration: 100,
-                            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                        });
-                    }
-                });
-            }
-        }
-    } catch (_) {}
-}
-
 function _hideNow() {
     _hideId = 0;
     _stopOsdTick();
     _cancelAnim();
-    _restoreCcIcon();
     if (_glass?.bgActor) {
         try {
             _glass.bgActor.ease({
@@ -1168,7 +1177,6 @@ function _show(kind, title, iconL, iconR, value) {
         const ccOpen = !!globalThis._tahoeQSOpen || (typeof isPanelOpen === 'function' && isPanelOpen());
         const ncOpen = !!globalThis._tahoeNCOpen || (typeof isNCPanelOpen === 'function' && isNCPanelOpen());
         if (ccOpen || ncOpen) {
-            _restoreCcIcon();
             if (_box.visible) {
                 try {
                     _box.hide();
@@ -1189,6 +1197,7 @@ function _show(kind, title, iconL, iconR, value) {
     } catch (_) {}
 
     _hideStockOsd();
+    _setMode(kind === 'device');
 
     const isOveramp = (kind === 'volume' && value > 1.0001);
 
@@ -1239,31 +1248,19 @@ function _show(kind, title, iconL, iconR, value) {
     }
 
     try {
-        if (_iconL) {
-            if (isHeadphoneOrSpeaker) {
-                const customIconPath = resolveExtPath('kiwi@kemma', 'icons/audio-headphones-symbolic.svg');
-                if (GLib.file_test(customIconPath, GLib.FileTest.EXISTS)) {
-                    _iconL.gicon = new Gio.FileIcon({ file: Gio.File.new_for_path(customIconPath) });
-                } else {
-                    _iconL.gicon = null;
-                    _iconL.icon_name = 'audio-headphones-symbolic';
-                }
-            } else {
-                _iconL.gicon = null;
-                _iconL.icon_name = dynamicIcon;
-            }
-        }
-        if (_iconR) {
-            _iconR.gicon = null;
-            _iconR.icon_name = dynamicIcon;
-        }
+        if (kind !== 'device') {
+        _setTitleText(title);
+        const bright = kind !== 'volume';
+        if (_iconL)
+            _iconL.icon_name = bright ? 'display-brightness-symbolic' :
+                (value <= 0.001 ? 'audio-volume-muted-symbolic' : 'audio-volume-low-symbolic');
+        if (_iconR)
+            _iconR.icon_name = bright ? 'display-brightness-symbolic' : 'audio-volume-high-symbolic';
         if (_slider)
-            _slider.setValue(value, isOveramp);
+            _slider.setValue(value, isOveramp, _box.visible);
+        }
     } catch (_) {}
 
-    try {
-        _setCcOsdIcon(dynamicIcon);
-    } catch (_) {}
 
     try {
         let boxX, boxY;
@@ -1282,8 +1279,8 @@ function _show(kind, title, iconL, iconR, value) {
             _box.set_position(boxX, boxY);
             if (_osdShadow) {
                 _osdShadow.set_position(boxX, boxY);
-                _osdShadow.set_width(OSD_W);
-                _osdShadow.set_height(OSD_H);
+                _osdShadow.set_width(_w);
+                _osdShadow.set_height(_h);
                 _applyOsdShadowStyle();
             }
         }
@@ -1387,7 +1384,7 @@ function _show(kind, title, iconL, iconR, value) {
     } catch (_) {}
     _hideId = 0;
     try {
-        _hideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HIDE_MS, _hideNow);
+        _hideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, kind === 'device' ? 3500 : HIDE_MS, _hideNow);
     } catch (_) {
         _hideId = 0;
     }
@@ -1409,17 +1406,21 @@ function _onVolume() {
             return;
         }
         const muted = !!sink.is_muted;
-        _show('volume', '', '', '', muted ? 0 : v);
+        // The headphone card stays up while the new device settles its volume
+        if (_box?.visible && _device?.card.visible)
+            return;
+        _show('volume', _getAudioDeviceTitle(), '', '', muted ? 0 : v);
     } catch (_) {}
 }
 
 function _hookSink(sink) {
     for (const id of _sinkIds) {
         try {
-            sink.disconnect(id);
+            _hookedSink.disconnect(id);
         } catch (_) {}
     }
     _sinkIds = [];
+    _hookedSink = sink;
     if (!sink)
         return;
     try {
@@ -1475,22 +1476,24 @@ export function enable() {
 
         _box = new St.BoxLayout({
             style_class: 'tahoe-osd',
-            orientation: Clutter.Orientation.HORIZONTAL,
+            orientation: Clutter.Orientation.VERTICAL,
             visible: false,
             opacity: 0,
             reactive: false,
-            style: 'padding-left: 20px !important; padding-right: 32px !important; padding-top: 14px !important; padding-bottom: 14px !important; box-shadow: none !important;',
+            style: 'padding: 10px 14px 8px 14px !important; border-radius: 22px !important; box-shadow: none !important;',
         });
         _box.set_width(OSD_W);
         _box.set_height(OSD_H);
 
-        _iconL = new St.Icon({
-            style_class: 'tahoe-osd-icon',
-            icon_size: 28,
-            style: 'margin-right: 14px !important;',
+        _title = new St.Label({style_class: 'tahoe-osd-title', x_align: Clutter.ActorAlign.START});
+        const endIcon = (size, side) => new St.Icon({
+            style_class: 'tahoe-osd-end',
+            icon_size: size,
+            style: `margin-${side}: 8px;`,
             y_align: Clutter.ActorAlign.CENTER,
-            x_align: Clutter.ActorAlign.CENTER,
         });
+        _iconL = endIcon(13, 'right');
+        _iconR = endIcon(17, 'left');
 
         _slider = new TahoeSegSlider();
         _slider.x_expand = true;
@@ -1501,8 +1504,15 @@ export function enable() {
             _slider.can_focus = false;
         } catch (_) {}
 
-        _box.add_child(_iconL);
-        _box.add_child(_slider);
+        const row = new St.BoxLayout({x_expand: true, y_expand: true});
+        row.add_child(_iconL);
+        row.add_child(_slider);
+        row.add_child(_iconR);
+        _box.add_child(_title);
+        _box.add_child(row);
+        _sliderParts = [_title, row];
+        _device = _buildDevice();
+        _box.add_child(_device.card);
 
         Main.layoutManager.uiGroup.add_child(_box);
     } catch (_) {
@@ -1511,6 +1521,7 @@ export function enable() {
     }
 
     _interceptStockOsd();
+    _watchBluetooth();
     globalThis._hideTahoeOSD = _hideNow;
 
 
@@ -1527,7 +1538,6 @@ export function enable() {
                     try {
                         _hookSink(_control.get_default_sink());
                     } catch (_) {}
-                    _onVolume();
                 });
                 _onVolume();
             } catch (_) {}
@@ -1613,7 +1623,16 @@ export function enable() {
 }
 
 export function disable() {
-    _restoreCcIcon();
+    if (_btSignal) {
+        Gio.DBus.system.signal_unsubscribe(_btSignal);
+        _btSignal = 0;
+    }
+    for (const id of _btTimers)
+        GLib.Source.remove(id);
+    _btTimers.clear();
+    _device = null;
+    _sliderParts = [];
+    [_w, _h, _r] = [OSD_W, OSD_H, OSD_RADIUS];
     if (globalThis._hideTahoeOSD === _hideNow) {
         delete globalThis._hideTahoeOSD;
     }
@@ -1627,12 +1646,7 @@ export function disable() {
         } catch (_) {}
         _hideId = 0;
     }
-    for (const id of _sinkIds) {
-        try {
-            _control?.get_default_sink()?.disconnect(id);
-        } catch (_) {}
-    }
-    _sinkIds = [];
+    _hookSink(null);
     for (const id of _brightIds) {
         try {
             _brightScale?.disconnect(id);

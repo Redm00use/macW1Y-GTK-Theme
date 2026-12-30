@@ -1,4 +1,5 @@
 #define _GNU_SOURCE
+#include <glib/gstdio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -104,6 +105,7 @@ typedef struct {
 static void apply_widget_settings(void);
 static void apply_dock_settings(void);
 static void schedule_dock_apply(void);
+static void tahoe_set_dock_size(int size);
 static void apply_label_settings(void);
 static void schedule_label_apply(void);
 static void apply_alert_settings(void);
@@ -713,6 +715,23 @@ static void save_styling_json(void) {
         notif_tint_buf,
         18
     );
+    /* keep the keys this program does not know about */
+    JsonParser *old = json_parser_new(), *cur = json_parser_new();
+    if (json_parser_load_from_file(old, path, NULL) && json_parser_load_from_data(cur, json, -1, NULL)) {
+        JsonNode *on = json_parser_get_root(old), *cn = json_parser_get_root(cur);
+        if (on && cn && JSON_NODE_HOLDS_OBJECT(on) && JSON_NODE_HOLDS_OBJECT(cn)) {
+            JsonObject *oo = json_node_get_object(on), *co = json_node_get_object(cn);
+            GList *names = json_object_get_members(co);
+            for (GList *l = names; l; l = l->next)
+                json_object_set_member(oo, l->data, json_node_copy(json_object_get_member(co, l->data)));
+            g_list_free(names);
+            char *merged = json_to_string(on, TRUE);
+            g_free(json);
+            json = merged;
+        }
+    }
+    g_object_unref(old);
+    g_object_unref(cur);
     g_file_set_contents(path, json, -1, NULL);
     g_free(json);
     g_free(path);
@@ -7254,6 +7273,7 @@ void on_dock_icon_size_changed(void *widget, gpointer data) {
     (void)data;
     if (in_init) return;
     state.dock_icon_size = (int)lround(gtk_range_get_value(widget));
+    tahoe_set_dock_size(state.dock_icon_size);
     redraw_dock_preview();
     schedule_dock_apply();
     schedule_json_save();
@@ -8668,6 +8688,10 @@ typedef struct {
     char *id;
 } MacPanelRowData;
 
+static double tahoe_panel_rank(const char *id);
+static gboolean tahoe_is_own_pane(const char *id);
+static void tahoe_decorate(GtkWidget *root, const char *id);
+static const char *tahoe_panel_title(const char *id);
 static int get_sidebar_panel_group(const char *id) {
     if (!id) return -1;
     if (g_strcmp0(id, "account") == 0 || g_strcmp0(id, "mac-update") == 0) return 0;
@@ -8724,6 +8748,9 @@ static const char *get_sidebar_row_panel_id(GtkListBoxRow *row) {
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_mac_styling_row"))) {
         return "mac-styling";
     }
+    if (g_object_get_data(G_OBJECT(row), "tahoe_pane")) {
+        return g_object_get_data(G_OBJECT(row), "tahoe_pane");
+    }
     void *d = g_object_get_data(G_OBJECT(row), "data");
     if (!d) return NULL;
     return *((const char **)((char *)d + 0x18));
@@ -8740,49 +8767,16 @@ static double get_sidebar_panel_rank(GtkListBoxRow *row) {
     const char *id = get_sidebar_row_panel_id(row);
     if (!id) return 999.0;
 
-    static const char * const panel_order[] = {
-
-        "wifi", "bluetooth", "network", "wwan", "mobile-broadband",
-
-
-        "power", "system", "about", "datetime", "region", "universal-access",
-
-
-        "display", "background", "ubuntu", "multitasking", "widgets", "search",
-
-
-        "notifications", "sound", "wellbeing",
-
-
-        "privacy", "users",
-
-
-        "online-accounts",
-
-
-        "keyboard", "mouse", "printers", "color", "sharing", "applications", "wacom",
-
-
-        "mac-styling",
-        NULL
-    };
-    for (int i = 0; panel_order[i] != NULL; i++) {
-        if (g_strcmp0(panel_order[i], id) == 0) {
-            return (double)i;
-        }
-    }
-    return 500.0;
+    return tahoe_panel_rank(id);
 }
 
 static gboolean is_sidebar_group_start_id(const char *id) {
     if (!id) return FALSE;
-    if (g_strcmp0(id, "power") == 0) return TRUE;
-    if (g_strcmp0(id, "display") == 0) return TRUE;
+    if (g_strcmp0(id, "system") == 0) return TRUE;
     if (g_strcmp0(id, "notifications") == 0) return TRUE;
-    if (g_strcmp0(id, "privacy") == 0) return TRUE;
+    if (g_strcmp0(id, "lockscreen") == 0) return TRUE;
     if (g_strcmp0(id, "online-accounts") == 0) return TRUE;
     if (g_strcmp0(id, "keyboard") == 0) return TRUE;
-    if (g_strcmp0(id, "mac-styling") == 0) return TRUE;
     return FALSE;
 }
 
@@ -9408,6 +9402,17 @@ void adw_navigation_view_replace(AdwNavigationView *self, AdwNavigationPage **pa
     }
 }
 
+static void update_window_theme_class(GtkWidget *widget);
+
+/* Every pane shown on the right carries the class the pane styles hang on,
+ * also the ones the user comes to through the sidebar. */
+static void mark_settings_content(AdwNavigationSplitView *self, AdwNavigationPage *content) {
+    GtkRoot *root = gtk_widget_get_root(GTK_WIDGET(self));
+    if (!content || !root || !gtk_widget_has_css_class(GTK_WIDGET(root), "mac-settings-window")) return;
+    gtk_widget_add_css_class(GTK_WIDGET(content), "mac-settings-content");
+    update_window_theme_class(GTK_WIDGET(content));
+}
+
 void adw_navigation_split_view_set_content(AdwNavigationSplitView *self, AdwNavigationPage *content)
 {
     static void (*orig_set_content)(AdwNavigationSplitView *, AdwNavigationPage *) = NULL;
@@ -9417,6 +9422,7 @@ void adw_navigation_split_view_set_content(AdwNavigationSplitView *self, AdwNavi
         find_navigation_views(GTK_WIDGET(content), &nvs);
         g_list_free(nvs);
     }
+    mark_settings_content(self, content);
     if (orig_set_content) orig_set_content(self, content);
 }
 
@@ -13553,7 +13559,7 @@ static void open_system_subpage(AdwNavigationSplitView *split_view, GtkListBox *
 
     AdwNavigationPage *cur_content = adw_navigation_split_view_get_content(split_view);
     const char *cur_cid = cur_content ? get_panel_id_from_widget(GTK_WIDGET(cur_content)) : NULL;
-    if (g_strcmp0(cur_cid, "mac-styling") == 0 || g_strcmp0(cur_cid, "widgets") == 0) {
+    if (g_strcmp0(cur_cid, "mac-styling") == 0 || g_strcmp0(cur_cid, "widgets") == 0 || tahoe_is_own_pane(cur_cid)) {
         switch_to_shell_panel_id(split_view, "system");
     }
 
@@ -13638,8 +13644,9 @@ static const char *get_panel_icon_name(const char *id) {
 }
 
 static const char *get_panel_title_fallback(const char *id) {
+    if (tahoe_panel_title(id)) return tahoe_panel_title(id);
     if (!id) return mac_tr("cc_panel_general", "Основні");
-    if (g_strcmp0(id, "mac-update") == 0) return "Оновлення macW1Y";
+    if (g_strcmp0(id, "mac-update") == 0) return "Обновление macW1Y";
     if (g_strcmp0(id, "system") == 0) return mac_tr("cc_panel_general", "Основні");
     if (g_strcmp0(id, "wifi") == 0) return mac_tr("wifi", "Wi-Fi");
     if (g_strcmp0(id, "bluetooth") == 0) return mac_tr("bluetooth", "Bluetooth");
@@ -13726,6 +13733,7 @@ static const char *get_panel_id_from_widget(GtkWidget *widget) {
 
     if (ADW_IS_NAVIGATION_PAGE(widget)) {
         const char *tag = adw_navigation_page_get_tag(ADW_NAVIGATION_PAGE(widget));
+        if (tahoe_is_own_pane(tag)) return tag;
         if (tag && (g_strcmp0(tag, "widgets") == 0 || g_strcmp0(tag, "widgets_page") == 0 || g_strcmp0(tag, "widgets_main") == 0 || g_strcmp0(tag, "widgets_configurator") == 0 || g_strcmp0(tag, "widgets_picker") == 0)) return "widgets";
         if (tag && (g_strcmp0(tag, "mac-styling") == 0 || g_strcmp0(tag, "mac_styling_page") == 0)) return "mac-styling";
         const char *bid = GTK_IS_BUILDABLE(widget) ? gtk_buildable_get_buildable_id(GTK_BUILDABLE(widget)) : NULL;
@@ -13895,7 +13903,7 @@ static void hide_subtitles_recursive(GtkWidget *widget) {
                 gtk_widget_set_visible(widget, TRUE);
                 return;
             }
-            gtk_widget_set_visible(widget, FALSE);
+            /* The original explains its options in small grey text. */
         }
     }
     for (GtkWidget *child = gtk_widget_get_first_child(widget); child != NULL; child = gtk_widget_get_next_sibling(child)) {
@@ -13904,8 +13912,9 @@ static void hide_subtitles_recursive(GtkWidget *widget) {
 }
 
 static void ensure_panel_header_banner(GtkWidget *target_root, const char *panel_id, const char *panel_title) {
-    (void)panel_id; (void)panel_title;
+    (void)panel_title;
     if (!target_root) return;
+    tahoe_decorate(target_root, panel_id);
     remove_panel_header_banner_if_any(target_root);
 }
 
@@ -14070,6 +14079,8 @@ static void sync_sidebar_selection(AdwNavigationSplitView *split_view, const cha
     in_sync = FALSE;
 }
 
+#include "mac_tahoe.c"
+
 static void on_main_listbox_row_activated(GtkListBox *box, GtkListBoxRow *row, gpointer user_data)
 {
     AdwNavigationSplitView *split_view = ADW_NAVIGATION_SPLIT_VIEW(user_data);
@@ -14111,6 +14122,14 @@ static void on_main_listbox_row_activated(GtkListBox *box, GtkListBoxRow *row, g
         return;
     }
 
+    const char *own = g_object_get_data(G_OBJECT(row), "tahoe_pane");
+    if (own) {
+        g_signal_stop_emission_by_name(box, "row-activated");
+        if (g_strcmp0(own, "users") == 0) open_system_subpage(split_view, box, "users_row");
+        else tahoe_open_pane(split_view, box, row, own);
+        return;
+    }
+
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_mac_styling_row"))) {
         g_signal_stop_emission_by_name(box, "row-activated");
         GtkWidget *page = get_mac_styling_page();
@@ -14131,7 +14150,7 @@ static void on_main_listbox_row_activated(GtkListBox *box, GtkListBoxRow *row, g
         AdwNavigationPage *cur_content = adw_navigation_split_view_get_content(split_view);
         if (cur_content) {
             const char *cur_cid = get_panel_id_from_widget(GTK_WIDGET(cur_content));
-            if (g_strcmp0(cur_cid, "mac-styling") == 0 || g_strcmp0(cur_cid, "widgets") == 0 || g_strcmp0(cur_cid, "mac-update") == 0) {
+            if (g_strcmp0(cur_cid, "mac-styling") == 0 || g_strcmp0(cur_cid, "widgets") == 0 || tahoe_is_own_pane(cur_cid) || g_strcmp0(cur_cid, "mac-update") == 0) {
                 switch_to_shell_panel_id(split_view, d->id);
             }
         }
@@ -14374,6 +14393,8 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
     AdwNavigationPage *content_page = adw_navigation_split_view_get_content(split_view);
     if (!content_page) return;
 
+    ensure_panel_header_banner(GTK_WIDGET(content_page), NULL, NULL);
+
     GList *nav_views = NULL;
     find_navigation_views(GTK_WIDGET(content_page), &nav_views);
     GtkWidget *target_root = GTK_WIDGET(content_page);
@@ -14445,7 +14466,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
     fix_accent_color_buttons(target_root);
     polish_background_panel(target_root);
 
-    /* Inject "Оновлення macW1Y" button under "Про систему" (about_row) in CcSystemPanel */
+    /* Inject "Обновление macW1Y" button under "Про систему" (about_row) in CcSystemPanel */
     if (g_strcmp0(cur_id, "system") == 0 && !is_subpage) {
         GtkWidget *about_w = find_widget_by_buildable_id(target_root, "about_row");
         if (about_w && !g_object_get_data(G_OBJECT(about_w), "mac_update_sys_row_added")) {
@@ -14453,7 +14474,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             if (list_parent) {
                 GtkWidget *upd_row = adw_action_row_new();
                 gtk_widget_add_css_class(upd_row, "mac-update-sys-row");
-                adw_preferences_row_set_title(ADW_PREFERENCES_ROW(upd_row), "Оновлення macW1Y");
+                adw_preferences_row_set_title(ADW_PREFERENCES_ROW(upd_row), "Обновление macW1Y");
                 GtkWidget *upd_ico = gtk_image_new_from_icon_name("software-update-available-symbolic");
                 gtk_image_set_pixel_size(GTK_IMAGE(upd_ico), 16);
                 gtk_widget_add_css_class(upd_ico, "mac-update-sys-ico");
@@ -14500,7 +14521,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
         if (!ADW_IS_HEADER_BAR(l->data)) continue;
         AdwHeaderBar *target_hb = ADW_HEADER_BAR(l->data);
         gtk_widget_add_css_class(GTK_WIDGET(target_hb), "mac-settings-content-headerbar");
-        gtk_widget_set_margin_top(GTK_WIDGET(target_hb), 3);
+        gtk_widget_set_margin_top(GTK_WIDGET(target_hb), 0);
 
 
         adw_header_bar_set_show_title(target_hb, FALSE);
@@ -14516,7 +14537,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             nav_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
             gtk_widget_add_css_class(nav_box, "mac-nav-header-box");
             gtk_widget_set_valign(nav_box, GTK_ALIGN_CENTER);
-            gtk_widget_set_margin_start(nav_box, 6);
+            gtk_widget_set_margin_start(nav_box, 0);
 
             GtkWidget *pill = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
             gtk_widget_add_css_class(pill, "mc-toggle-group");
@@ -14526,7 +14547,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             back_btn = gtk_button_new_from_icon_name("go-previous-symbolic");
             gtk_widget_add_css_class(back_btn, "mac-nav-btn");
             gtk_widget_add_css_class(back_btn, "mac-nav-back");
-            gtk_widget_set_size_request(back_btn, 29, 29);
+            gtk_widget_set_size_request(back_btn, 35, 34);
             gtk_widget_set_tooltip_text(back_btn, mac_tr("back", "Назад"));
             g_signal_connect(back_btn, "clicked", G_CALLBACK(on_mac_nav_back_clicked), split_view);
             gtk_box_append(GTK_BOX(pill), back_btn);
@@ -14538,7 +14559,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             fwd_btn = gtk_button_new_from_icon_name("go-next-symbolic");
             gtk_widget_add_css_class(fwd_btn, "mac-nav-btn");
             gtk_widget_add_css_class(fwd_btn, "mac-nav-fwd");
-            gtk_widget_set_size_request(fwd_btn, 29, 29);
+            gtk_widget_set_size_request(fwd_btn, 35, 34);
             gtk_widget_set_tooltip_text(fwd_btn, mac_tr("forward", "Вперед"));
             g_signal_connect(fwd_btn, "clicked", G_CALLBACK(on_mac_nav_fwd_clicked), split_view);
             gtk_box_append(GTK_BOX(pill), fwd_btn);
@@ -14562,11 +14583,11 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
 
         gtk_widget_set_visible(nav_box, TRUE);
         if (back_btn) {
-            gtk_widget_set_size_request(back_btn, 29, 29);
+            gtk_widget_set_size_request(back_btn, 35, 34);
             gtk_widget_set_visible(back_btn, TRUE);
         }
         if (fwd_btn) {
-            gtk_widget_set_size_request(fwd_btn, 29, 29);
+            gtk_widget_set_size_request(fwd_btn, 35, 34);
             gtk_widget_set_visible(fwd_btn, TRUE);
         }
         if (title_label) {
@@ -14608,6 +14629,10 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             (content_page && GTK_WIDGET(content_page) == get_mac_styling_page()) ||
             (header_title && (g_strcmp0(header_title, "mac_styling") == 0 || g_strcmp0(header_title, "mac-styling") == 0))) {
             header_title = mac_tr("mac_styling", "Mac стилізація");
+        }
+        if (!is_subpage) {
+            const char *tid = content_page ? get_panel_id_from_widget(GTK_WIDGET(content_page)) : NULL;
+            if (tahoe_panel_title(tid)) header_title = tahoe_panel_title(tid);
         }
         gtk_label_set_text(GTK_LABEL(title_label), (header_title && header_title[0]) ? header_title : mac_tr("settings", "Параметри"));
 
@@ -14675,6 +14700,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
 static void on_content_changed_cb(GObject *gobject G_GNUC_UNUSED, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data)
 {
     AdwNavigationSplitView *split_view = ADW_NAVIGATION_SPLIT_VIEW(user_data);
+    mark_settings_content(split_view, adw_navigation_split_view_get_content(split_view));
     schedule_update_panel_headerbar(split_view);
 }
 
@@ -14831,6 +14857,7 @@ static gboolean mac_fix_settings_window(gpointer user_data)
     }
 
     init_mac_settings_css();
+    tahoe_init_css();
     gtk_widget_add_css_class(GTK_WIDGET(window), "mac-settings-window");
     update_window_theme_class(GTK_WIDGET(window));
 
@@ -14846,8 +14873,8 @@ static gboolean mac_fix_settings_window(gpointer user_data)
     }
 
 
-    adw_navigation_split_view_set_min_sidebar_width(split_view, 280.0);
-    adw_navigation_split_view_set_max_sidebar_width(split_view, 280.0);
+    adw_navigation_split_view_set_min_sidebar_width(split_view, 215.0);
+    adw_navigation_split_view_set_max_sidebar_width(split_view, 215.0);
 
     if (!g_object_get_data(G_OBJECT(split_view), "mac_signals_connected")) {
         g_signal_connect(split_view, "notify::content", G_CALLBACK(on_content_changed_cb), split_view);
@@ -14987,7 +15014,7 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             g_object_set_data(G_OBJECT(upd_srow), "is_mac_update_sidebar_row", GINT_TO_POINTER(1));
             GtkWidget *ugrid = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
             gtk_widget_set_hexpand(ugrid, TRUE);
-            GtkWidget *ulbl = gtk_label_new("Оновлення macW1Y");
+            GtkWidget *ulbl = gtk_label_new("Обновление macW1Y");
             gtk_label_set_xalign(GTK_LABEL(ulbl), 0.0);
             gtk_widget_set_hexpand(ulbl, TRUE);
             gtk_widget_set_valign(ulbl, GTK_ALIGN_CENTER);
@@ -15103,6 +15130,8 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             g_object_set_data(G_OBJECT(split_view), "mac_styling_row", mac_styling_row);
         }
 
+        tahoe_add_rows(split_view, main_listbox);
+
         if (!g_object_get_data(G_OBJECT(main_listbox), "mac_listbox_connected")) {
             gtk_list_box_set_sort_func(main_listbox, mac_main_listbox_sort_func, NULL, NULL);
             gtk_list_box_set_header_func(main_listbox, NULL, NULL, NULL);
@@ -15119,6 +15148,7 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             if (GTK_IS_LIST_BOX_ROW(ch)) {
                 if (!g_object_get_data(G_OBJECT(ch), "is_account_row")) {
                     style_sidebar_row_recursive(ch);
+                    tahoe_style_row(ch, get_sidebar_row_panel_id(GTK_LIST_BOX_ROW(ch)));
                 }
             }
         }

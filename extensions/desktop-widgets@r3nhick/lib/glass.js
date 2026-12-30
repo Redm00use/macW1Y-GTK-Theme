@@ -33,6 +33,7 @@ import {warn} from '../logger.js';
 
 let SharedLiquidEffect = null;
 let SharedUnpickableActor = Clutter.Actor;
+let createWallpaperMirror = null;
 let _lgExtPath = null;
 try {
     const uuid = 'liquid-glass@thinkingcoding1231.gmail.com';
@@ -46,6 +47,7 @@ try {
             import(`${baseUri}/utils.js`),
         ]);
         SharedLiquidEffect = effMod.LiquidEffect || null;
+        createWallpaperMirror = utilMod.createBackgroundMirror ?? null;
         if (utilMod.UnpickableActor)
             SharedUnpickableActor = utilMod.UnpickableActor;
     }
@@ -841,7 +843,10 @@ if (!globalThis[GLASS_CLASS_KEY]) {
                     this._useShared = true;
                     this._pad = 24;
                     this._liquidBox = new SharedUnpickableActor();
-                    this._mirror = new Clutter.Clone({source: Main.layoutManager._backgroundGroup});
+                    // Wallpaper only: the background group also holds the widgets, so
+                    // cloning it would paint this glass inside itself without end.
+                    this._mirror = createWallpaperMirror?.('desktop-widget-wallpaper') ??
+                        new Clutter.Actor();
                     this._liquidBox.add_child(this._mirror);
                     this._lgEffect = new SharedLiquidEffect({
                         extensionPath: _lgExtPath,

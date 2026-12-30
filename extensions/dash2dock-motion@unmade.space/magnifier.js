@@ -252,6 +252,9 @@ export class DockMagnifier {
     }
 
     reset() {
+        // At rest already: undoing nothing costs as much as undoing a real one
+        if (!this._envelope && !this._target && !this._transformed.size)
+            return;
         this._stopTimeline();
         this._target = 0;
         this._envelope = 0;
@@ -597,10 +600,39 @@ export class DockMagnifier {
             this._transformed.set(actor, destroyId);
         }
         actor.set_scale(scale, scale);
-        if (this._horizontal)
+        if (this._horizontal) {
             actor.translation_x = translation;
-        else
+            // macOS keeps the icon standing on its baseline: the pivot is the
+            // screen edge, so lower the item by what the gap under the icon grew.
+            if (this._position === St.Side.BOTTOM)
+                actor.translation_y = (scale - 1) * this._gapUnderIcon(actor);
+        } else {
             actor.translation_y = translation;
+        }
+    }
+
+    // Distance from the bottom of the item to the bottom of its icon, at rest
+    _gapUnderIcon(actor) {
+        this._gaps ??= new WeakMap();
+        let gap = this._gaps.get(actor);
+        if (gap !== undefined)
+            return gap;
+        let icon = null;
+        const find = a => {
+            if (a instanceof St.Icon && a.has_allocation() &&
+                (!icon || a.allocation.get_height() > icon.allocation.get_height()))
+                icon = a;
+            a.get_children().forEach(find);
+        };
+        find(actor);
+        if (!icon || !actor.has_allocation())
+            return 0;
+        let bottom = icon.allocation.get_height();
+        for (let a = icon; a && a !== actor; a = a.get_parent())
+            bottom += a.allocation.y1;
+        gap = Math.max(0, actor.allocation.get_height() - bottom);
+        this._gaps.set(actor, gap);
+        return gap;
     }
 
     _applyRise(container, offset) {
@@ -762,10 +794,13 @@ export class DockMagnifier {
             actor.disconnect(destroyId);
             actor.set_scale(1, 1);
 
-            if (this._horizontal)
+            if (this._horizontal) {
                 actor.translation_x = 0;
-            else
+                if (this._position === St.Side.BOTTOM)
+                    actor.translation_y = 0;
+            } else {
                 actor.translation_y = 0;
+            }
         }
         this._transformed.clear();
         this._clearRisen();

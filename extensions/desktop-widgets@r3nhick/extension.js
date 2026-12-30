@@ -3021,6 +3021,8 @@ export default class DesktopWidgetsExtension extends Extension {
     const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
     this._widgetStylesheets = [];
 
+    // Every load restyles the whole shell, so join the sheets into one.
+    const css = [];
     for (const widgetModule of WIDGET_MODULES) {
       if (!widgetModule.stylesheet) {
         continue;
@@ -3032,9 +3034,13 @@ export default class DesktopWidgetsExtension extends Extension {
         continue;
       };
 
-      theme.load_stylesheet(file);
-      this._widgetStylesheets.push(file);
+      css.push(new TextDecoder().decode(file.load_contents(null)[1]));
     };
+    const merged = GLib.build_filenamev([GLib.get_user_cache_dir(), 'desktop-widgets-merged.css']);
+    GLib.file_set_contents(merged, css.join('\n'));
+    const mergedFile = Gio.File.new_for_path(merged);
+    theme.load_stylesheet(mergedFile);
+    this._widgetStylesheets.push(mergedFile);
   };
 
   _unloadWidgetStylesheets() {

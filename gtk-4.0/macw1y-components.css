@@ -1,4 +1,4 @@
-/* macW1Y 0.11 — Master Unified Component Stylesheet for GTK 4 / Libadwaita */
+/* macW1Y 0.11.1 — Master Unified Component Stylesheet for GTK 4 / Libadwaita */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
 /* =========================================================================
@@ -408,7 +408,7 @@ window.nautilus-window placessidebar row image.sidebar-orange-icon,
 window.nautilus-window placessidebar row:selected image.sidebar-orange-icon,
 .nautilus-window .sidebar-pane row image.sidebar-orange-icon,
 .nautilus-window .sidebar-pane row:selected image.sidebar-orange-icon {
-  color: #f28617;
+  color: @accent_bg_color;
 }
 
 navigation-split-view list row:selected:hover,

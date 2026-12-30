@@ -84,7 +84,7 @@ window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > too
 window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > navigation-view,
 window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > box,
 window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > grid {{
-  border-radius: 24px;
+  border-radius: 14px;
 }}
 
 window.background.csd > toolbarview,

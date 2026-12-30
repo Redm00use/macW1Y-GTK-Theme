@@ -37,6 +37,7 @@ import Shell from 'gi://Shell';
 import { applyGradientBlurFade } from './gradientBlurFade.js?v=gbf_v3';
 import {getPanelInk, watchInk} from './tahoeInk.js';
 import {closeAllCenters} from './centerManager.js';
+import {dismissible} from './dismiss.js';
 import {
     buildNotificationCard,
 } from './tahoeNotificationCard.js?v=notif_v16';
@@ -131,7 +132,7 @@ function _getToastContentStyle(noglass = false) {
     const radius = _notifStyling.radius || 18;
 
     if (!noglass) {
-        return `background-color: transparent !important; padding: 13px 10px 15px 14px !important; border-radius: ${radius}px !important; border: none !important; box-shadow: none !important;`;
+        return `background-color: transparent !important; padding: 12px 14px 12px 12px !important; border-radius: ${radius}px !important; border: none !important; box-shadow: none !important;`;
     }
 
     const shadowVal = _notifStyling.shadow / 100.0;
@@ -143,7 +144,7 @@ function _getToastContentStyle(noglass = false) {
         shadow = `0 ${sY}px ${sBlur}px rgba(0, 0, 0, ${sAlpha})`;
     }
 
-    return `background-color: rgba(28, 30, 36, 0.92) !important; padding: 13px 10px 15px 14px !important; border-radius: ${radius}px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: ${shadow} !important;`;
+    return `background-color: rgba(28, 30, 36, 0.92) !important; padding: 12px 14px 12px 12px !important; border-radius: ${radius}px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: ${shadow} !important;`;
 }
 
 function _getSlabStyle(i, radius = 18) {
@@ -217,15 +218,17 @@ import(_LG_BASE + '/utils.js').then(m => {
     console.warn(`[tahoe-nc] liquid-glass utils unavailable: ${e}`);
 });
 
-const NC_W = 524;
+// Apple's macOS 26 guide: the column is 344 pt wide, 15 pt from the screen edge
+const NC_W = 384;
 const NC_RADIUS = 82;
 const BACKDROP_PAD = 60;
 const SHADER_PADDING = 20;
 
 
 const TOAST_W = NC_W - 40;
-const TOAST_X_PAD = 10;
-const TOAST_Y_PAD = 8;
+const TOAST_X_PAD = 15;
+const TOAST_Y_PAD = 12;
+const TOAST_ICON = 36;
 const TOAST_SPACING = 10;
 const TOAST_MAX = 4;
 const TOAST_ANIM_MS = 770;
@@ -340,7 +343,7 @@ function _makeGlassStack(monitor, radius, name, pure = false, edgePx = 0, noWin 
             effect.setSurfaceLightEnabled(true);
             effect._setFloat('surface_light_enabled', 1.0);
             effect._setFloat('sheen_intensity', 0);
-            effect._setFloat('rim_intensity', 0.08);
+            effect._setFloat('rim_intensity', 0.71);
             effect._setFloat('rim_width', 5.0);
             effect._setFloat('rim_power', 6.0);
             effect._setFloat('displacement_scale', 0.02);
@@ -567,7 +570,9 @@ function _toastLabel(text, spec) {
         text: _clampText(text, spec.max ?? 96),
         x_expand: !!spec.expand,
     });
-    try { l.clutter_text.set_line_wrap(true); } catch (_) {}
+    try { l.clutter_text.set_line_wrap(!spec.ellip); } catch (_) {}
+    if (spec.ellip)
+        l.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
     try { l.clutter_text.set_line_wrap_mode(Pango.WrapMode.WORD); } catch (_) {}
     try {
         l.style = `font-family: "${spec.fam || 'Default'}"; font-size: ${spec.size}px;`
@@ -727,34 +732,34 @@ function _makeToastCard(item, noglass = false) {
         }
     } catch (_) {}
     if (!gicon) {
-        try { gicon = source.createIcon?.(44) ?? null; } catch (_) {}
+        try { gicon = source.createIcon?.(TOAST_ICON) ?? null; } catch (_) {}
     }
     const iconTile = new St.Widget({
-        width: 44,
-        height: 44,
+        width: TOAST_ICON,
+        height: TOAST_ICON,
         y_align: Clutter.ActorAlign.CENTER,
-        style: gicon ? 'border-radius: 10px;'
-                     : 'background-color: rgba(28, 30, 36, 0.62); border-radius: 10px;',
+        style: gicon ? 'border-radius: 8px;'
+                     : 'background-color: rgba(28, 30, 36, 0.62); border-radius: 8px;',
         layout_manager: new Clutter.BinLayout(),
     });
     try { iconTile.set_clip_to_allocation(true); } catch (_) {}
     iconTile.add_child(gicon
-        ? new St.Icon({gicon, icon_size: 44})
+        ? new St.Icon({gicon, icon_size: TOAST_ICON})
         : new St.Icon({
             icon_name: 'org.gnome.Settings-notifications-symbolic',
             icon_size: 22,
             style: 'color: #ffffff !important;',
         }));
-    try { iconTile.style += 'margin-right: 12px;'; } catch (_) {}
+    try { iconTile.style += 'margin-right: 10px;'; } catch (_) {}
     content.add_child(iconTile);
 
 
-    const COL_W = TOAST_W - 24 - 44 - 12;
+    const COL_W = TOAST_W - 26 - TOAST_ICON - 10;
     const textCol = new St.BoxLayout({
         orientation: Clutter.Orientation.VERTICAL,
         x_expand: true,
-        y_align: Clutter.ActorAlign.START,
-        style: 'spacing: 4px;',
+        y_align: Clutter.ActorAlign.CENTER,
+        style: 'spacing: 1px;',
     });
     content.add_child(textCol);
 
@@ -769,28 +774,29 @@ function _makeToastCard(item, noglass = false) {
     });
     if (isCritical) {
         rowA.add_child(_toastLabel(`⚠ ${t('urgent', 'ТЕРМІНОВО')}`, {color: TOAST_INK_RED, size: 13, weight: 700, max: 28, expand: true}));
-    } else if (appName) {
-        rowA.add_child(_toastLabel(appName, {color: '#ffffff', size: 12.5, weight: 700, max: 40, expand: true, ellip: true}));
+    } else if (summary || appName) {
+        // As on macOS: the icon names the app, the first line is the title
+        rowA.add_child(_toastLabel(summary || appName, {color: '#ffffff', size: 13, weight: 700, max: 110, expand: true, ellip: true}));
     } else {
         const dummy = new St.Widget({x_expand: true});
         rowA.add_child(dummy);
     }
-    const timeLabel = _toastLabel(t('just_now', 'Щойно'), {color: 'rgba(255, 255, 255, 0.55)', size: 12, weight: 500, max: 16, ellip: false});
+    const timeLabel = _toastLabel(t('just_now', 'Щойно'), {color: 'rgba(255, 255, 255, 0.55)', size: 11, weight: 400, max: 16, ellip: false});
     timeLabel.x_align = Clutter.ActorAlign.END;
     timeLabel.y_align = Clutter.ActorAlign.CENTER;
-    timeLabel.style = (timeLabel.style || '') + ' margin-right: 0px !important;';
+    timeLabel.style = (timeLabel.style || '') + ' margin-left: 8px; margin-right: 0px !important;';
     rowA.add_child(timeLabel);
     slot._timeLabel = timeLabel;
     textCol.add_child(rowA);
 
     let summaryLabel = null;
-    if (summary) {
-        summaryLabel = _toastLabel(summary, {color: 'rgba(255, 255, 255, 0.95)', size: 13.5, weight: 400, max: 110});
+    if (summary && isCritical) {
+        summaryLabel = _toastLabel(summary, {color: '#ffffff', size: 13, weight: 700, max: 110});
         textCol.add_child(summaryLabel);
     }
     let bodyLabel = null;
     if (body) {
-        bodyLabel = _toastLabel(body, {color: 'rgba(255, 255, 255, 0.78)', size: 12.5, weight: 400, max: 170});
+        bodyLabel = _toastLabel(body, {color: 'rgba(255, 255, 255, 0.90)', size: 13, weight: 400, max: 170});
         textCol.add_child(bodyLabel);
     }
 
@@ -917,10 +923,10 @@ function _makeToastCard(item, noglass = false) {
     }
     let coldH = rowH;
     if (summaryLabel)
-        coldH += 4 + pangoH(summaryLabel, COL_W);
+        coldH += 1 + pangoH(summaryLabel, COL_W);
     if (bodyLabel)
-        coldH += 4 + pangoH(bodyLabel, COL_W);
-    slot._bodyH = Math.max(72, Math.ceil(coldH + 30));
+        coldH += 1 + pangoH(bodyLabel, COL_W);
+    slot._bodyH = Math.max(TOAST_ICON + 24, Math.ceil(coldH + 24));
     slot.set_height(slot._bodyH);
     try { content.set_height(slot._bodyH); } catch (_) {}
     try { pill.set_height(slot._bodyH); } catch (_) {}
@@ -949,8 +955,8 @@ function _makeToastCard(item, noglass = false) {
             }
             const count = rows.filter((v) => v > 0).length;
             const sum = rows.reduce((acc, v) => acc + v, 0);
-            const total = 30 + sum + 4 * Math.max(0, count - 1);
-            const target = Math.max(isHover && actionsBox ? 88 : 72, Math.ceil(total));
+            const total = 24 + sum + Math.max(0, count - 1);
+            const target = Math.max(TOAST_ICON + 24, Math.ceil(total));
             if (Math.abs(target - slot._bodyH) > 1) {
                 slot._bodyH = target;
                 try {
@@ -1008,9 +1014,25 @@ function _makeToastCard(item, noglass = false) {
 
 
     try {
-        const updateHover = () => {
+        // The close button lies over the card: moving onto it drops content.hover for
+        // one event, and reacting to that made the toast flicker. Leave after a pause.
+        let shown = false;
+        const updateHover = (settled = false) => {
             try {
                 const h = !!content.hover || !!closeBtn.hover;
+                if (!h && settled !== true) {
+                    if (!slot._hoverOutId) {
+                        slot._hoverOutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 90, () => {
+                            slot._hoverOutId = 0;
+                            updateHover(true);
+                            return GLib.SOURCE_REMOVE;
+                        });
+                    }
+                    return;
+                }
+                if (h === shown)
+                    return;
+                shown = h;
                 const inM = h ? Clutter.AnimationMode.EASE_OUT_CUBIC : Clutter.AnimationMode.EASE_IN_CUBIC;
                 closeBtn.ease({
                     opacity: h ? 255 : 0,
@@ -1020,7 +1042,6 @@ function _makeToastCard(item, noglass = false) {
 
                 slot._timeLabel.opacity = 255;
                 slot._timeLabel.visible = true;
-                try { closeBtn.set_reactive(h); } catch (_) {}
 
                 if (actionsBox) {
                     actionsBox.remove_all_transitions();
@@ -1050,8 +1071,13 @@ function _makeToastCard(item, noglass = false) {
                     _toastLifeStart(slot);
             } catch (_) {}
         };
-        content.connect('notify::hover', updateHover);
-        closeBtn.connect('notify::hover', updateHover);
+        closeBtn.set_reactive(true);
+        content.connect('notify::hover', () => updateHover());
+        closeBtn.connect('notify::hover', () => updateHover());
+        slot.connect('destroy', () => {
+            if (slot._hoverOutId) GLib.source_remove(slot._hoverOutId);
+            slot._hoverOutId = 0;
+        });
     } catch (_) {}
 
     return slot;
@@ -1207,6 +1233,18 @@ function _showToast(item) {
     slot._critical = urgency >= 2;
     slot._nItem = item;
     _toastBox.insert_child_at_index(slot, 0);
+    // Laters run before the animation step, so a glass moved only there trails the card
+    slot.connect('notify::height', () => {
+        _toastRestTicks = 0;
+        _toastTickStart();
+    });
+    slot.connect('notify::translation-x', () => {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor || !_toastStack)
+            return;
+        glassForceRefresh?.(_toastStack.bgActor, 60);
+        _syncToastGlass(monitor, _toastStack);
+    });
 
 
     try {
@@ -1266,7 +1304,7 @@ function _applyWidgetGlassParams(effect) {
     } catch (_) {}
     try { effect.setBlurRadius(blur); } catch (_) {}
     try { effect.setCornerRadius(_notifStyling.radius || 18); } catch (_) {}
-    try { effect.setTintColor(0, 0, 0); } catch (_) {}
+    try { effect.setTintColor(0.21, 0.21, 0.225); } catch (_) {}
     try { effect.setTintStrength(tintStrength); } catch (_) {}
     try { effect.setBrightness(1.0); } catch (_) {}
     try { effect.setContrast(1.0); } catch (_) {}
@@ -1274,13 +1312,13 @@ function _applyWidgetGlassParams(effect) {
     try { effect.setSurfaceLightEnabled(true); } catch (_) {}
     try {
         effect._setFloat('sheen_intensity', 0);
-        effect._setFloat('rim_intensity', 0.08);
+        effect._setFloat('rim_intensity', 0.71);
         effect._setFloat('rim_width', 5.0);
         effect._setFloat('rim_power', 6.0);
         effect._setFloat('rim_directional_power', 2.7);
         effect._setFloat('rim_light_color_intensity', 1.4);
         effect._setFloat('specular_intensity', 0);
-        effect._setFloat('displacement_scale', 20.0);
+        effect._setFloat('displacement_scale', 16.0);
         effect._setFloat('ior', 1.50);
         effect._setFloat('chroma_strength', 0.0);
         effect._setFloat('edge_smoothing', 1.33);
@@ -1398,7 +1436,7 @@ function _syncToastGlass(monitor, s) {
         for (const slot of _toastBox.get_children()) {
             try {
                 const pill = slot._pill;
-                if (!pill || slot._leaving)
+                if (!pill)
                     continue;
                 if (!slot.visible || slot.opacity <= 0)
                     continue;
@@ -1448,11 +1486,11 @@ function _syncToastGlass(monitor, s) {
         const clipH = Math.min(monitor.height - clipY, Math.ceil(maxY - clipY + 2 * P));
 
         setClipIfChanged(s.bgActor, clipX, clipY, clipW, clipH);
-        try { s.wcm?.applyBgCloneClip?.([clipX, clipY, clipW, clipH]); } catch (_) {}
+        try { s.wcm?.applyBgCloneClip?.([clipX + monitor.x, clipY + monitor.y, clipW, clipH]); } catch (_) {}
 
         let maxSlotAlpha = 0;
         for (const slot of _toastBox.get_children()) {
-            if (slot.visible && !slot._leaving && slot.opacity > maxSlotAlpha)
+            if (slot.visible && slot.opacity > maxSlotAlpha)
                 maxSlotAlpha = slot.opacity;
         }
         const boxAlpha = _toastBox ? _toastBox.opacity : 255;
@@ -1510,7 +1548,7 @@ function _syncToastGlass(monitor, s) {
 
 
         let doHeavy = true;
-        if (!isSliding) {
+        if (!riding) {
             try {
                 doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
             } catch (_) {
@@ -1519,7 +1557,7 @@ function _syncToastGlass(monitor, s) {
         }
         if (!doHeavy)
             return;
-        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
+        const needStruct = riding || !s._syncedOnce || s._structureDirty ||
             (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
         s._structureDirty = false;
         s._syncedOnce = true;
@@ -1549,6 +1587,10 @@ function _syncToastGlass(monitor, s) {
         console.error(`[tahoe-nc] _syncToastGlass error: ${e}\n${e?.stack || ''}`);
     }
 }
+
+let _toastRestId = 0;
+let _toastRestKey = null;
+let _toastRestTicks = 0;
 
 function _toastTick() {
     _toastTickId = 0;
@@ -1583,6 +1625,23 @@ function _toastTick() {
         }
     } catch (e) {
         console.error(`[tahoe-nc] _toastTick error: ${e}\n${e?.stack || ''}`);
+        return GLib.SOURCE_REMOVE;
+    }
+    // A card at rest needs no frame loop: look again a few times a second
+    const key = _toastStack?._lastExtraH;
+    const moving = key !== _toastRestKey ||
+        _toastBox.get_children().some(c => c._merging || c.get_transition('translation-x') ||
+            c.get_transition('translation-y') || c.get_transition('height') || c.get_transition('opacity'));
+    _toastRestKey = key;
+    _toastRestTicks = moving ? 0 : _toastRestTicks + 1;
+    if (_toastRestTicks > 20) {
+        if (!_toastRestId) {
+            _toastRestId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+                _toastRestId = 0;
+                _toastTickStart();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
         return GLib.SOURCE_REMOVE;
     }
     _toastTickId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, _toastTick);
@@ -2036,6 +2095,10 @@ function _ncSettle(p) {
 
 function _destroyToasts() {
     _toastsEnabled = false;
+    if (_toastRestId) {
+        GLib.source_remove(_toastRestId);
+        _toastRestId = 0;
+    }
     _toastPending = [];
     if (_toastTickId) {
         try { global.compositor.get_laters().remove(_toastTickId); } catch (_) {}
@@ -2834,7 +2897,7 @@ function _syncEditPillGlass(p, monitor, s) {
                 s.bgActor.hide();
             return;
         }
-        const m = 12;
+        const m = SHADER_PADDING;
         const [ovX, ovY] = p.overlay.get_transformed_position();
         const bgPosX = monitor.x - ovX;
         const bgPosY = monitor.y - ovY;
@@ -3126,7 +3189,7 @@ function _buildPanel(merges = null) {
     const list = new St.BoxLayout({
         orientation: Clutter.Orientation.VERTICAL,
         style_class: 'tahoe-nc-list',
-        style: 'padding: 10px 12px 12px 12px;',
+        style: 'padding: 10px 6px 12px 6px;',
         clip_to_allocation: false,
         x_expand: true,
         y_expand: false,
@@ -3144,7 +3207,7 @@ function _buildPanel(merges = null) {
     const EDIT_PILL_HOVER = 'background: none !important; background-color: rgba(255, 255, 255, 0.12) !important; border: none !important; border-radius: 9999px !important; padding: 5px 16px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
     const editWidgetsBtn = new St.Button({
         style_class: 'tahoe-nc-edit-widgets',
-        label: t('edit_widgets', 'Редагувати віджети'),
+        label: t('edit_widgets', 'Edit Widgets'),
         reactive: true,
         can_focus: true,
         style: EDIT_PILL_STYLE,
@@ -3162,6 +3225,7 @@ function _buildPanel(merges = null) {
     box.add_child(editFooter);
 
     Main.layoutManager.uiGroup.add_child(overlay);
+    dismissible(overlay, () => closeNC());
     try {
         Main.layoutManager.uiGroup.set_child_below_sibling(overlay, Main.layoutManager.panelBox);
     } catch (_) {}

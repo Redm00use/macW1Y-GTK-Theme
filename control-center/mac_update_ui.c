@@ -591,7 +591,7 @@ static GtkWidget *get_mac_update_page(void)
 {
     if (g_mac_update_page) return g_mac_update_page;
 
-    GtkWidget *page = GTK_WIDGET(adw_navigation_page_new(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), "Оновлення macW1Y"));
+    GtkWidget *page = GTK_WIDGET(adw_navigation_page_new(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), "Обновление macW1Y"));
     adw_navigation_page_set_tag(ADW_NAVIGATION_PAGE(page), "mac-update");
     g_object_ref(page);
 

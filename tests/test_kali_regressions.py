@@ -162,7 +162,8 @@ class LocalizationAndPathSafetyTests(unittest.TestCase):
             self.assertNotIn("_showOsd('Вставлено'", g_txt)
             self.assertIn("t('copied'", g_txt)
 
-        i18n_txt = (ROOT / "extensions/kiwi@kemma/apps/mac_i18n.js").read_text(encoding="utf-8")
+        # One file per language, read on first use.
+        words = json.loads((ROOT / "extensions/kiwi@kemma/apps/mac_i18n_data/en.json").read_text(encoding="utf-8"))
         for key in (
             "stage_manager",
             "notifications",
@@ -173,7 +174,7 @@ class LocalizationAndPathSafetyTests(unittest.TestCase):
             "brightness_unavailable_title",
             "brightness_unavailable_body",
         ):
-            self.assertIn(f'"{key}":', i18n_txt)
+            self.assertTrue(words.get(key), key)
 
     def test_control_center_brightness_and_volume_buttons_and_dbus_set(self):
         for rel in (

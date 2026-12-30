@@ -9140,3 +9140,171 @@ Task #938:
    - `extensions/liquid-glass@thinkingcoding1231.gmail.com/extension.js`: прибрано постійний 50ms діагностичний семплер `_ringSamplerId` у простої (тепер запускається лише при `Ctrl+Alt+L`), вимкнено в поточній сесії через `EvalHelper`.
    - `bin/mac-lowspec-optimizer`: додано команду `tune-memory` (ZRAM `zstd` + `sysctl` для плавної багатозадачності без вимкнення візуальних ефектів).
    - Пройдено `py_compile`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1290. 2026-12-28 — Перший вхід після встановлення: другий монітор, Dock, віджети:
+   - `extensions/eval-helper@mactheme/extension.js` (рядки 18, 23-31, 88, 90-96, 144-148, 597-607, 609-611, 1244-1245, 2312-2315, 2369-2379, 2517-2520, 2561-2562 та ще 43 місць): другий монітор більше не чорний: після запуску показується шпалера кожного монітора, зі `window_group` знімається зайва обрізка; Dock не лишається за краєм екрана, якщо анімацію появи перервано.
+   - `extensions/dash2dock-motion@unmade.space/docking.js` (рядки 434-443, 594-597, 704-707, 857-860, 893-894, 932, 950, 1097, 2457): початкове зміщення нижнього Dock на його висоту.
+   - `extensions/custom-command-toggle@storageb.github.com/extension.js` (рядок 756): у `connectObject` додано пропущений `this`.
+   - `extensions/desktop-widgets@r3nhick/workspaceIntegration.js` (рядки 3, 53-81, 261, 354): `PrimaryLayerClone`: в огляді видно лише частину віджетів основного монітора.
+   - `install.sh` (рядки 346, 1412, 1818-1820, 2705-2729, 2731, 2732, 2733, 3390-3392, 4395): крок з аватаром зберігає наявне фото облікового запису, а не перезаписує його; додано нові розширення та `mac-tahoe-look`.
+
+1291. 2026-12-28 — Жести трекпада як у macOS Tahoe:
+   - `touchpad/mac-touchpad-daemon.c` (рядки 50, 57, 73-74, 210-242, 259-261, 302-332, 337-341, 373, 379-382, 401, 403, 405-407): трекпад визначається за можливостями, а не лише за назвою; масштаб за реальним діапазоном пристрою; вихід при відключенні Bluetooth (systemd перезапускає службу); жест від краю.
+   - `extensions/macw1y-touchpad-gestures@mactheme/gestureImpl.js` (рядки 7, 48-49, 57, 78, 229-234, 237, 495-666): 3/4 пальці, App Exposé, показ стола, щипок для Launchpad і розведення для закриття, Центр сповіщень.
+
+1292. 2026-12-28 — Liquid Glass за знімками macOS Tahoe:
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/glass.frag` (рядки 130-132, 134-141, 303-304, 347, 349-353, 460-466): чіткий край, м'яка рівна тінь, волосяний відблиск замість товстої білої смуги, неперервне заокруглення кутів.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/LQ-OPTIMIZED.frag` (рядки 294-295, 338, 340-344, 451-457): те саме для оптимізованого варіанта.
+   - `extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/shaders/glass.frag` (рядки 130-131, 133-140): те саме для екрана блокування.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/rendering/backdropGlass.js` (рядки 236-244, 305-310, 312-317, 336, 355, 365, 467, 519): `setMonitor()`: правильні координати скла на другому моніторі, без блимання; оновлення лише при зміні геометрії.
+   - `config/mac-styling/styling.json` (рядки 14-15, 24-25, 27-28, 30-33, 38-39, 41-42, 46-47, 50-51): значення розмиття й відтінку для всіх поверхонь.
+
+1293. 2026-12-28 — Сповіщення: розміри Tahoe, без блимання:
+   - `extensions/kiwi@kemma/apps/tahoeNotifications.js` (рядки 40, 135, 147, 221-222, 229-231, 346, 573-575, 735, 738-739, 741-742, 747, 753 та ще 30 місць): компактні картки, значок 36, підлаштування під текст; виправлено блимання при наведенні та обрізаний лівий край під час виїзду; цикл малювання зупиняється у спокої.
+   - `extensions/kiwi@kemma/apps/tahoeNotificationCard.js` (рядки 236, 254-255, 292, 294-296, 314, 322, 354, 377-379, 394, 397, 407, 467 та ще 6 місць): ті самі пропорції, час у рядку заголовка.
+   - `extensions/blur-my-shell@aunetx/components/notifications_v4.js` (рядки 1291, 1338, 1587, 1733-1734): поправка координат другого монітора.
+
+1294. 2026-12-28 — Кнопки вікон ліворуч у програмах із власним заголовком:
+   - `extensions/macw1y-traffic-lights@local` (нове): нове розширення: три кнопки для Claude, Telegram, qBittorrent, ChatGPT, RustDesk, ytm-rs/Aeri, Zen, Discord, Mailspring; елементи програми не перекриваються.
+
+1295. 2026-12-28 — Меню, Esc і клік поза меню:
+   - `extensions/kiwi@kemma/apps/dismiss.js` (новий файл): новий модуль: панелі закриваються за Esc і кліком будь-де, зокрема на іншому моніторі.
+   - `extensions/blur-my-shell@aunetx/components/menubar_v29.js` (рядки 25-33, 60, 62-68, 2803, 3903-3904, 3963-3964, 4131, 5822-5835, 5837): меню рядка меню закриваються правильно; прибрано перебудову стилів після кожного закриття огляду (64 мс); видимість пунктів Wi-Fi, Bluetooth, звуку за налаштуваннями.
+   - `extensions/appmenu@ChathurangaBW.github.io/menuManager.js` (рядки 26, 28-34, 695-707, 712-726): меню програм будується при відкритті, а не заздалегідь.
+   - `extensions/kiwi@kemma/apps/topbarButtons.js` (рядки 35-38, 324-331, 396): значок батареї прихований, якщо в комп'ютері її немає.
+   - `extensions/ding@rastersoft.com/locale` (нове): російський переклад меню робочого стола.
+
+1296. 2026-12-28 — Dock: функції з налаштувань Tahoe:
+   - `extensions/dash2dock-motion@unmade.space/dash.js` (рядки 330-331, 334-341, 1270-1286, 1568-1584): недавні програми (до 3), згорнуті вікна.
+   - `extensions/dash2dock-motion@unmade.space/appIcons.js` (рядки 299, 988-989): вимикач анімації запуску.
+   - `extensions/dash2dock-motion@unmade.space/appIconIndicators.js` (рядки 58-59, 294-298): один індикатор на програму; його можна вимкнути.
+   - `extensions/dash2dock-motion@unmade.space/schemas/org.gnome.shell.extensions.dash2dock-motion.gschema.xml` (рядки 682-697): ключі `animate-launch`, `show-running-indicators`, `show-recent-apps`, `recent-apps`.
+   - `extensions/dash2dock-motion@unmade.space/magnifier.js` (рядки 255-257, 603, 605-609, 611-635, 797, 799-801, 803): значки не підстрибують при наведенні: низ лишається на базовій лінії.
+   - `extensions/dash2dock-motion@unmade.space/dependencies/shell/ui.js` (рядки 36-38): сумісність зі спостереженням за курсором у GNOME 51.
+   - `extensions/dash2dock-motion@unmade.space/theming.js` (рядки 109-111, 115, 478): без зайвого перерахунку стилів під час огляду.
+   - `extensions/kiwi@kemma/apps/minimizedToDock.js` (рядки 17, 503-505, 519, 523-530, 671-673, 702-703, 718-724, 726, 736-737, 753, 810-811, 834-840): згортання вікон у значок програми та спільна робота з кошиком.
+   - `extensions/compiz-alike-magic-lamp-effect@hermes83.github.com/extension.js` (рядки 58-59, 68-70): вимикач ефекту «Джин» (ключ `genie`).
+   - `extensions/macw1y-hot-corners@local` (нове): нове розширення: активні кути.
+
+1297. 2026-12-28 — HUD гучності та навушників:
+   - `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядки 54, 56, 58, 60, 116-119, 122, 124, 133-144, 151-160, 182, 185-186, 188 та ще 39 місць): HUD як у Tahoe; капсула навушників із назвою, станом і зарядом; смуга гучності рухається плавно (160 мс) і не провалюється на один кадр до 65 %.
+
+1298. 2026-12-29 — Вихід, перезавантаження, вимкнення та вхід на робочий стіл:
+   - `extensions/eval-helper@mactheme/endSessionLook.js` (новий файл): новий модуль: діалоги у вигляді Tahoe зі склом і читабельним текстом.
+   - `extensions/eval-helper@mactheme/extension.js` (рядки 18, 23-31, 88, 90-96, 144-148, 597-607, 609-611, 1244-1245, 2312-2315, 2369-2379, 2517-2520, 2561-2562 та ще 43 місць): після входу відкривається робочий стіл, а не огляд; стиль діалогів зведено в одну функцію; прибрано сповіщення «вікно очікує»; очищення пам'яті виконується лише у простої; тло бічної панелі не зникає під час анімацій.
+
+1299. 2026-12-29 — Повноекранний режим на власному столі:
+   - `extensions/kiwi@kemma/apps/fullscreenTransition.js` (новий файл): новий модуль: вікно росте одночасно з переходом на свій стіл (520 мс), анімацію можна розвернути посередині.
+   - `extensions/kiwi@kemma/apps/moveFullscreenWindow.js` (рядки 2, 4, 5, 7-8, 18, 23, 25, 64, 66, 67, 76, 78 та ще 61 місць): розгортання відкриває окремий стіл; вікна робочого стола виключено.
+   - `extensions/kiwi@kemma/apps/overlayWindows.js` (новий файл): новий модуль: переглядач зображень Telegram не перекидає на інший стіл.
+   - `extensions/kiwi@kemma/apps/reduceWindowAnimations.js` (рядки 6, 14, 34-38, 57-66): проста поява для вікон-накладок.
+   - `extensions/kiwi@kemma/apps/macWindowManagement.js` (рядки 161, 163-166, 176, 186, 204, 208-210, 238, 244, 246, 272, 275, 278 та ще 22 місць): кути вікон неперервної форми зі світлим краєм; радіус вікна Налаштувань 26 пт; рядок меню не лишається чорною смугою під час гортання столів.
+
+1300. 2026-12-29 — Знімки екрана:
+   - `extensions/eval-helper@mactheme/macScreenshotUI.js` (рядки 30, 32-38, 103, 105, 452, 1073-1132, 1160, 1492-1493, 1624, 1626, 1892-1895, 1929 та ще 3 місць): курсор видно під час вибору області та за її межами; колір акценту; звук запису пишеться в `~/.cache/macw1y`, а `ffmpeg` завершується разом із записом (раніше міг годинами заповнювати пам'ять у `/tmp`).
+
+1301. 2026-12-29 — Локалізація без 3 МБ словників у пам'яті:
+   - `extensions/kiwi@kemma/apps/mac_i18n.js` (рядки 1-132): у шести розширеннях словник усіх мов замінено на читання одного файла `mac_i18n_data/<мова>.json`; звірено близько 48 000 рядків на файл, розбіжностей 0.
+   - `extensions/appmenu@ChathurangaBW.github.io/mac_i18n.js` (рядки 1-132): те саме.
+   - `extensions/blur-my-shell@aunetx/components/mac_i18n.js` (рядки 1-132): те саме.
+   - `extensions/eval-helper@mactheme/mac_i18n.js` (рядки 1-132): те саме.
+   - `extensions/macw1y-touchpad-gestures@mactheme/mac_i18n.js` (рядки 1-132): те саме.
+   - `extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/cc/mac_i18n.js` (рядки 1-132): те саме.
+
+1302. 2026-12-29 — Застосунок «Налаштування» за вкладками Tahoe:
+   - `control-center/mac_tahoe.c` (новий файл): вигляд Tahoe: порядок розділів, бічна панель, розміри й кольори за оригінальними знімками; сторінка «Робочий стіл і Dock».
+   - `control-center/mac_tahoe_panes.c` (новий файл): нові вкладки: Оформлення, Рядок меню, Шпалери, Фокусування, Екран блокування, Пароль, Миша.
+   - `control-center/libmac_settings.c` (рядки 2, 108, 718-734, 7276, 8691-8694, 8751-8753, 8770, 8775, 8777, 8779, 9405-9415, 9425 та ще 27 місць): підключення власних вкладок, заголовки, навігація.
+   - `control-center/mac_i18n.h` (рядки 1-288): російські підписи, що збігалися з англійськими.
+   - `control-center/cc-window.ui` (рядок 7): вікно 723×625, бічна панель 223.
+   - `control-center/locales/ru` (нове): російська локалізація вікон.
+   - `bin/gnome-control-center` (рядки 86-92): відкриття вкладки за назвою.
+
+1303. 2026-12-29 — Нове розширення macw1y-tahoe та акцент у всій системі:
+   - `extensions/macw1y-tahoe@local` (нове): автоматична тема, рядок меню, годинник, звук запуску, відгук гучності, вміст столів під час гортання, спрощена тема оболонки.
+   - `bin/mac-tahoe-look` (новий файл): записує акцент, колір виділення, відтінок вікон, смуги прокрутки, колір папок і акцент Zen для програм.
+   - `extensions/kiwi@kemma/stylesheet.css` (рядки 1136, 1158, 1241, 1244, 1288, 1289, 1298-1299, 1301, 1346, 1565, 1592, 1595 та ще 27 місць): замість жорстко заданих кольорів використовується системний акцент.
+   - `gtk-4.0/macw1y-components.css` (рядки 1, 411): акцент замість помаранчевого `#f28617` у бічній панелі.
+   - `gtk-3.0/macw1y-components.css` (рядки 1, 20, 51-52): те саме для GTK 3 та радіус вікон.
+   - `bin/mac-build-theme` (рядок 557): те саме в генераторі тем.
+
+1304. 2026-12-29 — Значки програм і курсори:
+   - `icons/macW1Y` (змінених файлів: 122): Telegram, Steam, Papers, Паролі та ddterm мають правильні значки (тема підставляла чужі); розміри курсорів, видимий хрестик.
+   - `icons/macW1Y-dark` (змінених файлів: 100): те саме для темного варіанта.
+   - `icons/hicolor` (нове): 30 символьних значків для Налаштувань і значки програм на плитці Tahoe.
+
+1305. 2026-12-29 — Плавність: менше роботи на кадр:
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/glassGate.js` (рядки 36-37, 481-503, 523-526, 720-725, 731, 886-932): оновлення скла обмежено за частотою, спільний лічильник кадрів.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js` (рядки 3828, 3830-3835, 3973-3974, 3984-3986, 4068-4100, 4522-4525): невидимі віджети не малюються під склом.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/dockManager.js` (рядки 6, 297, 408-409, 480-482, 489, 491-497, 526-530, 533, 1285, 1344): легкі пробудження скла.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/uiManager.js` (рядки 13, 530-531, 537, 656-658, 664, 667-673, 694, 1415, 1510): те саме.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/quickSettingsManager.js` (рядки 10, 495-496, 502, 567-569, 575-582, 604, 851-852, 858, 912-914, 920-927, 949, 2984 та ще 1 місць): те саме.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/notificationManager.js` (рядки 9, 342-344, 350-357, 377, 521, 600, 773-774): те саме.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/osdManager.js` (рядки 9, 237-239, 243-250, 268, 561, 645, 846-847): те саме.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/applicationManager.js` (рядки 8, 562-567, 651-653, 686, 2304-2305): винятки для варіантів назв програм; Налаштування малюють скло самі.
+   - `extensions/desktop-widgets@r3nhick/lib/glass.js` (рядки 36, 50, 846-849): під склом віджетів лише шпалера.
+   - `extensions/desktop-widgets@r3nhick/lib/marquee.js` (рядки 49, 65, 67-68, 85, 111): рухомий рядок зупиняється після двох проходів.
+   - `extensions/desktop-widgets@r3nhick/extension.js` (рядки 3024-3025, 3037, 3039-3043): стилі віджетів об'єднано в один файл.
+   - `extensions/desktop-widgets@r3nhick/widgetGallery.js` (рядки 134-137, 140-141): уже завантажені стилі не завантажуються повторно.
+   - `extensions/cupertino-dock-lite@rinzler69-wastaken.github.com/extension.js` (рядки 132-135, 288, 290-296): усунено причину падіння оболонки під час виходу.
+   - `extensions/cupertino-dock-lite@rinzler69-wastaken.github.com/animator.js` (рядки 58, 151-160, 293): правки аніматора Dock.
+   - `extensions/kiwi@kemma/apps/labelBlur.js` (рядки 253-256, 257, 260): розмиття підписів обходить лише мініатюри вікон.
+   - Пропущені кадри до → після: закриття огляду 7 → 2, розгортання 7 → 1, Центр керування 10 → 6, Launchpad 11 → 2.
+
+1306. 2026-12-29 — Огляд і Launchpad:
+   - `extensions/appmenu@ChathurangaBW.github.io/workspaceIndicator.js` (рядки 12-20, 28, 30-36, 40, 43-44, 75-88, 561, 581-582, 623-634, 668, 698-700, 711-713 та ще 11 місць): хрестик закриття стола, як у Tahoe; без дублікатів вікон.
+   - `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js` (рядки 1, 2329, 2359, 2363, 2364, 2431, 2726, 2727, 2732, 3088-3103, 3105-3106, 3558 та ще 10 місць): Launchpad готується заздалегідь, перший показ без ривка; Spotlight змінює розмір пружиною.
+   - `extensions/appmenu@ChathurangaBW.github.io/tahoeSpring.js` (новий файл): новий модуль пружинних кривих.
+   - Пружини Spotlight ще не перевірено на око.
+
+1307. 2026-12-30 — Гортання столів:
+   - `extensions/macw1y-tahoe@local/extension.js` (новий файл): папки, рядок меню, тло бічної панелі й Dock рухаються разом зі столом; нічого не зникає.
+   - Перевірено в окремій копії оболонки в обидва боки, зокрема з повноекранним вікном.
+
+1308. 2026-12-30 — Центр керування за оригіналом:
+   - `extensions/kiwi@kemma/apps/tahoeControlCenter.js` (рядки 29, 32, 34-40, 58, 226-228, 230, 233-234, 237, 241, 254-259, 263, 267 та ще 70 місць): сітка 63/12 пт, порядок плиток, підписи у два рядки, білі знаки на склі, кнопка виведення звуку; легке розмиття з м'якими краями за всією панеллю, як у macOS 27; яскравість монітора через DDC/CI; «Змінити елементи керування» вмикає правку в самій панелі (прибрати, повернути, змінити розмір, перемістити), розкладка зберігається; виправлено невидиму панель при ранньому відкритті та загострені капсули.
+   - `extensions/kiwi@kemma/icons/tahoe-airplay-audio-symbolic.svg` (новий файл): новий значок.
+   - `extensions/kiwi@kemma/apps/dockStacks.js` (рядок 551): прибрано властивість `vertical`, якої немає в GNOME 51.
+   - Перевірено в копії: відкриття, меню звуку, режим правки, збереження розкладки. Запис яскравості на монітор не перевірено.
+
+1309. 2026-12-30 — Стилі значків: типовий, темний, прозорий, тонований:
+   - `control-center/mac-icon-style.c` (новий файл): новий генератор: відділяє знак від плитки й малює стилі Tahoe для всіх встановлених програм (68 значків приблизно за 2 с).
+   - `bin/mac-tahoe-look` (новий файл): застосування стилю до теми значків і папок, довільний відтінок.
+   - `extensions/macw1y-tahoe@local/schemas/org.gnome.shell.extensions.macw1y-tahoe.gschema.xml` (новий файл): ключі `icon-style-mode` і `icon-tint`.
+   - У роботі: вибір відтінку у вікні Налаштувань ще не додано.
+
+1310. 2026-12-28 — 2026-12-30 — Решта файлів, змінених разом із записами вище:
+   - `macW1Y-*/gtk-3.0` (файлів: 22): теми GTK 3: колір акценту замість жорстко заданого, радіус вікон 14.
+   - `macW1Y-*/gtk-4.0` (файлів: 20): теми GTK 4: акцент, радіус вікон, виправлене посилання `macw1y-leftbar.css`, що вело в домашню теку автора.
+   - `macW1Y-*/gnome-shell` (файлів: 2): акцент у темі оболонки.
+   - `gtk-3.0`, `gtk-4.0`, `config/gtk-3.0`, `config/gtk-4.0` (файлів: 23): ті самі правки у вихідних стилях, повзунки в кольорі акценту.
+   - `config/macw1y-tokens.json`, `bin/mac-leftbar-wallpaper` (файлів: 2): радіус вікон 14.
+   - `bin/mac-ensure-extensions.sh`, `bin/mac-installer-gui`, `libexec/macw1y-uninstall`, `config/macw1y-manifest.json`, `dconf` (файлів: 6): нові розширення `macw1y-tahoe`, `macw1y-hot-corners`, `macw1y-traffic-lights` у встановленні, перевірці та видаленні.
+   - `extensions/*/mac_i18n_data`, `extensions/*/*/mac_i18n_data`, `extensions/*/*/*/mac_i18n_data` (файлів: 348): словники за мовами (58 файлів у кожному з шести розширень), додано російські рядки.
+   - `extensions/blur-my-shell@aunetx/components/mac_input_switcher_v11.js`, `extensions/blur-my-shell@aunetx/components/mac_menus_shared_v5.js`, `extensions/blur-my-shell@aunetx/styles`, `extensions/kiwi@kemma/apps/tahoeQuickSettings.js`, `extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/cc/tahoeControlCenter.js`, `extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/stylesheet.css` (файлів: 9): системний акцент за таблицею кольорів Apple.
+   - `extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro`, `extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro` (файлів: 2): сумісність аватара на екрані входу з GNOME 51.
+   - `extensions/kiwi@kemma/extension.js`, `extensions/kiwi@kemma/apps/tahoeSpring.js` (файлів: 2): підключення нових модулів Kiwi, пружинні криві.
+   - `extensions/eval-helper@mactheme/macAirPods.js`, `extensions/eval-helper@mactheme/macSetupWizard.js` (файлів: 2): сумісність із GNOME 51, акцент у майстрі налаштування.
+   - `extensions/desktop-widgets@r3nhick/widgets/music/widget.js` (файлів: 1): анімація порожнього стану грає двічі й зупиняється.
+   - `extensions/*/schemas` (файлів: 8): схеми налаштувань і їх зібрані копії.
+   - `gnome-control-center-overlay` (файлів: 22): копія сирців Налаштувань і розміри вікна для всіх мов.
+   - `control-center/mac_update_ui.c` (файлів: 1): текст оновлення російською.
+   - `icons/macW1Y-light` (файлів: 13): розміри курсорів, хрестик.
+   - `control-center/libmac_settings.so`, `libmac_settings`, `lib`, `bin/mac-diskutility`, `bin/mac-liquid-benchmark` (файлів: 12): бібліотеки й програми перезібрано під цю систему (код змінено лише в `libmac_settings`).
+   - `tests/test_kali_regressions.py` (файлів: 1): тест приведено у відповідність до нового `install.sh`.
+
+1311. 2026-12-31 — Звичайне кругле заокруглення Dock; стилі значків у всіх програмах:
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/glass.frag` (рядки 130-132, 134-141, 303-304, 347, 349-353, 460-466): кут Dock тепер точне коло, без «безперервного» радіуса; інші поверхні без змін.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/dockManager.js` (рядки 6, 297, 408-409, 480-482, 489, 491-497, 526-530, 533, 1285, 1344): радіус Dock 0,30 висоти панелі замість 0,33.
+   - `bin/mac-tahoe-look` (новий файл): стилізовані значки лежать окремим шаром над темою, тому діють на всіх розмірах у GTK 3, GTK 4 та оболонці; оновлення значків без тимчасового показу чужої теми.
+   - `control-center/mac_tahoe_panes.c` (новий файл): «Оформлення»: варіант стилю (авто, світлий, темний), повзунок і вибір будь-якого відтінку, кнопка «Колір теми».
+   - Чинним стає після виходу із сеансу і входу.
+
+1312. 2026-12-31 — Переклад: українська та російська в усій оболонці й Налаштуваннях:
+   - `control-center/mac_tahoe_uk.h` (новий файл): українські тексти всіх нових вкладок Налаштувань (понад 210 рядків); раніше українцям показувалась англійська.
+   - `control-center/mac_tahoe.c` (новий файл): вибір тексту за мовою: російська, українська, англійська.
+   - `extensions/kiwi@kemma/apps/mac_i18n_data/ru.json` (новий файл): 60 неперекладених рядків і 17 підписів, яких не було в жодному словнику (меню стосів Dock, редагування Центру керування); ті самі рядки додано в інші розширення.
+   - `extensions/kiwi@kemma/apps/mac_i18n_data/uk.json` (новий файл): 17 відсутніх підписів.
+   - `extensions/kiwi@kemma/apps/tahoeNotifications.js` (рядки 40, 135, 147, 221-222, 229-231, 346, 573-575, 735, 738-739, 741-742, 747, 753 та ще 30 місць): запасний підпис англійською, а не українською, для інших мов.
+   - `applications/launchpad.desktop` (рядки 6, 9): російська назва.
+   - `applications/org.gnome.Settings.desktop` (рядок 4): російська назва «Системные настройки».

@@ -1,3 +1,4 @@
+import {springTo, PANEL, LIST} from './tahoeSpring.js';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
@@ -2325,11 +2326,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
         this._searchPill.set_style(PILL_EXPANDED_STYLE);
         try { this._searchPill.remove_all_transitions(); } catch (_) {}
-        this._searchPill.ease({
-            width: DIALOG_WIDTH,
-            duration: 240,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
+        springTo(this._searchPill, {width: DIALOG_WIDTH}, PANEL);
 
 
         this._topRow.set_style('height: 54px; min-height: 54px;');
@@ -2359,18 +2356,12 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
 
         try { this._searchPill.remove_all_transitions(); } catch (_) {}
-        this._searchPill.ease({
-            width: COLLAPSED_PILL_WIDTH,
-            duration: 240,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
+        springTo(this._searchPill, {width: COLLAPSED_PILL_WIDTH}, PANEL);
 
 
         try { this._box.remove_all_transitions(); } catch (_) {}
-        this._box.ease({
+        springTo(this._box, {
             height: PILL_HEIGHT,
-            duration: 240,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 this._cancelSyncLoop();
                 this._isCollapsing = false;
@@ -2437,7 +2428,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     try { onComplete(); } catch (_) {}
                 }
             },
-        });
+        }, PANEL);
     }
 
     _cancelSyncLoop() {
@@ -2732,15 +2723,13 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         this._resultsWrapper.translation_y = 8;
 
         try { this._box.remove_all_transitions(); } catch (_) {}
-        this._box.ease({
+        springTo(this._box, {
             height: targetHeight,
-            duration: 240,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 this._lastGeometryKey = null;
                 this._syncGlass();
             },
-        });
+        }, PANEL);
 
         this._resultsWrapper.ease({
             opacity: 255,
@@ -3096,11 +3085,25 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             return GLib.SOURCE_REMOVE;
         };
 
-        try {
-            global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, startSpotlightReveal);
-        } catch (_) {
+        // The first frame loads the icons and can take longer than the whole
+        // movement: paint it unseen and start the clock afterwards
+        this._box.opacity = 1;
+        let framesLeft = 12;
+        let lastFrame = 0;
+        const updateId = global.stage.connect('before-update', () => {
+            const now = GLib.get_monotonic_time();
+            if (now - lastFrame < 5000)
+                return; // the other monitor's half of the same frame
+            const steady = lastFrame && now - lastFrame < 30000;
+            lastFrame = now;
+            if (!steady && --framesLeft > 0) {
+                this._box.queue_redraw();
+                return;
+            }
+            global.stage.disconnect(updateId);
             startSpotlightReveal();
-        }
+        });
+        this._box.queue_redraw();
     }
 
     close(immediate = false) {
@@ -3552,15 +3555,13 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     this._resultsWrapper.visible = false;
                 },
             });
-            this._box.ease({
+            springTo(this._box, {
                 height: EXP_PILL_HEIGHT,
-                duration: 240,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                 onComplete: () => {
                     this._lastGeometryKey = null;
                     this._syncGlass();
                 },
-            });
+            }, PANEL);
             return;
         }
 
@@ -4981,11 +4982,21 @@ export async function prewarmSpotlight() {
                     dlg.set_size(mon.width, mon.height);
                 }
                 dlg.reactive = false;
-                dlg.opacity = 0;
+                // Fully transparent actors are never painted, so their icons would
+                // still be loaded on the first real opening: 1 of 255 is unseen
+                dlg.opacity = 1;
+                dlg._box.opacity = 255;
+                dlg._box.set_position(mon.x + Math.round((mon.width - DIALOG_WIDTH) / 2),
+                    mon.y + Math.round(mon.height * 0.19));
+                dlg._box.set_size(DIALOG_WIDTH, 530);
+                dlg._backdrop.visible = false;
+                dlg._resultsWrapper.visible = true;
+                dlg._resultsWrapper.opacity = 255;
+                dlg._searchView.visible = false;
                 dlg.visible = true;
                 if (dlg._appsView) dlg._appsView.visible = true;
                 if (_isGlassAlive(dlg._glass)) {
-                    dlg._glass.opacity = 0;
+                    dlg._glass.opacity = 1;
                     dlg._glass.show();
                     if (mon) {
                         dlg._glass.set_position(mon.x, mon.y);
@@ -4995,12 +5006,16 @@ export async function prewarmSpotlight() {
                     dlg._applyGlassUniforms?.();
                 }
                 await new Promise(res => {
-                    GLib.timeout_add(GLib.PRIORITY_LOW, 32, () => {
+                    GLib.timeout_add(GLib.PRIORITY_LOW, 400, () => {
+                        dlg.opacity = 255;
+                        dlg.reactive = true;
                         if (!dlg._isOpen) {
+                            dlg._box.opacity = 0;
+                            // The app grid stays laid out inside the hidden window: hiding it
+                            // would drop its layout and stall the first opening
                             dlg.visible = false;
                             dlg.opacity = 255;
                             dlg.reactive = true;
-                            if (dlg._appsView) dlg._appsView.visible = false;
                             if (_isGlassAlive(dlg._glass)) {
                                 dlg._glass.opacity = 0;
                                 dlg._glass.hide();
@@ -5016,12 +5031,45 @@ export async function prewarmSpotlight() {
                 dlg.reactive = true;
             }
         }
+        if (!_rewarmThemeId)
+            scheduleRewarm();
         return true;
     } catch (_) {
         return false;
     }
 }
 globalThis._macPrewarmSpotlight = prewarmSpotlight;
+
+// Styles are dropped whenever the theme is reloaded, which also happens a few
+// seconds after login: warm up again then, while nobody uses the computer
+let _rewarmId = 0;
+let _rewarmThemeId = 0;
+export function scheduleRewarm(seconds = 6) {
+    if (!_rewarmThemeId) {
+        _rewarmThemeId = St.ThemeContext.get_for_stage(global.stage)
+            .connect('changed', () => scheduleRewarm());
+    }
+    if (_rewarmId)
+        GLib.source_remove(_rewarmId);
+    _rewarmId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, seconds, () => {
+        const idle = global.backend.get_core_idle_monitor().get_idletime() > 1500;
+        if (!idle || !_spotlightDialog || _spotlightDialog._isOpen || _spotlightDialog._isClosing ||
+            Main.overview.visible || Main.modalCount > 0)
+            return GLib.SOURCE_CONTINUE;
+        _rewarmId = 0;
+        _spotlightDialog._gpuPrewarmed = false;
+        prewarmSpotlight();
+        return GLib.SOURCE_REMOVE;
+    });
+}
+
+export function cancelRewarm() {
+    if (_rewarmId)
+        GLib.source_remove(_rewarmId);
+    if (_rewarmThemeId)
+        St.ThemeContext.get_for_stage(global.stage).disconnect(_rewarmThemeId);
+    _rewarmId = _rewarmThemeId = 0;
+}
 
 export function toggleSearchDialog(initialMode = 'search') {
     ensureSearchDialog();
@@ -5090,6 +5138,7 @@ export function closeSearchDialog(immediate = true) {
 }
 
 export function destroySearchDialog() {
+    cancelRewarm();
     if (_spotlightDialog) {
         try { _spotlightDialog.destroy(); } catch (_) {}
         _spotlightDialog = null;

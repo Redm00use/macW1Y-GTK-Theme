@@ -406,7 +406,7 @@ export function populateAirPodsMenu(button) {
         });
         outputIcon.set_child(icon(isPods ? 'airpods-color' : 'airpods-computer', 21));
         item.add_child(outputIcon);
-        const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const nameLabel = label(name);
         nameLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
         text.add_child(nameLabel);

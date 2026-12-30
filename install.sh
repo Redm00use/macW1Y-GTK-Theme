@@ -343,7 +343,7 @@ elif [ -z "$MAC_INSTALLER_CLI" ]; then
                 printf "\r  [%-24s] %3d%%  %s" "$(printf '%*s' "$fill" '' | tr ' ' '#')" "$pct" "$msg"
             }
             _dis_exts=("ubuntu-dock@ubuntu.com" "tiling-assistant@ubuntu.com" "dash-to-dock@micxgx.gmail.com" "snapd-prompting@canonical.com" "web-search-provider@ubuntu.com")
-            _ena_exts=("user-theme@gnome-shell-extensions.gcampax.github.com" "eval-helper@mactheme" "blur-my-shell@aunetx" "dash2dock-motion@unmade.space" "appmenu@ChathurangaBW.github.io" "kiwi@kemma" "desktop-widgets@r3nhick" "macw1y-touchpad-gestures@mactheme" "compiz-alike-magic-lamp-effect@hermes83.github.com" "cupertino-dock-lite@rinzler69-wastaken.github.com" "custom-command-toggle@storageb.github.com" "liquid-glass@thinkingcoding1231.gmail.com" "quick-settings-scroll@diskmth.fr" "Rounded_Corners@lennart-k" "volume-percentage-quick-settings@imdarktom" "wack-lockscreen-clock@rinzler69-wastaken.github.com" "wifi-hotspot-quick-settings@aryan10.github.io" "ding@rastersoft.com")
+            _ena_exts=("user-theme@gnome-shell-extensions.gcampax.github.com" "eval-helper@mactheme" "blur-my-shell@aunetx" "dash2dock-motion@unmade.space" "appmenu@ChathurangaBW.github.io" "kiwi@kemma" "desktop-widgets@r3nhick" "macw1y-touchpad-gestures@mactheme" "compiz-alike-magic-lamp-effect@hermes83.github.com" "cupertino-dock-lite@rinzler69-wastaken.github.com" "custom-command-toggle@storageb.github.com" "liquid-glass@thinkingcoding1231.gmail.com" "macw1y-traffic-lights@local" "macw1y-hot-corners@local" "macw1y-tahoe@local" "quick-settings-scroll@diskmth.fr" "Rounded_Corners@lennart-k" "volume-percentage-quick-settings@imdarktom" "wack-lockscreen-clock@rinzler69-wastaken.github.com" "wifi-hotspot-quick-settings@aryan10.github.io" "ding@rastersoft.com")
             _prep_tot=$(( ${#_dis_exts[@]} + ${#_ena_exts[@]} + 4 ))
             _prep_cur=0
             if command -v gnome-extensions >/dev/null 2>&1; then
@@ -1409,7 +1409,7 @@ install_themes() {
         sudo cp -f "$SCRIPT_DIR/bin/mac-icon-normalizer" /usr/local/bin/mac-icon-normalizer
         sudo chmod 755 /usr/local/bin/mac-icon-normalizer
     fi
-    for extra_bin in mac-fast-hash mac-theme-watch mac-lq-blick; do
+    for extra_bin in mac-fast-hash mac-theme-watch mac-lq-blick mac-tahoe-look; do
         if [ -f "$SCRIPT_DIR/bin/$extra_bin" ]; then
             sudo cp -f "$SCRIPT_DIR/bin/$extra_bin" "/usr/local/bin/$extra_bin"
             sudo chmod 755 "/usr/local/bin/$extra_bin"
@@ -1815,6 +1815,9 @@ install_extensions() {
         "eval-helper@mactheme"
         "blur-my-shell@aunetx"
         "liquid-glass@thinkingcoding1231.gmail.com"
+        "macw1y-traffic-lights@local"
+        "macw1y-hot-corners@local"
+        "macw1y-tahoe@local"
         "appmenu@ChathurangaBW.github.io"
         "kiwi@kemma"
         "desktop-widgets@r3nhick"
@@ -2699,21 +2702,35 @@ install_gdm_transition() {
 
     # 9. Preserve the user's real AccountsService avatar.
     # Do not install a project placeholder into the user's home or GDM.
-    if [ -f "$TARGET_HOME/.face" ]; then
-        sudo mkdir -p /var/lib/AccountsService/icons /var/lib/AccountsService/users
-        sudo cp "$TARGET_HOME/.face" "/var/lib/AccountsService/icons/$TARGET_USER"
-        sudo chmod 644 "/var/lib/AccountsService/icons/$TARGET_USER"
-        local AS_USER="/var/lib/AccountsService/users/$TARGET_USER"
-        if [ -f "$AS_USER" ]; then
-            if grep -q '^Icon=' "$AS_USER"; then
-                sudo sed -i "s|^Icon=.*|Icon=/var/lib/AccountsService/icons/$TARGET_USER|" "$AS_USER"
-            else
-                echo "Icon=/var/lib/AccountsService/icons/$TARGET_USER" | sudo tee -a "$AS_USER" >/dev/null
-            fi
-        else
-            printf '[User]\nSession=\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' "$TARGET_USER" | sudo tee "$AS_USER" >/dev/null
+    # A picture chosen in Settings lives only in AccountsService, ~/.face may be
+    # an older one: it is used only when the account has no picture at all.
+    # The users directory is readable by root alone, so every test goes through sudo.
+    local AS_USER="/var/lib/AccountsService/users/$TARGET_USER"
+    local AS_ICON="/var/lib/AccountsService/icons/$TARGET_USER"
+    local CURRENT_ICON
+    CURRENT_ICON="$(sudo sed -n 's/^Icon=//p' "$AS_USER" 2>/dev/null | head -1)"
+    if [ -n "$CURRENT_ICON" ] && sudo test -s "$CURRENT_ICON"; then
+        log_info "Keeping the current account picture"
+    else
+        local NEW_ICON=""
+        if sudo test -s "$AS_ICON"; then
+            NEW_ICON="$AS_ICON"
+        elif [ -s "$TARGET_HOME/.face" ]; then
+            sudo mkdir -p /var/lib/AccountsService/icons /var/lib/AccountsService/users
+            sudo cp "$TARGET_HOME/.face" "$AS_ICON"
+            sudo chmod 644 "$AS_ICON"
+            NEW_ICON="$AS_ICON"
         fi
-        sudo chmod 644 "$AS_USER" 2>/dev/null || true
+        if [ -n "$NEW_ICON" ]; then
+            if ! sudo test -f "$AS_USER"; then
+                printf '[User]\nSession=\nIcon=%s\nSystemAccount=false\n' "$NEW_ICON" | sudo tee "$AS_USER" >/dev/null
+                sudo chmod 600 "$AS_USER" 2>/dev/null || true
+            elif sudo grep -q '^Icon=' "$AS_USER"; then
+                sudo sed -i "s|^Icon=.*|Icon=$NEW_ICON|" "$AS_USER"
+            else
+                sudo sed -i "/^\[User\]/a Icon=$NEW_ICON" "$AS_USER"
+            fi
+        fi
     fi
 
     sudo mkdir -p /etc/dconf/db/gdm.d
@@ -3370,6 +3387,9 @@ EOF_CUR_THEME_UP
             "eval-helper@mactheme"
             "blur-my-shell@aunetx"
             "liquid-glass@thinkingcoding1231.gmail.com"
+            "macw1y-traffic-lights@local"
+            "macw1y-hot-corners@local"
+            "macw1y-tahoe@local"
             "appmenu@ChathurangaBW.github.io"
             "kiwi@kemma"
             "desktop-widgets@r3nhick"

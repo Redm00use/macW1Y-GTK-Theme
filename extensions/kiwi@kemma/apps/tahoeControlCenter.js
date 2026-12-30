@@ -26,17 +26,18 @@ import {getPanelInk, watchInk, notePanelRect} from './tahoeInk.js';
 import {resolveExtPath, resolveExtUri, resolveStylingFile} from './extPath.js';
 import { t, tf } from './mac_i18n.js';
 import {closeAllCenters} from './centerManager.js';
+import {dismissible} from './dismiss.js';
 
 const ACCENT_COLOR_MAP = {
-    'blue':   '#007aff',
+    'blue':   '#3579f7',
     'teal':   '#30b0c7',
-    'green':  '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red':    '#ff3b30',
-    'pink':   '#ff2d55',
-    'purple': '#af52de',
-    'slate':  '#8e8e93',
+    'green':  '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red':    '#ec5f5d',
+    'pink':   '#e45c9c',
+    'purple': '#9a54a3',
+    'slate':  '#8c8b8c',
     'brown':  '#a27447',
 };
 
@@ -54,7 +55,7 @@ function getSystemAccentColor() {
 
 
 
-let _ccStyling = { blur: 14, tint: 18 };
+let _ccStyling = { blur: 16, tint: 12 };
 let _ccStylingLoaded = false;
 let _ccStylingMonitor = null;
 
@@ -222,20 +223,22 @@ export async function ensureLgReady() {
     return _lgReady();
 }
 
-const PANEL_W = 320;
+// Measured on Tahoe: a grid of 63 pt cells 12 pt apart, its edge 18 pt from the
+// screen's and 12 pt below the menu bar
+const PANEL_W = 316;
 const PAD = 14;
-const COLGAP = 18;
+const COLGAP = 12;
 const COL_W = (PANEL_W - PAD * 2 - COLGAP) / 2;
 const GAP = 12;
-const PILL_H = 60;
-const CIRCLE = 62;
+const PILL_H = 63;
+const CIRCLE = 63;
 const MUSIC_H = PILL_H * 2 + GAP;
 const CARD_H = 63;
-const EDIT_H = 28;
+const EDIT_H = 24;
 
 const LG_SCHEMA = 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com';
 const SHADER_PADDING = 20;
-const GLASS_EXPAND = 2;
+const GLASS_EXPAND = 0;
 const CLIP_PADDING = 200;
 
 
@@ -248,17 +251,20 @@ const CIRCLE_ON = {c: [1, 1, 1], a: 0.35};
 
 
 const GLASS_GROUPS = [
-    {name: 'pill', radius: 40},
-    {name: 'disc', radius: 31},
-    {name: 'card', radius: 22},
+    // A light blur with soft edges under the whole panel, as in macOS 27
+    {name: 'backdrop', radius: 28},
+    // Half the height: anything above it turns the capsule into a lens
+    {name: 'pill', radius: PILL_H / 2},
+    {name: 'disc', radius: CIRCLE / 2},
+    {name: 'card', radius: 24},
     {name: 'music', radius: 30},
     {name: 'priv', radius: 18},
 
-    {name: 'edit', radius: 15},
-    {name: 'backdrop', radius: 28},
+    {name: 'edit', radius: EDIT_H / 2},
 ];
 export const BACKDROP_PAD = 60;
 export const BACKDROP_REGION = 60;
+const BACKDROP_BLUR = 14;
 export const BACKDROP_REGION_Y = 60;
 
 
@@ -279,7 +285,8 @@ function _gicons() {
 
 
 
-    const light = getPanelInk() !== 'light';
+    // The symbols are white on this glass whatever lies behind it, as the text is
+    const light = false;
     if (!_G || _G._light !== light) {
         const suf = light ? '-light' : '';
         _G = {
@@ -466,7 +473,7 @@ function _syncSubmenuStack(subStack, monitor, x, y, w, h, radius) {
         subStack.effect.setTintStrength(effTint);
         subStack.effect.setBrightness?.(1.03);
         subStack.effect.setContrast?.(1.02);
-        subStack.effect.setSaturation?.(1.04);
+        subStack.effect.setSaturation?.(1.45);
         subStack.effect.setGlassRegions([{
             x: rx,
             y: ry,
@@ -850,7 +857,7 @@ async function _attachSubmenuGlass(menu, owner = 'submenu') {
             Main.uiGroup.set_child_below_sibling(catcher, menu.actor);
             menu._clickCatcher = catcher;
 
-            subBd = _makeGlassStack(monitor, targetCornerR, 'submenu-backdrop', true, 0);
+            subBd = null; // no blurred halo around the submenu either
             if (subBd?.bgActor) {
                 Main.uiGroup.add_child(subBd.bgActor);
                 Main.uiGroup.set_child_below_sibling(subBd.bgActor, menu.actor);
@@ -1998,6 +2005,33 @@ function _setActive(widget, on) {
 
 
 
+// Names run over two lines, as in Tahoe; a label knows its lines only at a given width
+const PILL_TEXT_W = COL_W - 14 - 36 - 6 - 8;
+function _fitLines(label) {
+    try {
+        const text = label.clutter_text;
+        text.line_wrap = true;
+        text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        text.ellipsize = Pango.EllipsizeMode.NONE;
+        label.set_height(-1);
+        const line = text.get_preferred_height(-1)[1];
+        const all = text.get_preferred_height(PILL_TEXT_W)[1];
+        text.ellipsize = Pango.EllipsizeMode.END;
+        label.set_height(Math.ceil(Math.min(all, line * 2)));
+    } catch (_) {}
+}
+// Pango has no Cyrillic hyphenation, so the long titles carry their own breaks
+function _softHyphens(text) {
+    return text.replace('Фокусирование', 'Фокуси\u00adрование')
+        .replace('Зосередження', 'Зосере\u00adдження');
+}
+function _wrapLabel(label) {
+    label.set_width(PILL_TEXT_W);
+    label.connect('notify::text', () => _fitLines(label));
+    label.connect('style-changed', () => _fitLines(label));
+    _fitLines(label);
+}
+
 function _makePill(iconName, title, subtitle, expandTexts = true, withEndBtn = false) {
     const btn = new St.Button({
         style_class: 'tahoe-qs-pill',
@@ -2059,6 +2093,7 @@ function _makePill(iconName, title, subtitle, expandTexts = true, withEndBtn = f
 
         }
         texts.add_child(s);
+        _wrapLabel(s);
     }
     const spBot = new St.BoxLayout({y_expand: true});
     texts.add_child(spBot);
@@ -2167,6 +2202,75 @@ function _makeGlyph(iconName) {
 
 
 
+// Monitors without a backlight of their own take brightness over DDC/CI
+const _ddc = {bus: null, connector: '', value: -1, busy: false, next: -1, timer: 0};
+function _ddcRun(args, done) {
+    try {
+        const proc = Gio.Subprocess.new(['ddcutil', ...args],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        proc.communicate_utf8_async(null, null, (p, res) => {
+            let out = '';
+            try {
+                out = p.communicate_utf8_finish(res)[1] ?? '';
+            } catch (_) {}
+            done(out);
+        });
+    } catch (_) {
+        done('');
+    }
+}
+function _ddcPrimaryConnector() {
+    try {
+        return global.backend.get_monitor_manager().get_logical_monitors()
+            .find(l => l.get_number() === Main.layoutManager.primaryIndex)
+            .get_monitors()[0].get_connector();
+    } catch (_) {
+        return '';
+    }
+}
+function _ddcRead(done) {
+    const connector = _ddcPrimaryConnector();
+    const get = () => _ddcRun(['getvcp', '10', '--brief', '--bus', _ddc.bus], out => {
+        const m = out.match(/VCP 10 C (\d+) (\d+)/);
+        _ddc.value = m && Number(m[2]) > 0 ? Number(m[1]) / Number(m[2]) : -1;
+        _ddc.max = m ? Number(m[2]) : 100;
+        done(_ddc.value);
+    });
+    if (_ddc.bus && _ddc.connector === connector) {
+        get();
+        return;
+    }
+    _ddcRun(['detect', '--brief'], out => {
+        // The kernel calls HDMI-A-2 what Mutter calls HDMI-2
+        const found = out.split(/\n\s*\n/).find(b =>
+            b.match(/DRM connector:\s+card\d+-(\S+)/)?.[1].replace(/^HDMI-[AB]-/, 'HDMI-') === connector);
+        _ddc.bus = found?.match(/\/dev\/i2c-(\d+)/)?.[1] ?? null;
+        _ddc.connector = connector;
+        if (_ddc.bus)
+            get();
+        else
+            done(-1);
+    });
+}
+function _ddcWrite(value) {
+    _ddc.next = value;
+    if (_ddc.busy || !_ddc.bus)
+        return;
+    _ddc.busy = true;
+    const step = () => {
+        const v = _ddc.next;
+        _ddc.next = -1;
+        _ddc.value = v;
+        _ddcRun(['setvcp', '10', `${Math.round(v * _ddc.max)}`, '--bus', _ddc.bus, '--noverify'], () => {
+            if (_ddc.next >= 0)
+                step();
+            else
+                _ddc.busy = false;
+        });
+    };
+    step();
+}
+
 const TahoeSlider = GObject.registerClass({
     GTypeName: `TahoeSlider_${Date.now()}_${Math.floor(Math.random() * 100000)}`,
 }, class TahoeSlider extends Slider {
@@ -2261,9 +2365,9 @@ const TahoeSlider = GObject.registerClass({
             }
 
 
-            const barY = 5, barH = 5;
+            const barH = 4, barY = (h - barH) / 2;
             const r = barH / 2;
-            cr.setSourceRGBA(1.0, 1.0, 1.0, 0.20);
+            cr.setSourceRGBA(1.0, 1.0, 1.0, 0.30);
             this._rr(cr, 0, barY, w, barH, r);
             cr.fill();
 
@@ -2302,19 +2406,6 @@ const TahoeSlider = GObject.registerClass({
                 cr.fill();
             }
 
-
-            const dy = barY + barH + 3.5;
-            for (let i = 0; i <= n; i++) {
-                const dotX = dotXs[i];
-                const isActive = isOveramp || (stepIdx > 0 && i <= stepIdx && fillW > 0);
-                if (isActive) {
-                    cr.setSourceRGBA(colorR, colorG, colorB, 1.0);
-                } else {
-                    cr.setSourceRGBA(1.0, 1.0, 1.0, 0.20);
-                }
-                cr.arc(dotX, dy, 1.0, 0, Math.PI * 2);
-                cr.fill();
-            }
 
             cr.restore();
         } finally {
@@ -2367,7 +2458,6 @@ function _makeSliderCard(title, leftIcon, rightIcon, withEndBtn) {
         icon_size: 15,
         y_align: Clutter.ActorAlign.CENTER,
     });
-    li.translation_y = -2;
     row.add_child(li);
 
     const slider = new TahoeSlider(0);
@@ -2379,10 +2469,9 @@ function _makeSliderCard(title, leftIcon, rightIcon, withEndBtn) {
     const ri = new St.Icon({
         style_class: 'tahoe-osd-endicon-big tahoe-qs-endicon',
         icon_name: rightIcon,
-        icon_size: 20,
+        icon_size: 17,
         y_align: Clutter.ActorAlign.CENTER,
     });
-    ri.translation_y = -1;
     row.add_child(ri);
 
     outer.add_child(row);
@@ -2405,8 +2494,8 @@ function _buildPanel() {
     const panelH = Main.layoutManager.panelBox?.height ?? 32;
     const W = PANEL_W;
     const slideOffset = PANEL_W + 30;
-    const X = monitor.x + monitor.width - W - 12;
-    const Y = monitor.y + panelH + 10;
+    const X = monitor.x + monitor.width - W - 4;
+    const Y = monitor.y + panelH - 2;
 
     const overlay = new Clutter.Actor({
         name: 'tahoe-control-center-overlay',
@@ -2495,6 +2584,7 @@ function _buildPanel() {
     privRow.add_child(privPill.btn);
     privRow.add_child(new St.BoxLayout({x_expand: true}));
     box.add_child(privRow);
+    privPill.btn.bind_property('visible', privRow, 'visible', GObject.BindingFlags.SYNC_CREATE);
 
 
     const cols = new St.BoxLayout({style_class: 'tahoe-qs-cols'});
@@ -2643,8 +2733,8 @@ function _buildPanel() {
         style_class: 'tahoe-qs-music-art',
         x_expand: false,
         x_align: Clutter.ActorAlign.START,
-        width: 46,
-        height: 46,
+        width: 40,
+        height: 40,
         child: artIcon,
     });
     artWrap.add_child(art);
@@ -2726,8 +2816,6 @@ function _buildPanel() {
     } catch (_) {
 
     }
-    const darkRow = _makeSpacerRow(dark.btn, lock.btn);
-    rightCol.add_child(darkRow);
     _refreshDarkCircle(dark);
 
 
@@ -2814,12 +2902,14 @@ function _buildPanel() {
         _closePanel();
         _systemAction('screenshot');
     });
-    const leftRow = _makeSpacerRow(stagemanager.btn, shot.btn);
+    const stageRow = _makeSpacerRow(stagemanager.btn, lock.btn);
+    rightCol.add_child(stageRow);
+    const leftRow = _makeSpacerRow(dark.btn, shot.btn);
     leftRow.x_expand = false;
     leftRow.set_width(COL_W);
     rowd.add_child(leftRow);
 
-    const focus = _makePill('weather-clear-night-symbolic', t('focus', 'Зосередження'), t('off', 'Вимкнено'), false, false);
+    const focus = _makePill('weather-clear-night-symbolic', _softHyphens(t('focus', 'Зосередження')), t('off', 'Вимкнено'), false, false);
     if (_gicons().focus)
         focus.icon.gicon = _gicons().focus;
 
@@ -2841,6 +2931,7 @@ function _buildPanel() {
     focus.btn.set_width(COL_W);
     focus.btn.add_style_class_name('tahoe-qs-pill-focus');
     focus.box.set_width(COL_W - 22);
+    _wrapLabel(focus.title);
     rowd.add_child(focus.btn);
     _refreshFocus(focus);
 
@@ -2962,6 +3053,28 @@ function _buildPanel() {
 
         }
     }
+    if (!haveBrightness && GLib.find_program_in_path('ddcutil')) {
+        haveBrightness = true;
+        disp.slider.value = Math.max(0, _ddc.value);
+        disp.slider.connect('notify::value', () => {
+            if (!state.dispGuard)
+                _ddcWrite(disp.slider.value);
+        });
+        state.readBrightness = () => {
+            if (_ddc.busy)
+                return;
+            _ddcRead(v => {
+                if (disp.slider.is_finalized?.() || _ddc.busy)
+                    return;
+                disp.box.opacity = v < 0 ? 165 : 255;
+                disp.slider.reactive = v >= 0;
+                state.dispGuard = true;
+                disp.slider.value = Math.max(0, v);
+                state.dispGuard = false;
+            });
+        };
+        state.readBrightness();
+    }
     if (haveBrightness) {
         const stepBrightness = (delta) => {
             try {
@@ -3050,13 +3163,18 @@ function _buildPanel() {
             return Clutter.EVENT_STOP;
         });
     }
-    if (snd.iconR) {
-        snd.iconR.reactive = true;
-        snd.iconR.connect('button-press-event', () => {
-            stepVolume(0.05);
-            return Clutter.EVENT_STOP;
-        });
-    }
+    const outBtn = new St.Button({
+        style_class: 'tahoe-qs-output',
+        reactive: true,
+        can_focus: true,
+        y_align: Clutter.ActorAlign.CENTER,
+        accessible_name: t('sound', 'Звук'),
+        child: new St.Icon({style_class: 'tahoe-qs-output-icon', gicon: _fileGicon('tahoe-airplay-audio-symbolic.svg')}),
+    });
+    outBtn.connect('clicked', () => _openSoundSubmenu(snd.box, state));
+    snd.iconR.get_parent().replace_child(snd.iconR, outBtn);
+    snd.iconR.destroy();
+    snd.iconR = snd.icon = null;
     if (snd.endBtn) {
         snd.endBtn.connect('clicked', () => {
             _openSoundSubmenu(snd.box, state);
@@ -3098,7 +3216,10 @@ function _buildPanel() {
                                 desc = (port.human_name || port.port || '').toString().trim();
                         }
                     } catch (_) {}
-                    snd.label.text = desc || t('sound', 'Звук');
+                    // Tahoe names the output only in the menu; the glyphs tell which kind it is
+                    const icon = `${sink.get_icon_name?.() ?? ''} ${sink.get_port?.()?.port ?? ''} ${desc}`;
+                    state.onHeadphones = /head(phone|set)|bluez|bluetooth|airpods|buds/i.test(icon);
+                    outBtn[state.onHeadphones ? 'add_style_class_name' : 'remove_style_class_name']('tahoe-qs-on');
                 };
 
                 const syncVol = () => {
@@ -3106,6 +3227,7 @@ function _buildPanel() {
                         return;
                     try {
                         state.sndGuard = true;
+                        updateSinkTitle();
                         const max = control.get_vol_max_norm() || 65536;
                         const rawVal = sink.volume / max;
                         const isOveramp = (rawVal > 1.0001);
@@ -3115,7 +3237,8 @@ function _buildPanel() {
 
                         const iconLName = isMuted
                             ? 'audio-volume-muted-symbolic'
-                            : (isOveramp ? 'audio-volume-overamplified-symbolic' : 'audio-volume-low-symbolic');
+                            : (isOveramp ? 'audio-volume-overamplified-symbolic'
+                                : state.onHeadphones ? 'audio-headphones-symbolic' : 'audio-volume-high-symbolic');
                         const iconRName = isMuted
                             ? 'audio-volume-muted-symbolic'
                             : (isOveramp ? 'audio-volume-overamplified-symbolic' : 'audio-volume-high-symbolic');
@@ -3124,10 +3247,8 @@ function _buildPanel() {
                             snd.iconL.icon_name = iconLName;
                         if (snd.iconR)
                             snd.iconR.icon_name = iconRName;
-                        snd.icon.icon_name = iconRName;
                         if (snd.endIcon)
                             snd.endIcon.opacity = sink.is_muted ? 120 : 255;
-                        updateSinkTitle();
                     } finally {
                         state.sndGuard = false;
                     }
@@ -3178,13 +3299,7 @@ function _buildPanel() {
         label: t('edit_controls', 'Редагувати елементи керування'),
         height: EDIT_H,
     });
-    edit.connect('clicked', () => {
-        _closePanel();
-        try {
-            Shell.AppSystem.get_default()
-                .lookup_app('org.gnome.Settings.desktop')?.activate();
-        } catch (_) {   }
-    });
+    edit.connect('clicked', () => _setEditMode(!_editMode));
 
     const editRow = new St.BoxLayout({x_expand: true});
     const esp1 = new St.BoxLayout({x_expand: true});
@@ -3209,27 +3324,31 @@ function _buildPanel() {
     state.leftCol = leftCol;
     state.rightCol = rightCol;
     state.editRow = editRow;
+    state.edit = edit;
+    state.homes = {left: leftCol, right: rightCol, box, leftRow, stageRow, rowd};
     state.units = [
         {id: 'wifi', actor: wifi.btn, kind: 'pill', home: leftCol, wide: false},
         {id: 'bt', actor: btPill.btn, kind: 'pill', home: leftCol, wide: false},
         {id: 'air', actor: air.btn, kind: 'pill', home: leftCol, wide: false},
         {id: 'music', actor: music, kind: 'music', home: rightCol, wide: false},
-        {id: 'dark', actor: dark.btn, kind: 'circle', home: darkRow, wide: false},
-        {id: 'lock', actor: lock.btn, kind: 'circle', home: darkRow, wide: false},
-        {id: 'logout', actor: logout.btn, kind: 'circle', home: leftRow, wide: false},
+        {id: 'dark', actor: dark.btn, kind: 'circle', home: leftRow, wide: false},
+        {id: 'lock', actor: lock.btn, kind: 'circle', home: stageRow, wide: false},
+        {id: 'logout', actor: logout.btn, kind: 'circle', home: stageRow, wide: false},
         {id: 'shot', actor: shot.btn, kind: 'circle', home: leftRow, wide: false},
         {id: 'focus', actor: focus.btn, kind: 'pill', home: rowd, wide: false},
         {id: 'display', actor: disp.box, kind: 'card', home: box, wide: true},
         {id: 'sound', actor: snd.box, kind: 'card', home: box, wide: true},
-        {id: 'settings', actor: setg.btn, kind: 'pill', home: leftCol, wide: false},
+        {id: 'settings', actor: setg.btn, kind: 'pill', home: leftCol, wide: false, hidden: true},
     ];
     for (const u of state.units) {
         try {
             u.actor.connect('button-press-event', (_a, ev) => _editPress(u, ev));
         } catch (_) {   }
     }
+    _loadLayout(state);
 
     Main.layoutManager.uiGroup.add_child(overlay);
+    dismissible(overlay, () => _closePanel());
     try {
         Main.layoutManager.uiGroup.set_child_below_sibling(overlay, Main.layoutManager.panelBox);
     } catch (_) {
@@ -3260,19 +3379,6 @@ function _buildPanel() {
 
 
     const circleSurf = _surf;
-    const darkSurf = () => {
-        try {
-            const iface = _ifaceSettings();
-            const isDark = iface
-                ? iface.get_string('color-scheme') === 'prefer-dark'
-                : _isDark();
-            if (isDark)
-                return {c: [1, 1, 1], a: 0.35};
-        } catch (_) {
-
-        }
-        return _surf();
-    };
     const stageSurf = () => {
         try {
             if (_isStageManagerActive())
@@ -3288,7 +3394,7 @@ function _buildPanel() {
         {g: 'priv', actor: privPill.btn, colorFn: _surf},
         {g: 'disc', actor: focus.btn, colorFn: _surf},
         {g: 'edit', actor: edit, colorFn: _surf},
-        {g: 'disc', actor: dark.btn, colorFn: () => darkSurf()},
+        {g: 'disc', actor: dark.btn, colorFn: _surf},
         {g: 'disc', actor: lock.btn, colorFn: () => circleSurf(lock.btn)},
         {g: 'disc', actor: stagemanager.btn, colorFn: () => stageSurf()},
         {g: 'disc', actor: shot.btn, colorFn: () => circleSurf(shot.btn)},
@@ -3328,8 +3434,8 @@ function _buildPanel() {
         const qs = Main.panel.statusArea.quickSettings;
         const wifiToggle = qs?._network?.quickSettingsItems?.find(it => it.constructor?.name === 'NMWirelessToggle');
         if (wifiToggle) {
-            wifiToggle.connectObject('notify::checked', () => _refreshWifi(wifi), wifi);
-            wifiToggle.connectObject('notify::subtitle', () => _refreshWifi(wifi), wifi);
+            wifiToggle.connectObject('notify::checked', () => _refreshWifi(wifi), wifi.btn);
+            wifiToggle.connectObject('notify::subtitle', () => _refreshWifi(wifi), wifi.btn);
         }
     } catch (_) {}
 
@@ -3341,11 +3447,11 @@ function _buildPanel() {
         state.bt = btClient || new GnomeBluetooth.Client();
         const bsync = () => _refreshBt(btPill);
         if (btClient) {
-            try { btClient.connectObject('notify::active', bsync, btPill); } catch (_) {}
-            try { btClient.connectObject('devices-changed', bsync, btPill); } catch (_) {}
+            try { btClient.connectObject('notify::active', bsync, btPill.btn); } catch (_) {}
+            try { btClient.connectObject('devices-changed', bsync, btPill.btn); } catch (_) {}
         }
         if (btItem) {
-            try { btItem.connectObject('notify::checked', bsync, btPill); } catch (_) {}
+            try { btItem.connectObject('notify::checked', bsync, btPill.btn); } catch (_) {}
         }
         if (state.bt && typeof state.bt.connect === 'function') {
             try {
@@ -3579,9 +3685,9 @@ function _syncCapsuleRadii() {
         for (const s of p.glass.stacks) {
             try {
                 if (s.group === 'pill' && pillH > 0)
-                    s.effect.setCornerRadius(Math.round(pillH / 2));
+                    s.effect.setCornerRadius(pillH / 2);
                 else if (s.group === 'disc' && discH > 0)
-                    s.effect.setCornerRadius(Math.round(discH / 2));
+                    s.effect.setCornerRadius(discH / 2);
             } catch (_) {
 
             }
@@ -3659,7 +3765,9 @@ function _refreshWifi(wifi) {
             if (wifiToggle?.subtitle) {
                 name = wifiToggle.subtitle;
             } else {
-                const c = s?.get_primary_connection?.();
+                // The name of a cable connection doesn't belong under Wi-Fi
+                const c = s?.get_active_connections?.()?.find(
+                    a => a.get_connection_type?.() === '802-11-wireless');
                 const id = c?.get_id?.();
                 if (id) name = id;
                 else name = t('on', 'Увімкнено');
@@ -3946,6 +4054,8 @@ function _refreshFocus(focus) {
         const dnd = !s.get_boolean('show-banners');
         if (focus.subtitle)
             focus.subtitle.text = dnd ? t('on', 'Увімкнено') : t('off', 'Вимкнено');
+        if (focus.subtitle)
+            focus.subtitle.visible = dnd;
         _setActive(focus.btn, dnd);
 
         try {
@@ -3971,7 +4081,7 @@ function _refreshDarkCircle(dark) {
         try {
             const g = _gicons();
             if (g.theme)
-                dark.icon.gicon = (isDark && g.themeDark) ? g.themeDark : g.theme;
+                dark.icon.gicon = g.theme;
         } catch (_) {
 
         }
@@ -4159,14 +4269,14 @@ function _privacySync() {
         const act = [];
         if (camApp || camMon) {
             const vLabel = (camApp && camApp !== 'Camera')
-                ? `${t('video', 'Відео')} - ${camApp}`
-                : t('video', 'Відео');
+                ? `${t('video', 'Video')} - ${camApp}`
+                : t('video', 'Video');
             act.push({cls: 'tahoe-qs-priv-green', icon: 'camera-web-symbolic', label: vLabel});
         }
         if (mic) {
             const mLabel = (mic !== '__generic__' && mic !== 'Microphone')
-                ? `${t('microphone', 'Мікрофон')} - ${mic}`
-                : t('microphone', 'Мікрофон');
+                ? `${t('microphone', 'Microphone')} - ${mic}`
+                : t('microphone', 'Microphone');
             act.push({cls: 'tahoe-qs-priv-orange', icon: 'audio-input-microphone-symbolic', label: mLabel});
         }
         if (share)
@@ -4446,6 +4556,12 @@ function _mprisPlayers() {
     }
 }
 
+function _dimMusic(p, idle) {
+    p.mPrevIcon.opacity = p.mNextIcon.opacity = idle ? 90 : 255;
+    p.mPlayIcon.opacity = idle ? 165 : 255;
+    p.artIcon.visible = !idle;
+}
+
 function _mprisSync(state) {
     try {
         const p = _panel;
@@ -4453,6 +4569,7 @@ function _mprisSync(state) {
             return;
         const players = _mprisPlayers();
         if (!players.length) {
+            _dimMusic(p, true);
             p.mTitle.text = t('not_playing', 'Не відтворюється');
             p.mArtist.text = '';
             p.mArtist.visible = false;
@@ -4465,6 +4582,7 @@ function _mprisSync(state) {
             _setArt(p, '');
             return;
         }
+        _dimMusic(p, false);
         const bus = players[0];
         const proxy = Gio.DBusProxy.new_sync(Gio.DBus.session,
             Gio.DBusProxyFlags.NONE, null, bus,
@@ -4592,7 +4710,7 @@ export function _makeGlassStack(monitor, radius, name, pure = false, edgePx = 0)
     effect.setIsDock(false);
     effect.setMultiRegionMode(true);
     if (pure) {
-        effect.setBlurRadius(24.0);
+        effect.setBlurRadius(BACKDROP_BLUR);
     } else {
         if (!_ccStylingLoaded) _loadCCStyling();
         _ensureCCStylingMonitor();
@@ -4610,7 +4728,7 @@ export function _makeGlassStack(monitor, radius, name, pure = false, edgePx = 0)
         effect.setTintStrength(_ccStyling.tint / 100.0);
         effect.setBrightness(1.03);
         effect.setContrast(1.02);
-        effect.setSaturation(1.04);
+        effect.setSaturation(1.45);
     }
 
 
@@ -4633,6 +4751,7 @@ export function _makeGlassStack(monitor, radius, name, pure = false, edgePx = 0)
         } else {
             effect.setSurfaceLightEnabled(true);
             effect._setFloat('surface_light_enabled', 1.0);
+            effect._setFloat('rim_intensity', 1.1);
         }
     } catch (_) {
 
@@ -4935,6 +5054,8 @@ function _syncStack(s, monitor) {
         return;
     if (_panelOpening || _closing || (p.box && p.box.translation_x !== 0) || (p.box && p.box.scale_x !== 1.0))
         return;
+    // Callers may hold the monitor the panel was built on; the layout can change since
+    monitor = Main.layoutManager.primaryMonitor ?? monitor;
     const monitorX = monitor.x;
     const monitorY = monitor.y;
     const screenW = monitor.width;
@@ -5077,14 +5198,14 @@ function _syncStack(s, monitor) {
                 s.effect.setShapeType(0.0);
             else if (typeof s.effect._setFloat === 'function')
                 s.effect._setFloat('shape_type', 0.0);
-            s.effect.setCornerRadius(22);
+            s.effect.setCornerRadius(24);
         } else if (s.group === 'backdrop') {
             s.effect.setCornerRadius(28);
             try {
                 s.effect._setFloat('edge_smoothing', BACKDROP_PAD);
                 s.effect._setFloat('displacement_scale', 0);
                 s.effect._setFloat('surface_light_enabled', 0.0);
-                s.effect.setBlurRadius(24.0);
+                s.effect.setBlurRadius(BACKDROP_BLUR);
             } catch (_) {}
         }
     }
@@ -5367,13 +5488,17 @@ function _restorePanel(p) {
     _cachedPanel = null;
     _closing = false;
     _panelOpening = true;
+    // A panel built ahead and closed before its turn is still see-through
+    p.overlay.opacity = 255;
+    p.overlay.reactive = true;
+    _applyHidden(p.state);
 
     const monitor = Main.layoutManager.primaryMonitor;
     const panelH = Main.layoutManager.panelBox?.height ?? 32;
     const W = PANEL_W;
     const slideOffset = PANEL_W + 30;
-    const X = monitor.x + monitor.width - W - 12;
-    const Y = monitor.y + panelH + 10;
+    const X = monitor.x + monitor.width - W - 4;
+    const Y = monitor.y + panelH - 2;
 
     try {
         p.overlay.set_clip(monitor.x, monitor.y, monitor.width, monitor.height);
@@ -5503,9 +5628,11 @@ function _restorePanel(p) {
             startCCReveal();
         }
 
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 190, () => {
+        // after the opening, which takes 240 ms
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 420, () => {
             if (!_panel || _closing || _panel !== p)
                 return GLib.SOURCE_REMOVE;
+            try { p.state?.readBrightness?.(); } catch (_) {}
             try { _refreshPowerMode(p.mode || p.air); } catch (_) {}
             try { _refreshWifi(p.wifi); } catch (_) {}
             try { _refreshBt(p.bt); } catch (_) {}
@@ -5527,6 +5654,8 @@ function _restorePanel(p) {
 }
 
 function _closePanel(immediate = false) {
+    if (_editMode)
+        _setEditMode(false);
     _closeActiveSubmenu();
     if (!_panel || _closing)
         return;
@@ -5601,7 +5730,38 @@ export function closePanel(immediate = false) {
 }
 globalThis._tahoeQSClose = _closePanel;
 
+let _finishPrewarm = null;
+// A new theme drops the styles of the hidden panel, and the next opening would
+// work them all out in its first frame. They are renewed while nothing moves.
+let _rewarmId = 0;
+let _rewarmHooked = false;
+function _rewarmOnThemeChange() {
+    if (_rewarmHooked)
+        return;
+    _rewarmHooked = true;
+    St.ThemeContext.get_for_stage(global.stage).connect('changed', () => {
+        if (_rewarmId)
+            GLib.source_remove(_rewarmId);
+        _rewarmId = GLib.timeout_add(GLib.PRIORITY_LOW, 1200, () => {
+            _rewarmId = 0;
+            const p = _cachedPanel;
+            if (_panel || !p || p.overlay?.visible)
+                return GLib.SOURCE_REMOVE;
+            try {
+                p.overlay.opacity = 0;
+                for (const a of [p.overlay, p.panelBg, p.box])
+                    a.show();
+                for (const a of [p.box, p.panelBg, p.overlay])
+                    a.hide();
+                p.overlay.opacity = 255;
+            } catch (_) {}
+            return GLib.SOURCE_REMOVE;
+        });
+    });
+}
+
 export function ensurePrewarmed() {
+    _rewarmOnThemeChange();
     if (_panel || _cachedPanel) return;
     try {
         _buildPanel();
@@ -5609,12 +5769,17 @@ export function ensurePrewarmed() {
             const built = _panel;
             built.overlay.opacity = 0;
             built.overlay.reactive = false;
-            GLib.timeout_add(GLib.PRIORITY_LOW, 32, () => {
+            // Opening the panel before this has run finishes it at once
+            _finishPrewarm = () => {
+                _finishPrewarm = null;
                 if (_panel === built && !_closing) {
+                    _hidePanel(built);
                     built.overlay.opacity = 255;
                     built.overlay.reactive = true;
-                    _hidePanel(built);
                 }
+            };
+            GLib.timeout_add(GLib.PRIORITY_LOW, 32, () => {
+                _finishPrewarm?.();
                 return GLib.SOURCE_REMOVE;
             });
         }
@@ -5625,6 +5790,7 @@ export function ensurePrewarmed() {
 globalThis._tahoeCCEnsurePrewarmed = ensurePrewarmed;
 
 function _openPanel() {
+    _finishPrewarm?.();
     if (_activeSubmenu) {
         _closeActiveSubmenu();
     }
@@ -5714,6 +5880,101 @@ export function getQSOverlay() {
 
 
 
+// Which tiles are shown, and where, survives a restart
+const _layoutPath = () => GLib.build_filenamev(
+    [GLib.get_user_config_dir(), 'mac-styling', 'control-center-layout.json']);
+
+function _saveLayout() {
+    const st = _panel?.state;
+    if (!st?.homes)
+        return;
+    try {
+        const names = Object.entries(st.homes);
+        const out = {};
+        for (const u of st.units) {
+            const parent = u.actor.get_parent();
+            const home = names.find(([, a]) => a === parent)?.[0];
+            if (home) {
+                out[u.id] = {home, index: parent.get_children().indexOf(u.actor),
+                    wide: !!u.wide, hidden: !!u.hidden};
+            }
+        }
+        const path = _layoutPath();
+        GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
+        GLib.file_set_contents(path, JSON.stringify(out, null, 1));
+    } catch (e) {
+        console.warn('[tahoe-qs] layout not saved:', e);
+    }
+}
+
+function _loadLayout(st) {
+    try {
+        const path = _layoutPath();
+        if (GLib.file_test(path, GLib.FileTest.EXISTS)) {
+            const saved = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(path)[1]));
+            const units = st.units.filter(u => st.homes[saved[u.id]?.home])
+                .sort((a, b) => saved[a.id].index - saved[b.id].index);
+            for (const u of units)
+                u.actor.get_parent()?.remove_child(u.actor);
+            for (const u of units) {
+                const {home, index, wide, hidden} = saved[u.id];
+                const parent = st.homes[home];
+                parent.insert_child_at_index(u.actor, Math.min(index, parent.get_n_children()));
+                if (!!wide !== !!u.wide)
+                    u.actor.set_width(wide ? PANEL_W - PAD * 2 : u.kind === 'card' ? COL_W : -1);
+                Object.assign(u, {wide: !!wide, hidden: !!hidden, home: parent});
+            }
+        }
+    } catch (e) {
+        console.warn('[tahoe-qs] layout not read:', e);
+    }
+    _applyHidden(st);
+}
+
+function _applyHidden(st) {
+    for (const u of st.units) {
+        if (u.hidden)
+            u.actor.visible = false;
+    }
+}
+
+// The tiles taken off the panel, offered back under the "Done" button
+let _editGallery = null;
+function _syncGallery() {
+    _editGallery?.destroy();
+    _editGallery = null;
+    const p = _panel;
+    const off = p?.state.units.filter(u => u.hidden) ?? [];
+    if (!_editMode || !off.length)
+        return;
+    const names = new Map(_editCatalog().map(c => [c.id, c.title]));
+    names.set('logout', t('stage_manager', 'Stage Manager'));
+    const [ox, oy] = p.overlay.get_transformed_position();
+    const [bx] = p.box.get_transformed_position();
+    const [, ey] = p.state.edit.get_transformed_position();
+    const list = new St.BoxLayout({
+        style_class: 'tahoe-qs-gallery', orientation: Clutter.Orientation.VERTICAL, reactive: true, width: PANEL_W - PAD * 2,
+    });
+    for (const u of off) {
+        const row = new St.Button({
+            style_class: 'tahoe-qs-gallery-item', reactive: true, can_focus: true,
+            x_expand: true, label: `+  ${names.get(u.id) ?? u.id}`,
+        });
+        row.get_child?.()?.set?.({x_align: Clutter.ActorAlign.START});
+        row.connect('clicked', () => {
+            u.hidden = false;
+            u.actor.visible = true;
+            _saveLayout();
+            _syncCapsuleRadii();
+            _syncEditBadges();
+        });
+        list.add_child(row);
+    }
+    p.overlay.add_child(list);
+    list.set_position(Math.round(bx - ox + PAD), Math.round(ey - oy + EDIT_H + COLGAP));
+    _editGallery = list;
+}
+
 function _editCatalog() {
     const g = (() => { try { return _gicons(); } catch (_) { return {}; } })();
     return [
@@ -5756,6 +6017,7 @@ function _editResize(u) {
             u.actor.set_width(PANEL_W - PAD * 2);
             u.wide = true;
         }
+        _saveLayout();
         _syncCapsuleRadii();
         _syncEditBadges();
     } catch (e) {
@@ -5768,6 +6030,8 @@ function _editRemove(u) {
         return;
     try {
         u.actor.visible = false;
+        u.hidden = true;
+        _saveLayout();
     } catch (_) {   }
     _syncEditBadges();
 }
@@ -5832,6 +6096,8 @@ function _editPlaceAt(unit, mx, my) {
             }
         }
         a.visible = true;
+        unit.hidden = false;
+        _saveLayout();
         _syncCapsuleRadii();
         return true;
     } catch (e) {
@@ -5939,6 +6205,7 @@ function _syncEditBadges() {
         try { b.destroy(); } catch (_) {   }
     }
     _editBadges = [];
+    _syncGallery();
     if (!_editMode || !p)
         return;
     let ox = 0, oy = 0;
@@ -5967,7 +6234,7 @@ function _syncEditBadges() {
             rm.set_position(bx, by);
             if (_editResizable(u)) {
                 const rz = mk('⇄', () => { _editResize(u); });
-                rz.set_position(bx + u.actor.width + 4, by);
+                rz.set_position(bx + u.actor.width - 6, by + u.actor.height - 6);
                 rz.add_style_class_name('tahoe-qs-editbadge-resize');
             }
         } catch (_) {   }
@@ -5977,6 +6244,10 @@ function _syncEditBadges() {
 function _setEditMode(on) {
     const prev = _editMode;
     _editMode = !!on;
+    if (_panel?.state.edit) {
+        _panel.state.edit.label = _editMode
+            ? t('done', 'Готово') : t('edit_controls', 'Редагувати елементи керування');
+    }
     _syncEditBadges();
     if (_editMode) {
 
