@@ -2084,6 +2084,14 @@ apply_mac_extensions_gsettings() {
         fi
     done
 
+    # AirPods Native needs its own services; without them the built-in AirPods menu stays in use.
+    arg="airpods-native@local.fedora"
+    if [ -f "$TARGET_HOME/.config/systemd/user/airpods-native-observer.service" ] &&
+        [ -d "$TARGET_HOME/.local/share/gnome-shell/extensions/$arg" ]; then
+        enabled+=("$arg")
+        run_as_user gnome-extensions enable "$arg" 2>/dev/null || true
+    fi
+
     # Persist gsettings arrays directly so headless/pre-login VM installs apply on first graphical login
     local en_gvariant dis_gvariant
     en_gvariant=$(python3 -c 'import sys; print("[" + ", ".join(repr(x) for x in sys.argv[1:]) + "]")' "${enabled[@]}")
