@@ -392,8 +392,22 @@ export default class GestureImpl {
 
     _handleDragStart() {
         this._dragWindow = null;
+        this._dragGallery = null;
         this._stopDragTimeline();
         const [px, py] = global.get_pointer();
+
+        const gal = globalThis.__macWidgetGallery;
+        if (gal?.isOpen) {
+            const gb = gal.getDragBounds?.();
+            if (gb && px >= gb.x && px <= gb.x + gb.w && py >= gb.y && py <= gb.y + gb.h) {
+                if (gal.beginExternalDrag?.()) {
+                    this._dragGallery = gal;
+                    this._hideCursor();
+                    return;
+                }
+            }
+        }
+
         const activeWs = global.workspace_manager.get_active_workspace();
 
 
@@ -453,6 +467,10 @@ export default class GestureImpl {
     }
 
     _handleDragMove(dx, dy) {
+        if (this._dragGallery) {
+            this._dragGallery.moveExternalDrag?.(dx, dy);
+            return;
+        }
         if (this._dragWindow) {
             this._dragTargetX += dx;
             this._dragTargetY += dy;
@@ -470,6 +488,12 @@ export default class GestureImpl {
 
     _handleDragEnd() {
         this._stopDragTimeline();
+        if (this._dragGallery) {
+            this._dragGallery.endExternalDrag?.();
+            this._dragGallery = null;
+            this._showCursor();
+            return;
+        }
         if (this._dragWindow) {
             try {
                 const tx = Math.round(this._dragTargetX);

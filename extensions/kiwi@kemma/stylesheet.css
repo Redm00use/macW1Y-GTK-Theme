@@ -1303,14 +1303,40 @@ Gjs_apps_windowControls_WindowControlsIndicator.panel-button:focus {
 .tahoe-nc-head { spacing: 10px; }
 .tahoe-nc-clear {
     border-radius: 9999px;
-    padding: 4px 14px;
+    padding: 0;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     color: #ffffff;
-    background-color: rgba(255, 255, 255, 0.10);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background-color: transparent;
+    border: none;
 }
-.tahoe-qs-dark .tahoe-nc-clear { background-color: rgba(255, 255, 255, 0.14); }
+.tahoe-qs-dark .tahoe-nc-clear { background-color: transparent; }
+
+/* Global Tahoe Headerbar Glass Buttons */
+.mac-tahoe-hb-btn {
+    background-color: transparent;
+    border: none;
+    border-radius: 9999px;
+    padding: 0;
+    color: #ffffff;
+    box-shadow: none;
+}
+.mac-tahoe-hb-btn:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+.mac-tahoe-hb-pill {
+    background-color: transparent;
+    border: none;
+    border-radius: 9999px;
+    padding: 0 18px;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: none;
+}
+.mac-tahoe-hb-pill:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
 .tahoe-nc-title-big {
     font-family: "Default Display";
     font-size: 1.35em;

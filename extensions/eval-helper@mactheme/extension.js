@@ -34,12 +34,64 @@ try {
     Blur = (await import('gi://Blur')).default;
 } catch (_) {}
 
-const EvalIface = `
-<node>
-  <interface name="org.gnome.Shell.Extensions.EvalHelper">
+// Running arbitrary code over D-Bus is for development only. Every process of the user can
+// reach the session bus, so the switch is a file that only root can create:
+//   sudo touch /etc/macw1y-eval-debug   (then log out and in again)
+const EVAL_DEBUG_FILE = '/etc/macw1y-eval-debug';
+const EvalMethodXml = `
     <method name="Eval">
       <arg type="s" direction="in" name="code"/>
       <arg type="s" direction="out" name="result"/>
+    </method>`;
+
+function isEvalDebugEnabled() {
+    try {
+        const info = Gio.File.new_for_path(EVAL_DEBUG_FILE).query_info(
+            'standard::type,unix::uid', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        return info.get_file_type() === Gio.FileType.REGULAR &&
+            info.get_attribute_uint32('unix::uid') === 0;
+    } catch (_) {
+        return false;
+    }
+}
+
+const GRAPHICS_PROFILES = ['high', 'balanced', 'performance', 'eco'];
+
+const EvalIface = `
+<node>
+  <interface name="org.gnome.Shell.Extensions.EvalHelper">
+    <method name="ToggleLaunchpad">
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="ToggleClipboard">
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetPureBlurMode">
+      <arg type="b" direction="in" name="enabled"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetGraphicsProfile">
+      <arg type="s" direction="in" name="profile"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetLocale">
+      <arg type="s" direction="in" name="code"/>
+      <arg type="s" direction="in" name="posix"/>
+      <arg type="s" direction="in" name="language"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetKioskMode">
+      <arg type="b" direction="in" name="enabled"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="GetActiveExtensions">
+      <arg type="s" direction="out" name="uuids"/>
+    </method>
+    <method name="ClearAnimationCache">
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="StopSetupWizard">
+      <arg type="b" direction="out" name="success"/>
     </method>
     <method name="ShowEmptyTrashDialog">
       <arg type="b" direction="out" name="success"/>
@@ -101,9 +153,9 @@ function getSystemAccentColor() {
     try {
         const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         const name = settings.get_string('accent-color');
-        return ACCENT_COLOR_MAP[name] || '#ff6a00';
+        return ACCENT_COLOR_MAP[name] || ACCENT_COLOR_MAP['blue'];
     } catch (_) {
-        return '#ff6a00';
+        return ACCENT_COLOR_MAP['blue'];
     }
 }
 
@@ -641,9 +693,18 @@ export default class EvalHelper extends Extension {
                 try { globalThis._macEvalHelperDbusImpl.unexport(); } catch (_) {}
                 globalThis._macEvalHelperDbusImpl = null;
             }
-            const nodeInfo = Gio.DBusNodeInfo.new_for_xml(EvalIface);
+            const evalDebug = isEvalDebugEnabled();
+            if (evalDebug)
+                console.warn(`[EvalHelper] ${EVAL_DEBUG_FILE} exists: any process of this user can run code in GNOME Shell`);
+            const nodeInfo = Gio.DBusNodeInfo.new_for_xml(evalDebug
+                ? EvalIface.replace('EvalHelper">', `EvalHelper">${EvalMethodXml}`)
+                : EvalIface);
             this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(nodeInfo.interfaces[0], {
                 EvalAsync: async (params, invocation) => {
+                    if (!evalDebug) {
+                        invocation.return_dbus_error('org.gnome.Shell.Extensions.EvalHelper.Disabled', 'Eval is disabled');
+                        return;
+                    }
                     const [code] = params;
                     let out = 'null';
                     try {
@@ -655,6 +716,109 @@ export default class EvalHelper extends Extension {
                         out = `ERROR: ${e?.name}: ${e?.message}\n${e?.stack || e}`;
                     }
                     invocation.return_value(new GLib.Variant('(s)', [out]));
+                },
+                ToggleLaunchpad: () => {
+                    try {
+                        const now = Date.now();
+                        if (globalThis._lastLaunchpadToggle && now - globalThis._lastLaunchpadToggle < 300)
+                            return true;
+                        globalThis._lastLaunchpadToggle = now;
+                        if (typeof globalThis.toggleMacApplications === 'function') {
+                            globalThis.toggleMacApplications();
+                            return true;
+                        }
+                        import(`file://${GLib.get_home_dir()}/.local/share/gnome-shell/extensions/appmenu@ChathurangaBW.github.io/applications_menu.js`)
+                            .then(mod => mod.toggleApplicationsDialog())
+                            .catch(() => {
+                                if (Main.overview.visible) Main.overview.hide();
+                                else Main.overview.showApps();
+                            });
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] ToggleLaunchpad error: ${e}`);
+                        return false;
+                    }
+                },
+                ToggleClipboard: () => {
+                    try {
+                        if (typeof globalThis.toggleMacClipboard !== 'function') return false;
+                        globalThis.toggleMacClipboard();
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] ToggleClipboard error: ${e}`);
+                        return false;
+                    }
+                },
+                SetPureBlurMode: (enabled) => {
+                    globalThis._macPureBlurMode = enabled;
+                    return true;
+                },
+                SetGraphicsProfile: (profile) => {
+                    if (!GRAPHICS_PROFILES.includes(profile)) return false;
+                    globalThis._macGraphicsProfile = profile;
+                    return true;
+                },
+                SetLocale: (code, posix, language) => {
+                    if (!/^[A-Za-z]{2,3}([_-][A-Za-z]{2,4})?$/.test(code) ||
+                        !/^[A-Za-z]{2,3}(_[A-Za-z]{2,4})?(\.[A-Za-z0-9-]+)?(@[a-z]+)?$/.test(posix) ||
+                        !/^[A-Za-z_@.:-]{2,80}$/.test(language))
+                        return false;
+                    GLib.setenv('LANG', posix, true);
+                    GLib.setenv('LANGUAGE', language, true);
+                    GLib.setenv('LC_MESSAGES', posix, true);
+                    try {
+                        const Gettext = imports.gettext;
+                        Gettext.setlocale(Gettext.LocaleCategory.ALL, posix);
+                    } catch (_) {}
+                    globalThis._macModpackLocale = code;
+                    try { Main.panel?.statusArea?.dateMenu?._clock?.notify?.('clock'); } catch (_) {}
+                    for (const name of ['_macMenuBarController', '_macAppMenuExtension', '_macDesktopWidgetsController']) {
+                        try { globalThis[name]?.updateLocale?.(code); } catch (_) {}
+                    }
+                    return true;
+                },
+                SetKioskMode: (enabled) => {
+                    try {
+                        if (!enabled) {
+                            Main.panel?.show();
+                            return true;
+                        }
+                        Main.panel?.hide();
+                        Main.overview?.hide();
+                        for (const w of global.display.get_tab_list(Meta.TabList.NORMAL, null)) {
+                            if (w.get_window_type() === Meta.WindowType.NORMAL) w.minimize();
+                        }
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] SetKioskMode error: ${e}`);
+                        return false;
+                    }
+                },
+                GetActiveExtensions: () => {
+                    try {
+                        return [...Main.extensionManager._extensions.values()]
+                            .filter(e => e.state === 1).map(e => e.uuid).join('\n');
+                    } catch (_) {
+                        return '';
+                    }
+                },
+                ClearAnimationCache: () => {
+                    try {
+                        MacAnimationCache.clear();
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] ClearAnimationCache error: ${e}`);
+                        return false;
+                    }
+                },
+                StopSetupWizard: () => {
+                    try {
+                        MacSetupWizard.stopSetupWizard();
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] StopSetupWizard error: ${e}`);
+                        return false;
+                    }
                 },
                 ShowEmptyTrashDialog: () => {
                     try {
@@ -981,13 +1145,22 @@ export default class EvalHelper extends Extension {
                         if (p && p !== this._lastHandledScreencastPath && !Main.screenshotUI._macScreencastFailed) {
                             this._lastHandledScreencastPath = p;
                             const ctrl = MacScreenshotUI.getMacScreenshotController();
-                            if (ctrl && ctrl._state?.floating_thumbnail)
-                                ctrl._showFloatingThumbnail(p);
                             const audioPath = ctrl ? ctrl.takeAudioSidecarPath() : null;
-                            const cmd = audioPath
-                                ? `/usr/local/bin/mac-screenshot-process --file ${GLib.shell_quote(p)} --audio-file ${GLib.shell_quote(audioPath)}`
-                                : `/usr/local/bin/mac-screenshot-process --file ${GLib.shell_quote(p)}`;
-                            GLib.spawn_command_line_async(cmd);
+                            const argv = ['/usr/local/bin/mac-screenshot-process', '--file', p];
+                            if (audioPath) argv.push('--audio-file', audioPath);
+                            const proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+                            proc.wait_async(null, () => {
+                                try {
+                                    if (ctrl && ctrl._state?.floating_thumbnail) {
+                                        let finalPath = p;
+                                        if (!GLib.file_test(finalPath, GLib.FileTest.EXISTS)) {
+                                            const stem = p.replace(/\.[^.]+$/, '');
+                                            finalPath = ['.mp4', '.mkv', '.webm'].map(e => stem + e).find(c => GLib.file_test(c, GLib.FileTest.EXISTS)) || p;
+                                        }
+                                        ctrl._showFloatingThumbnail(finalPath);
+                                    }
+                                } catch (_) {}
+                            });
                         }
                     } catch (_) {}
                 });
@@ -1563,7 +1736,7 @@ export default class EvalHelper extends Extension {
                     iconSize: 67,
                     padding: 5,
                     spacing: 7,
-                    radius: 26,
+                    radius: 34,
                     blur: 20,
                     tint: 15,
                     shadow: 25,
@@ -4576,7 +4749,7 @@ void main() {
                 if (!this._ifaceSettings)
                     this._ifaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
                 const accentKey = this._ifaceSettings.get_string('accent-color') || 'orange';
-                const hexColor = ACCENT_COLOR_MAP[accentKey] || '#ff6a00';
+                const hexColor = ACCENT_COLOR_MAP[accentKey] || ACCENT_COLOR_MAP['blue'];
                 if (Main.layoutManager?.uiGroup) {
                     Main.layoutManager.uiGroup.set_style(`-st-accent-color: ${hexColor}; -st-accent-fg-color: #ffffff;`);
                 }
@@ -5049,7 +5222,7 @@ void main() {
                         }
 
                         try {
-                            GLib.spawn_command_line_async('env MACW1Y_FORCE_STARTUP_SOUND=1 /usr/local/bin/mac-login-sound');
+                            GLib.spawn_command_line_async('/usr/local/bin/mac-login-sound');
                         } catch (_) {}
 
                         if (lm._systemBackground) {
@@ -5244,19 +5417,29 @@ void main() {
         } catch (_) {}
 
 
-        this._gcIntervalId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 20, () => {
-            // A collection stops the shell for tens of ms: only do it while the user
-            // is away from the mouse and keyboard, so it is not due during an animation
+        // A collection stops the shell for 25 to 80 ms. The engine starts one when enough
+        // has piled up, which is mostly during an animation. So it is done in advance, in
+        // the first quiet moment after the user did something, and never over a video.
+        this._gcIntervalId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 2, () => {
             try {
-                const idleMs = global.backend.get_core_idle_monitor().get_idletime();
                 const now = GLib.get_monotonic_time();
-                if (idleMs > 5000 && now - (this._lastGcAt ?? 0) > 120000000) {
-                    this._lastGcAt = now;
-                    imports.system.gc();
-                }
+                const idleUs = global.backend.get_core_idle_monitor().get_idletime() * 1000;
+                const last = this._lastGcAt ?? 0;
+                if (idleUs < 1200000 || now - last < 40000000 || now - idleUs < last)
+                    return GLib.SOURCE_CONTINUE;
+                if (Main.overview.animationInProgress || this._gcSession?.InhibitedActions & 8 ||
+                    Main.layoutManager.monitors.some(m => m.inFullscreen))
+                    return GLib.SOURCE_CONTINUE;
+                this._lastGcAt = now;
+                imports.system.gc();
             } catch (_) {}
             return GLib.SOURCE_CONTINUE;
         });
+        try {
+            this._gcSession = new Gio.DBusProxy.makeProxyWrapper(
+                '<node><interface name="org.gnome.SessionManager"><property name="InhibitedActions" type="u" access="read"/></interface></node>')(
+                Gio.DBus.session, 'org.gnome.SessionManager', '/org/gnome/SessionManager', () => {});
+        } catch (_) {}
 
 
 
@@ -6475,6 +6658,7 @@ void main() {
         if (this._gcIntervalId) {
             GLib.source_remove(this._gcIntervalId);
             this._gcIntervalId = null;
+            this._gcSession = null;
         }
 
         if (this._favChangedId) {
@@ -7221,7 +7405,7 @@ void main() {
                 try {
                     if (ent.bgActor) {
                         const dark = isDarkTheme();
-                        const alpha = Math.max(0, Math.min(1, lbTint / 100.0)).toFixed(2);
+                        const alpha = lbAlpha(dark);
                         ent.bgActor.set_style(dark
                             ? `background-color: rgba(24, 24, 28, ${alpha}); border-radius: 21px 0 0 21px;`
                             : `background-color: rgba(245, 245, 248, ${alpha}); border-radius: 21px 0 0 21px;`);
@@ -7229,6 +7413,12 @@ void main() {
                 } catch (_) {}
             };
 
+            const SETTINGS_SIDEBAR = 260;
+            // Dark material stays dark over a white page too, or white labels are lost
+            const lbAlpha = dark => {
+                const t = Math.max(0, Math.min(1, lbTint / 100.0));
+                return (dark && t > 0 ? 1 - (1 - t) * 0.45 : t).toFixed(2);
+            };
             const getSidebarWidth = (win, w) => {
                 const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
                 const wmCls = (win.get_wm_class?.() || '').toLowerCase();
@@ -7237,9 +7427,9 @@ void main() {
                     appId.includes('chrome') || wmCls.includes('chrome') ||
                     appId.includes('code') || wmCls.includes('code'))
                     return 0;
-                // System Settings paints its sidebar itself
-                if (appId.includes('settings') || wmCls.includes('gnome-control-center'))
-                    return 0;
+                // Wider than the sidebar (227 or so, by language): the rest lies under the opaque content
+                if (appId.includes('settings') || wmCls.includes('gnome-control-center') || wmCls === 'org.gnome.settings')
+                    return SETTINGS_SIDEBAR;
                 if (appId.includes('nautilus') || wmCls.includes('nautilus'))
                     return Math.max(215, Math.min(260, Math.round(w * 0.23)));
                 if (appId.includes('resources') || wmCls.includes('resources'))
@@ -7583,7 +7773,7 @@ void main() {
                             reactive: false,
                         });
                         const dark = isDarkTheme();
-                        const alpha = Math.max(0, Math.min(1, lbTint / 100.0)).toFixed(2);
+                        const alpha = lbAlpha(dark);
                         ovBg.set_style(dark
                             ? `background-color: rgba(24, 24, 28, ${alpha}); border-radius: 21px 0 0 21px;`
                             : `background-color: rgba(245, 245, 248, ${alpha}); border-radius: 21px 0 0 21px;`);

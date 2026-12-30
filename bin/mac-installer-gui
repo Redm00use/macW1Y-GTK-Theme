@@ -31,8 +31,10 @@ VERSION_FILE = os.path.join(SCRIPT_DIR, "version")
 SESSION_LOG_FILE = os.environ.get("MACW1Y_LOG_FILE")
 if not SESSION_LOG_FILE:
     _ts = time.strftime("%Y-%m-%d_%H-%M-%S")
-    _cand = os.path.join(SCRIPT_DIR, f"log_{_ts}.txt")
+    _log_dir = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "macw1y")
     try:
+        os.makedirs(_log_dir, exist_ok=True)
+        _cand = os.path.join(_log_dir, f"log_{_ts}.txt")
         with open(_cand, "a", encoding="utf-8"):
             pass
         SESSION_LOG_FILE = _cand
@@ -289,7 +291,7 @@ def get_package_version():
                             return v
             except Exception:
                 pass
-    return "0.11"
+    return "0.12"
 
 def get_installed_version():
     candidates = [
@@ -357,10 +359,10 @@ class KioskGuard:
         self.saved_switch_windows = None
         self.active = False
 
-    def eval_shell(self, js_code):
+    def set_kiosk_mode(self, enabled):
         cmd = ["gdbus", "call", "--session", "--dest", "org.gnome.Shell",
                "--object-path", "/org/gnome/Shell/Extensions/EvalHelper",
-               "--method", "org.gnome.Shell.Extensions.EvalHelper.Eval", js_code]
+               "--method", "org.gnome.Shell.Extensions.EvalHelper.SetKioskMode", "true" if enabled else "false"]
         try:
             res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
             return res.returncode == 0
@@ -392,24 +394,7 @@ class KioskGuard:
         except Exception:
             pass
 
-        js = """(() => {
-            if (typeof Main !== 'undefined' && Main.panel) {
-                Main.panel.hide();
-            }
-            if (typeof Main !== 'undefined' && Main.overview) {
-                Main.overview.hide();
-            }
-            try {
-                let wins = global.display.get_tab_list(0, null);
-                for (let w of wins) {
-                    if (w.get_window_type() === 0) {
-                        w.minimize();
-                    }
-                }
-            } catch (_) {}
-            return true;
-        })()"""
-        self.eval_shell(js)
+        self.set_kiosk_mode(True)
 
     def leave(self):
         if not self.active:
@@ -428,13 +413,7 @@ class KioskGuard:
         except Exception:
             pass
 
-        js = """(() => {
-            if (typeof Main !== 'undefined' && Main.panel) {
-                Main.panel.show();
-            }
-            return true;
-        })()"""
-        self.eval_shell(js)
+        self.set_kiosk_mode(False)
 
 kiosk_guard = KioskGuard()
 atexit.register(kiosk_guard.leave)

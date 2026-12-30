@@ -186,8 +186,7 @@ def apply_profile(profile_key):
         
     # 3. Inform GNOME Shell via EvalHelper
     try:
-        eval_code = f"globalThis._macGraphicsProfile = '{profile_key}'; 'ok';"
-        run_cmd(f"gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.Eval \"{eval_code}\"")
+        run_cmd(f"gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.SetGraphicsProfile {profile_key}")
     except Exception:
         pass
 
@@ -220,10 +219,10 @@ def get_version():
         if os.path.isfile(c):
             try:
                 with open(c, "r", encoding="utf-8") as f:
-                    return json.load(f).get("version", "0.11")
+                    return json.load(f).get("version", "0.12")
             except Exception:
                 pass
-    return "0.11"
+    return "0.12"
 
 def print_status():
     cfg = load_config()

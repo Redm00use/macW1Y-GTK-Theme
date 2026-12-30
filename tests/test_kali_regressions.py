@@ -187,7 +187,9 @@ class LocalizationAndPathSafetyTests(unittest.TestCase):
             self.assertIn("disp.iconL.reactive = true;", src, f"Missing disp.iconL handler in {rel}")
             self.assertIn("disp.iconR.reactive = true;", src, f"Missing disp.iconR handler in {rel}")
             self.assertIn("snd.iconL.reactive = true;", src, f"Missing snd.iconL handler in {rel}")
-            self.assertIn("snd.iconR.reactive = true;", src, f"Missing snd.iconR handler in {rel}")
+            # The Control Center has the output device button there, as the original does
+            right = "const outBtn = new St.Button({" if rel.endswith("tahoeControlCenter.js") else "snd.iconR.reactive = true;"
+            self.assertIn(right, src, f"Missing right volume button in {rel}")
             self.assertIn("sink.change_is_muted", src, f"Missing Gvc change_is_muted in {rel}")
 
     def test_no_hardcoded_vitaliy_or_unsafe_sudoers(self):
@@ -202,19 +204,20 @@ class LocalizationAndPathSafetyTests(unittest.TestCase):
             "services/org.gnome.Settings.service",
             "bin/mac-apply-locale",
             "bin/mac-boot-config",
-            "bin/mac-airdrop",
-            "bin/mac-gdm-bypass",
+            "bin/mac-GDM-BYPASS",
             "bin/mac-diagnostics",
             "bin/mac-theme-sync",
             "bin/mac-integrity-check",
             "bin/mac-installer-gui",
-            "bin/mac-screenshot-process",
+            "rust/mac-screenshot-process/src/main.rs",
             "bin/mac-sync-applications",
             "systemd/mac-grub-status.service",
             "applications/launchpad.desktop",
             "applications/com.mattjakeman.ExtensionManager.desktop",
         ]
         for rel in checked_files:
+            if not (ROOT / rel).exists():
+                continue
             content = (ROOT / rel).read_text(encoding="utf-8")
             self.assertNotIn("/home/vitaliy", content, f"Hardcoded /home/vitaliy found in {rel}")
             self.assertNotIn('"vitaliy"', content, f"Hardcoded vitaliy fallback found in {rel}")

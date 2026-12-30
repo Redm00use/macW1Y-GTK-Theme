@@ -4,9 +4,14 @@
 #include <string.h>
 #include <dlfcn.h>
 #include <math.h>
+#include <unistd.h>
+#include "mac_tahoe_switch.h"
+#include "mac_tahoe_slider.h"
+#include "mac_i18n.h"
 #include <gtk/gtk.h>
 #include <gsk/gsk.h>
 #include <graphene.h>
+#include <gio/gio.h>
 
 
 
@@ -606,6 +611,318 @@ static void on_wc_motion_leave(GtkEventControllerMotion *ctrl, gpointer user_dat
     }
 }
 
+typedef enum {
+    TILE_ICON_LEFT = 0,
+    TILE_ICON_RIGHT,
+    TILE_ICON_FILL,
+    TILE_ICON_FULLSCREEN,
+    TILE_ICON_MONITOR
+} MacTileIconKind;
+
+typedef struct {
+    GtkWidget *max_btn;
+    GtkWidget *popover;
+    guint show_timer;
+    guint hide_timer;
+    gboolean pointer_in_btn;
+    gboolean pointer_in_pop;
+} MacSequoiaTileData;
+
+static void free_sequoia_tile_data(gpointer data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)data;
+    if (!td) return;
+    if (td->show_timer) g_source_remove(td->show_timer);
+    if (td->hide_timer) g_source_remove(td->hide_timer);
+    g_free(td);
+}
+
+static void draw_tile_icon(GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer user_data) {
+    MacTileIconKind kind = (MacTileIconKind)GPOINTER_TO_INT(user_data);
+    GdkRGBA fg;
+    gtk_widget_get_color(GTK_WIDGET(area), &fg);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
+
+    double pad_x = 1.5, pad_y = 2.5;
+    double rw = w - pad_x * 2.0;
+    double rh = h - pad_y * 2.0;
+    double r = 2.2;
+
+    if (kind == TILE_ICON_MONITOR) {
+        rh = h - 5.5;
+        cairo_new_sub_path(cr);
+        cairo_arc(cr, pad_x + rw - r, pad_y + r, r, -G_PI / 2, 0);
+        cairo_arc(cr, pad_x + rw - r, pad_y + rh - r, r, 0, G_PI / 2);
+        cairo_arc(cr, pad_x + r, pad_y + rh - r, r, G_PI / 2, G_PI);
+        cairo_arc(cr, pad_x + r, pad_y + r, r, G_PI, 3 * G_PI / 2);
+        cairo_close_path(cr);
+        cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.85);
+        cairo_set_line_width(cr, 1.3);
+        cairo_stroke(cr);
+        cairo_move_to(cr, w * 0.35, h - 1.5);
+        cairo_line_to(cr, w * 0.65, h - 1.5);
+        cairo_stroke(cr);
+        return;
+    }
+
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, pad_x + rw - r, pad_y + r, r, -G_PI / 2, 0);
+    cairo_arc(cr, pad_x + rw - r, pad_y + rh - r, r, 0, G_PI / 2);
+    cairo_arc(cr, pad_x + r, pad_y + rh - r, r, G_PI / 2, G_PI);
+    cairo_arc(cr, pad_x + r, pad_y + r, r, G_PI, 3 * G_PI / 2);
+    cairo_close_path(cr);
+    cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.82);
+    cairo_set_line_width(cr, 1.25);
+    cairo_stroke(cr);
+
+    cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.72);
+    if (kind == TILE_ICON_LEFT) {
+        cairo_rectangle(cr, pad_x + 2.0, pad_y + 2.0, rw * 0.42, rh - 4.0);
+        cairo_fill(cr);
+    } else if (kind == TILE_ICON_RIGHT) {
+        double fx = pad_x + rw - 2.0 - rw * 0.42;
+        cairo_rectangle(cr, fx, pad_y + 2.0, rw * 0.42, rh - 4.0);
+        cairo_fill(cr);
+    } else if (kind == TILE_ICON_FILL) {
+        cairo_rectangle(cr, pad_x + 2.0, pad_y + 2.0, rw - 4.0, rh - 4.0);
+        cairo_fill(cr);
+    } else if (kind == TILE_ICON_FULLSCREEN) {
+        cairo_move_to(cr, pad_x + rw * 0.5, pad_y + 1.5);
+        cairo_line_to(cr, pad_x + rw * 0.5, pad_y + rh - 1.5);
+        cairo_set_line_width(cr, 1.1);
+        cairo_stroke(cr);
+    }
+}
+
+static void call_wm_tile_async(const char *action) {
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (!bus) return;
+    g_dbus_connection_call(
+        bus,
+        "org.macw1y.WindowManager",
+        "/org/macw1y/WindowManager",
+        "org.macw1y.WindowManager",
+        "TileFocusedWindow",
+        g_variant_new("(s)", action),
+        G_VARIANT_TYPE("(b)"),
+        G_DBUS_CALL_FLAGS_NONE,
+        1000,
+        NULL,
+        NULL,
+        NULL
+    );
+    g_object_unref(bus);
+}
+
+static void on_tile_item_clicked(GtkButton *btn, gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    const char *action = (const char *)g_object_get_data(G_OBJECT(btn), "mac_tile_action");
+    if (action) {
+        call_wm_tile_async(action);
+    }
+    if (td && td->popover) {
+        gtk_popover_popdown(GTK_POPOVER(td->popover));
+    }
+}
+
+static GtkWidget *make_tile_item(const char *label, MacTileIconKind icon_kind, const char *action, gboolean has_arrow, MacSequoiaTileData *td) {
+    GtkWidget *btn = gtk_button_new();
+    gtk_widget_add_css_class(btn, "flat");
+    gtk_widget_add_css_class(btn, "mac-tile-item");
+    g_object_set_data_full(G_OBJECT(btn), "mac_tile_action", g_strdup(action), g_free);
+    g_signal_connect(btn, "clicked", G_CALLBACK(on_tile_item_clicked), td);
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *da = gtk_drawing_area_new();
+    gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(da), 16);
+    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(da), 16);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(da), draw_tile_icon, GINT_TO_POINTER((int)icon_kind), NULL);
+    gtk_box_append(GTK_BOX(box), da);
+
+    GtkWidget *lbl = gtk_label_new(label);
+    gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+    gtk_widget_set_hexpand(lbl, TRUE);
+    gtk_box_append(GTK_BOX(box), lbl);
+
+    if (has_arrow) {
+        GtkWidget *chev = gtk_label_new(">");
+        gtk_widget_set_opacity(chev, 0.55);
+        gtk_box_append(GTK_BOX(box), chev);
+    }
+
+    gtk_button_set_child(GTK_BUTTON(btn), box);
+    return btn;
+}
+
+static void populate_tile_popover(MacSequoiaTileData *td) {
+    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
+
+    GtkWidget *sec = gtk_label_new(mac_tr("tile_move_resize", "Move & Resize"));
+    gtk_label_set_xalign(GTK_LABEL(sec), 0.0f);
+    gtk_widget_add_css_class(sec, "mac-tile-section-label");
+    gtk_box_append(GTK_BOX(root), sec);
+
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_left", "Left"), TILE_ICON_LEFT, "left", FALSE, td));
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_right", "Right"), TILE_ICON_RIGHT, "right", FALSE, td));
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_fill", "Fill"), TILE_ICON_FILL, "fill", FALSE, td));
+
+    gtk_box_append(GTK_BOX(root), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_full_screen", "Full Screen"), TILE_ICON_FULLSCREEN, "fullscreen", TRUE, td));
+
+    /* Query monitors dynamically via org.macw1y.WindowManager.ListMonitors */
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (bus) {
+        GVariant *res = g_dbus_connection_call_sync(
+            bus,
+            "org.macw1y.WindowManager",
+            "/org/macw1y/WindowManager",
+            "org.macw1y.WindowManager",
+            "ListMonitors",
+            NULL,
+            G_VARIANT_TYPE("(s)"),
+            G_DBUS_CALL_FLAGS_NONE,
+            150,
+            NULL,
+            NULL
+        );
+        if (res) {
+            const char *json_str = NULL;
+            g_variant_get(res, "(&s)", &json_str);
+            /* Simple monitor count check: only show Move to <Monitor> if > 1 monitor */
+            if (json_str && strstr(json_str, "\"index\":1")) {
+                gtk_box_append(GTK_BOX(root), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+                const char *p = json_str;
+                int mon_idx = 0;
+                while ((p = strstr(p, "\"name\":\"")) != NULL && mon_idx < 4) {
+                    p += 8;
+                    const char *q = strchr(p, '"');
+                    if (!q) break;
+                    char *mname = g_strndup(p, (gsize)(q - p));
+                    gboolean is_cur = (strstr(q, "\"is_current\":true") != NULL &&
+                                       (strstr(q, "}") == NULL || strstr(q, "\"is_current\":true") < strstr(q, "}")));
+                    if (!is_cur) {
+                        char *mlabel = g_strdup_printf("%s %s", mac_tr("tile_move_to", "Move to"), mname);
+                        char *mact = g_strdup_printf("move-monitor:%d", mon_idx);
+                        gtk_box_append(GTK_BOX(root), make_tile_item(mlabel, TILE_ICON_MONITOR, mact, FALSE, td));
+                        g_free(mlabel);
+                        g_free(mact);
+                    }
+                    g_free(mname);
+                    mon_idx++;
+                    p = q;
+                }
+            }
+            g_variant_unref(res);
+        }
+        g_object_unref(bus);
+    }
+
+    gtk_popover_set_child(GTK_POPOVER(td->popover), root);
+}
+
+static void on_pop_motion_enter(GtkEventControllerMotion *ctrl G_GNUC_UNUSED, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    td->pointer_in_pop = TRUE;
+    if (td->hide_timer) {
+        g_source_remove(td->hide_timer);
+        td->hide_timer = 0;
+    }
+}
+
+static void on_pop_motion_leave(GtkEventControllerMotion *ctrl G_GNUC_UNUSED, gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    td->pointer_in_pop = FALSE;
+}
+
+static gboolean tile_show_timeout_cb(gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    td->show_timer = 0;
+    if (!td->pointer_in_btn || !GTK_IS_WIDGET(td->max_btn) || !gtk_widget_get_mapped(td->max_btn)) {
+        return G_SOURCE_REMOVE;
+    }
+    if (!td->popover) {
+        td->popover = gtk_popover_new();
+        gtk_popover_set_has_arrow(GTK_POPOVER(td->popover), TRUE);
+        gtk_popover_set_position(GTK_POPOVER(td->popover), GTK_POS_BOTTOM);
+        gtk_popover_set_autohide(GTK_POPOVER(td->popover), TRUE);
+        gtk_widget_add_css_class(td->popover, "mac-sequoia-tile-popover");
+        gtk_widget_set_parent(td->popover, td->max_btn);
+
+        GtkEventController *pm = gtk_event_controller_motion_new();
+        g_signal_connect(pm, "enter", G_CALLBACK(on_pop_motion_enter), td);
+        g_signal_connect(pm, "leave", G_CALLBACK(on_pop_motion_leave), td);
+        gtk_widget_add_controller(td->popover, pm);
+    }
+    populate_tile_popover(td);
+    gtk_popover_popup(GTK_POPOVER(td->popover));
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean tile_hide_timeout_cb(gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    td->hide_timer = 0;
+    if (!td->pointer_in_btn && !td->pointer_in_pop && td->popover) {
+        gtk_popover_popdown(GTK_POPOVER(td->popover));
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void on_max_btn_enter(GtkEventControllerMotion *ctrl G_GNUC_UNUSED, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    td->pointer_in_btn = TRUE;
+    if (td->hide_timer) {
+        g_source_remove(td->hide_timer);
+        td->hide_timer = 0;
+    }
+    if (!td->show_timer) {
+        td->show_timer = g_timeout_add(400, tile_show_timeout_cb, td);
+    }
+}
+
+static void on_max_btn_leave(GtkEventControllerMotion *ctrl G_GNUC_UNUSED, gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    td->pointer_in_btn = FALSE;
+    if (td->show_timer) {
+        g_source_remove(td->show_timer);
+        td->show_timer = 0;
+    }
+    if (!td->hide_timer && td->popover && gtk_widget_get_visible(td->popover)) {
+        td->hide_timer = g_timeout_add(240, tile_hide_timeout_cb, td);
+    }
+}
+
+static void on_max_btn_right_click(GtkGestureClick *gesture G_GNUC_UNUSED, int n_press G_GNUC_UNUSED, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, gpointer user_data) {
+    MacSequoiaTileData *td = (MacSequoiaTileData *)user_data;
+    td->pointer_in_btn = TRUE;
+    if (td->show_timer) {
+        g_source_remove(td->show_timer);
+        td->show_timer = 0;
+    }
+    tile_show_timeout_cb(td);
+}
+
+static void install_sequoia_tile_on_wc(GtkWidget *wc) {
+    for (GtkWidget *child = gtk_widget_get_first_child(wc);
+         child != NULL;
+         child = gtk_widget_get_next_sibling(child)) {
+        if (!gtk_widget_has_css_class(child, "maximize")) continue;
+        if (g_object_get_data(G_OBJECT(child), "mac_sequoia_tile_data")) continue;
+
+        MacSequoiaTileData *td = g_new0(MacSequoiaTileData, 1);
+        td->max_btn = child;
+        g_object_set_data_full(G_OBJECT(child), "mac_sequoia_tile_data", td, free_sequoia_tile_data);
+
+        GtkEventController *motion = gtk_event_controller_motion_new();
+        g_signal_connect(motion, "enter", G_CALLBACK(on_max_btn_enter), td);
+        g_signal_connect(motion, "leave", G_CALLBACK(on_max_btn_leave), td);
+        gtk_widget_add_controller(child, motion);
+
+        GtkGesture *rclick = gtk_gesture_click_new();
+        gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(rclick), 3);
+        g_signal_connect(rclick, "pressed", G_CALLBACK(on_max_btn_right_click), td);
+        gtk_widget_add_controller(child, GTK_EVENT_CONTROLLER(rclick));
+    }
+}
+
 static void mac_wc_map(GtkWidget *w) {
     if (orig_wc_map) orig_wc_map(w);
 
@@ -626,6 +943,7 @@ static void mac_wc_map(GtkWidget *w) {
         g_signal_connect(motion, "leave", G_CALLBACK(on_wc_motion_leave), w);
         gtk_widget_add_controller(w, motion);
     }
+    install_sequoia_tile_on_wc(w);
 }
 
 static void install_mac_wc_hooks(void) {
@@ -643,13 +961,263 @@ static void install_mac_wc_hooks(void) {
     }
 }
 
-__attribute__((constructor))
-static void ctor_mac_popover(void) {
+/* =========================================================================
+ * Global Dynamic Leftbar Detection & Live Width Publisher for ALL GTK4 Apps
+ * ========================================================================= */
+static void (*orig_win_map)(GtkWidget *widget) = NULL;
+static void (*orig_win_unmap)(GtkWidget *widget) = NULL;
+static void (*orig_win_size_allocate)(GtkWidget *widget, int width, int height, int baseline) = NULL;
 
+static void mac_sync_window_leftbar(GtkWidget *win);
+
+static void on_split_view_state_notify(GObject *obj G_GNUC_UNUSED, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data) {
+    GtkWidget *win = GTK_WIDGET(user_data);
+    if (win && GTK_IS_WINDOW(win) && gtk_widget_get_mapped(win)) {
+        mac_sync_window_leftbar(win);
+    }
+}
+
+static void mac_bind_split_view_signals(GtkWidget *split, GtkWidget *win) {
+    if (!split || !win) return;
+    if (g_object_get_data(G_OBJECT(split), "mac_lb_split_bound")) return;
+    g_object_set_data(G_OBJECT(split), "mac_lb_split_bound", GINT_TO_POINTER(1));
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(split), "collapsed")) {
+        g_signal_connect_object(split, "notify::collapsed", G_CALLBACK(on_split_view_state_notify), win, 0);
+    }
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(split), "show-sidebar")) {
+        g_signal_connect_object(split, "notify::show-sidebar", G_CALLBACK(on_split_view_state_notify), win, 0);
+    }
+}
+
+static GtkWidget *mac_find_active_sidebar_widget(GtkWidget *node, GtkWidget *win, int depth) {
+    if (!node || depth > 12 || !gtk_widget_get_visible(node) || !gtk_widget_get_mapped(node)) {
+        return NULL;
+    }
+
+    const char *tname = G_OBJECT_TYPE_NAME(node);
+    if (tname && (strcmp(tname, "AdwOverlaySplitView") == 0 || strcmp(tname, "AdwNavigationSplitView") == 0)) {
+        mac_bind_split_view_signals(node, win);
+        gboolean collapsed = FALSE;
+        gboolean show_sb = TRUE;
+        if (g_object_class_find_property(G_OBJECT_GET_CLASS(node), "collapsed")) {
+            g_object_get(node, "collapsed", &collapsed, NULL);
+        }
+        if (g_object_class_find_property(G_OBJECT_GET_CLASS(node), "show-sidebar")) {
+            g_object_get(node, "show-sidebar", &show_sb, NULL);
+        }
+        if (collapsed || !show_sb) {
+            return NULL;
+        }
+    }
+
+    if (gtk_widget_has_css_class(node, "sidebar-pane") ||
+        gtk_widget_has_css_class(node, "navigation-sidebar-pane") ||
+        gtk_widget_has_css_class(node, "mac-settings-sidebar") ||
+        gtk_widget_has_css_class(node, "mac-du-sidebar")) {
+        return node;
+    }
+
+    for (GtkWidget *c = gtk_widget_get_first_child(node); c != NULL; c = gtk_widget_get_next_sibling(c)) {
+        if (GTK_IS_POPOVER(c)) continue;
+        GtkWidget *found = mac_find_active_sidebar_widget(c, win, depth + 1);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static void mac_publish_pid_leftbar_width_file(const char *suffix, int sb_width) {
+    static int s_last_main = -999;
+    static int s_last_dlg = -999;
+    int *last = (suffix && *suffix) ? &s_last_dlg : &s_last_main;
+    if (*last == sb_width) return;
+    *last = sb_width;
+
+    const char *rt = g_get_user_runtime_dir();
+    if (!rt || !*rt) return;
+
+    char *dir = g_build_filename(rt, "macw1y-lb", NULL);
+    g_mkdir_with_parents(dir, 0700);
+    char pid_buf[48];
+    snprintf(pid_buf, sizeof(pid_buf), "%d%s", (int)getpid(), (suffix && *suffix) ? suffix : "");
+    char *fpath = g_build_filename(dir, pid_buf, NULL);
+
+    char val_buf[32];
+    int len = snprintf(val_buf, sizeof(val_buf), "%d\n", sb_width);
+    g_file_set_contents(fpath, val_buf, len, NULL);
+
+    g_free(fpath);
+    g_free(dir);
+}
+
+static void mac_remove_pid_leftbar_file_suffix(const char *suffix) {
+    const char *rt = g_get_user_runtime_dir();
+    if (!rt || !*rt) return;
+    char pid_buf[48];
+    snprintf(pid_buf, sizeof(pid_buf), "%d%s", (int)getpid(), (suffix && *suffix) ? suffix : "");
+    char *fpath = g_build_filename(rt, "macw1y-lb", pid_buf, NULL);
+    unlink(fpath);
+    g_free(fpath);
+}
+
+static void mac_sync_window_leftbar(GtkWidget *win) {
+    if (!win || !GTK_IS_WINDOW(win)) return;
+    if (gtk_widget_has_css_class(win, "desktopwindow")) return;
+
+    gboolean is_dialog = (gtk_window_get_transient_for(GTK_WINDOW(win)) != NULL) ||
+                         gtk_window_get_modal(GTK_WINDOW(win));
+
+    int win_w = gtk_widget_get_width(win);
+    int win_h = gtk_widget_get_height(win);
+    int sb_w = 0;
+
+    if (gtk_widget_get_mapped(win) && win_w >= (is_dialog ? 480 : 320) && (!is_dialog || win_h >= 280)) {
+        GtkWidget *sb = mac_find_active_sidebar_widget(win, win, 0);
+        if (sb) {
+            graphene_rect_t b;
+            if (gtk_widget_compute_bounds(sb, win, &b)) {
+                int w = (int)lroundf(b.size.width);
+                if (w >= 110 && w <= win_w - 100 && b.origin.x <= 24.0f) {
+                    sb_w = w;
+                }
+            }
+        }
+    }
+
+    gboolean has_cls = gtk_widget_has_css_class(win, "mac-has-leftbar");
+    if (sb_w > 0 && !has_cls) {
+        gtk_widget_add_css_class(win, "mac-has-leftbar");
+    } else if (sb_w <= 0 && has_cls) {
+        gtk_widget_remove_css_class(win, "mac-has-leftbar");
+    }
+
+    if (is_dialog) {
+        if (sb_w > 0) {
+            g_object_set_data(G_OBJECT(win), "mac_lb_dlg", GINT_TO_POINTER(1));
+            mac_publish_pid_leftbar_width_file("-dlg", sb_w);
+        } else if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(win), "mac_lb_dlg"))) {
+            g_object_set_data(G_OBJECT(win), "mac_lb_dlg", GINT_TO_POINTER(0));
+            mac_publish_pid_leftbar_width_file("-dlg", 0);
+        }
+    } else {
+        mac_publish_pid_leftbar_width_file("", sb_w);
+    }
+}
+
+static gboolean mac_deferred_leftbar_sync(gpointer data) {
+    GtkWidget *win = GTK_WIDGET(data);
+    if (GTK_IS_WINDOW(win) && gtk_widget_get_mapped(win)) {
+        mac_sync_window_leftbar(win);
+    }
+    g_object_unref(win);
+    return G_SOURCE_REMOVE;
+}
+
+static GtkCssProvider *s_global_lb_prov = NULL;
+static GFileMonitor *s_global_lb_mon = NULL;
+
+static void on_global_leftbar_css_changed(GFileMonitor *mon G_GNUC_UNUSED,
+                                          GFile *file,
+                                          GFile *other G_GNUC_UNUSED,
+                                          GFileMonitorEvent ev,
+                                          gpointer user_data G_GNUC_UNUSED) {
+    if (!s_global_lb_prov || !file) return;
+    if (ev == G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT ||
+        ev == G_FILE_MONITOR_EVENT_CREATED ||
+        ev == G_FILE_MONITOR_EVENT_CHANGED) {
+        char *path = g_file_get_path(file);
+        if (path && g_file_test(path, G_FILE_TEST_EXISTS)) {
+            gtk_css_provider_load_from_path(s_global_lb_prov, path);
+        }
+        g_free(path);
+    }
+}
+
+static gboolean ensure_global_leftbar_css_monitor_idle(gpointer data G_GNUC_UNUSED) {
+    if (s_global_lb_prov) return G_SOURCE_REMOVE;
+    GdkDisplay *dpy = gdk_display_get_default();
+    if (!dpy) return G_SOURCE_REMOVE;
+    char *lb_css = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-leftbar.css", NULL);
+    if (lb_css) {
+        s_global_lb_prov = gtk_css_provider_new();
+        if (g_file_test(lb_css, G_FILE_TEST_EXISTS)) {
+            gtk_css_provider_load_from_path(s_global_lb_prov, lb_css);
+        }
+        gtk_style_context_add_provider_for_display(
+            dpy,
+            GTK_STYLE_PROVIDER(s_global_lb_prov),
+            GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+        GFile *f = g_file_new_for_path(lb_css);
+        s_global_lb_mon = g_file_monitor_file(f, G_FILE_MONITOR_NONE, NULL, NULL);
+        if (s_global_lb_mon) {
+            g_signal_connect(s_global_lb_mon, "changed", G_CALLBACK(on_global_leftbar_css_changed), NULL);
+        }
+        g_object_unref(f);
+        g_free(lb_css);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void mac_win_map(GtkWidget *w) {
+    if (orig_win_map) orig_win_map(w);
+    if (!s_global_lb_prov) {
+        ensure_global_leftbar_css_monitor_idle(NULL);
+    }
+    mac_sync_window_leftbar(w);
+    g_idle_add(mac_deferred_leftbar_sync, g_object_ref(w));
+}
+
+static void mac_win_unmap(GtkWidget *w) {
+    if (GTK_IS_WINDOW(w)) {
+        if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "mac_lb_dlg"))) {
+            g_object_set_data(G_OBJECT(w), "mac_lb_dlg", GINT_TO_POINTER(0));
+            mac_remove_pid_leftbar_file_suffix("-dlg");
+        } else if (gtk_window_get_transient_for(GTK_WINDOW(w)) == NULL &&
+                   !gtk_window_get_modal(GTK_WINDOW(w))) {
+            mac_remove_pid_leftbar_file_suffix("");
+        }
+    }
+    if (orig_win_unmap) orig_win_unmap(w);
+}
+
+static void mac_win_size_allocate(GtkWidget *w, int width, int height, int baseline) {
+    if (orig_win_size_allocate) orig_win_size_allocate(w, width, height, baseline);
+    mac_sync_window_leftbar(w);
+}
+
+static void install_mac_window_leftbar_hooks(void) {
+    static gboolean installed = FALSE;
+    if (installed) return;
+    installed = TRUE;
+
+    g_type_ensure(GTK_TYPE_WINDOW);
+    GtkWidgetClass *klass = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_WINDOW));
+    if (klass) {
+        orig_win_map = klass->map;
+        klass->map = mac_win_map;
+        orig_win_unmap = klass->unmap;
+        klass->unmap = mac_win_unmap;
+        orig_win_size_allocate = klass->size_allocate;
+        klass->size_allocate = mac_win_size_allocate;
+    }
+}
+
+__attribute__((visibility("default")))
+void mac_popover_init(void) {
+    static gboolean s_all_inited = FALSE;
+    if (s_all_inited) return;
     if (!dlsym(RTLD_DEFAULT, "gtk_init")) {
         return;
     }
+    s_all_inited = TRUE;
     g_type_ensure(GTK_TYPE_POPOVER);
     install_mac_popover_hooks();
     install_mac_wc_hooks();
+    install_mac_tahoe_switch_hooks();
+    install_mac_tahoe_slider_hooks();
+    install_mac_window_leftbar_hooks();
+}
+
+__attribute__((constructor))
+static void ctor_mac_popover(void) {
+    mac_popover_init();
 }

@@ -1190,8 +1190,23 @@ var DesktopManager = class {
                 return true;
             }
         } else if (selection && symbol == Gdk.KEY_space) {
-
-            DBusUtils.RemoteFileOperations.ShowFileRemote(selection[0].uri, 0, true);
+            try {
+                const item = selection[0];
+                const iconWidget = item._iconContainer || item._container;
+                const [ix, iy] = item._grid.coordinatesLocalToGlobal(0, 0, iconWidget);
+                const iw = iconWidget?.get_allocated_width?.() || 64;
+                const ih = iconWidget?.get_allocated_height?.() || 64;
+                Gio.DBus.session.call(
+                    'org.gnome.NautilusPreviewer',
+                    '/org/gnome/NautilusPreviewer',
+                    'org.gnome.NautilusPreviewer',
+                    'ShowFileAt',
+                    new GLib.Variant('(siiiib)', [item.uri, Math.round(ix), Math.round(iy), Math.round(iw), Math.round(ih), true]),
+                    null, Gio.DBusCallFlags.NONE, -1, null, null
+                );
+            } catch (_) {
+                DBusUtils.RemoteFileOperations.ShowFileRemote(selection[0].uri, 0, true);
+            }
             return true;
         } else if (isCtrl && ((symbol == Gdk.KEY_A) || (symbol == Gdk.KEY_a))) {
             this._selectAll();
@@ -1204,6 +1219,20 @@ var DesktopManager = class {
         } else if (isCtrl && ((symbol == Gdk.KEY_H) || (symbol == Gdk.KEY_h))) {
             Prefs.gtkSettings.set_boolean('show-hidden', !this._showHidden);
             return true;
+        } else if (isCtrl && ((symbol == Gdk.KEY_I) || (symbol == Gdk.KEY_i))) {
+            if (selection && selection.length === 1) {
+                try {
+                    Gio.DBus.session.call(
+                        'org.macw1y.GetInfo',
+                        '/org/macw1y/GetInfo',
+                        'org.macw1y.GetInfo',
+                        'ShowInfo',
+                        new GLib.Variant('(s)', [selection[0].uri]),
+                        null, Gio.DBusCallFlags.NONE, -1, null, null
+                    );
+                } catch (_) {}
+                return true;
+            }
         } else if (isCtrl && ((symbol == Gdk.KEY_F) || (symbol == Gdk.KEY_f))) {
             this.findFiles(window);
             return true;
@@ -1426,6 +1455,36 @@ var DesktopManager = class {
             desktopFile.launch([], context);
         });
         this._menu.add(this._changeBackgroundMenuItem);
+
+        const _isUk = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').toLowerCase().startsWith('uk');
+        this._editWidgetsMenuItem = new Gtk.MenuItem({label: _isUk ? 'Редагувати віджети…' : _('Edit Widgets…')});
+        this._editWidgetsMenuItem.connect('activate', () => {
+            try {
+                if (!this._desktopWidgetsSettings) {
+                    const userSchemaDir = GLib.build_filenamev([GLib.get_user_data_dir(), 'gnome-shell', 'extensions', 'desktop-widgets@r3nhick', 'schemas']);
+                    const sysSchemaDir = '/usr/share/gnome-shell/extensions/desktop-widgets@r3nhick/schemas';
+                    let schema = Gio.SettingsSchemaSource.get_default()?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
+                    if (!schema && GLib.file_test(userSchemaDir, GLib.FileTest.IS_DIR)) {
+                        const src = Gio.SettingsSchemaSource.new_from_directory(userSchemaDir, Gio.SettingsSchemaSource.get_default(), false);
+                        schema = src?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
+                    }
+                    if (!schema && GLib.file_test(sysSchemaDir, GLib.FileTest.IS_DIR)) {
+                        const src = Gio.SettingsSchemaSource.new_from_directory(sysSchemaDir, Gio.SettingsSchemaSource.get_default(), false);
+                        schema = src?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
+                    }
+                    if (schema)
+                        this._desktopWidgetsSettings = new Gio.Settings({ settings_schema: schema });
+                }
+                if (this._desktopWidgetsSettings) {
+                    if (this._desktopWidgetsSettings.get_boolean('open-widget-picker'))
+                        this._desktopWidgetsSettings.set_boolean('open-widget-picker', false);
+                    this._desktopWidgetsSettings.set_boolean('open-widget-picker', true);
+                }
+            } catch (e) {
+                console.error(`[ding] Edit Widgets failed: ${e}`);
+            }
+        });
+        this._menu.add(this._editWidgetsMenuItem);
 
         this._menu.add(new Gtk.SeparatorMenuItem());
 

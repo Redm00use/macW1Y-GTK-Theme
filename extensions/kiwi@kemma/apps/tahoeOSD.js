@@ -9,6 +9,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gvc from 'gi://Gvc';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -779,8 +780,8 @@ function _watchBluetooth() {
     _btSignal = Gio.DBus.system.signal_subscribe('org.bluez', 'org.freedesktop.DBus.Properties',
         'PropertiesChanged', null, 'org.bluez.Device1', Gio.DBusSignalFlags.NONE,
         (_bus, _sender, path, _iface, _signal, params) => {
-            const changed = params.recursiveUnpack()[1];
-            if (changed.Connected !== true || Main.sessionMode.isLocked)
+            const connected = params.get_child_value(1).lookup_value('Connected', null);
+            if (!connected?.unpack() || Main.sessionMode.isLocked)
                 return;
             // the battery interface shows up a moment after the link
             const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
@@ -880,12 +881,21 @@ function _startOsdTick() {
         return;
     const tick = () => {
         _osdTickId = 0;
-        if (!_box || !_box.visible || _box.opacity <= 0 || !_glass)
+        if (!_box || !_box.visible || _box.opacity <= 0 || !_glass) {
+            if (_glass?.bgActor?.visible)
+                _glass.bgActor.hide();
             return GLib.SOURCE_REMOVE;
+        }
         try {
             _syncGlass();
         } catch (_) {}
-        if (_box && _box.visible && _box.opacity > 0 && _glass) {
+        const isAnimating = !!(
+            _box.get_transition?.('opacity') ||
+            _box.get_transition?.('scale-x') ||
+            _box.get_transition?.('scale-y') ||
+            _box.get_transition?.('translation-y')
+        );
+        if (isAnimating && _box && _box.visible && _box.opacity > 0 && _glass) {
             _osdTickId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, tick);
         }
         return GLib.SOURCE_REMOVE;

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Archive Utility
+Name[ru]=Утилита архивирования
+Name[uk]=Утиліта архівування
+Comment=Expand and compress archives seamlessly
+Comment[ru]=Распаковка и сжатие архивов
+Comment[uk]=Розпакування та стиснення архівів
+Exec=/usr/local/bin/mac-archive-utility %F
+Icon=macw1y-archive-utility
+Terminal=false
+NoDisplay=true
+MimeType=application/zip;application/x-tar;application/x-compressed-tar;application/x-bzip-compressed-tar;application/x-xz-compressed-tar;application/x-7z-compressed;application/vnd.rar;application/gzip;
+Categories=Utility;Archiving;
+StartupWMClass=org.macw1y.ArchiveUtility

@@ -381,8 +381,17 @@ int main(void) {
             return 1;
         }
         if (n < (ssize_t)sizeof(ev)) {
-            struct pollfd pfd = { .fd = touch_fd, .events = POLLIN };
-            poll(&pfd, 1, 15);
+            /* poll() ignores a negative descriptor, so sock_fd may be unset. */
+            struct pollfd pfd[2] = {
+                { .fd = touch_fd, .events = POLLIN },
+                { .fd = sock_fd, .events = POLLIN },
+            };
+            poll(pfd, 2, 1000);
+            if (pfd[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+                /* Unplugged: poll() now returns at once, looping would take a full core. */
+                fprintf(stderr, "[mac-touchpad-daemon] Touchpad disconnected, restarting\n");
+                return 0;
+            }
             continue;
         }
 

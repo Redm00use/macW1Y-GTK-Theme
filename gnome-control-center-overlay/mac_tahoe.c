@@ -4,36 +4,53 @@
  * libmac_settings.c. */
 
 static gboolean tahoe_ru(void) { return g_strcmp0(mac_get_locale(), "ru") == 0; }
-#define T_(ru, en) (tahoe_ru() ? (ru) : (en))
+#include "mac_tahoe_uk.h"
+static const char *tahoe_say(const char *ru, const char *en) {
+    const char *l = mac_get_locale();
+    if (!g_strcmp0(l, "ru")) return ru;
+    return !g_strcmp0(l, "uk") ? tahoe_uk(ru, en) : en;
+}
+#define T_(ru, en) tahoe_say((ru), (en))
 
 typedef struct { const char *id, *icon, *top, *bottom, *ru, *en; } TahoePanel;
 static const TahoePanel TAHOE_PANELS[] = {
+    /* the order of the sidebar */
     { "wifi", "network-wireless-symbolic", "#4aa3ff", "#0a72f5", "Wi-Fi", "Wi-Fi" },
     { "bluetooth", "bluetooth-active-symbolic", "#4aa3ff", "#0a72f5", "Bluetooth", "Bluetooth" },
-    { "network", "network-workgroup-symbolic", "#4aa3ff", "#0a72f5", "Сеть", "Network" },
-    { "wwan", "network-cellular-signal-excellent-symbolic", "#5edb74", "#28b745", "Сотовые данные", "Cellular" },
-    { "power", "battery-full-symbolic", "#5edb74", "#28b745", "Энергия", "Energy" },
-    { "system", "emblem-system-symbolic", "#a5a5ab", "#76767c", "Основные", "General" },
-    { "universal-access", "preferences-desktop-accessibility-symbolic", "#4aa3ff", "#0a72f5", "Универсальный доступ", "Accessibility" },
-    { "background", "preferences-desktop-appearance-symbolic", "#4a4a4e", "#161618", "Внешний вид", "Appearance" },
-    { "mac-styling", "view-reveal-symbolic", "#6fd0e8", "#2a9fc4", "Liquid Glass", "Liquid Glass" },
-    { "dock", "view-app-grid-symbolic", "#4a4a4e", "#161618", "Рабочий стол и Dock", "Desktop & Dock" },
-    { "multitasking", "view-restore-symbolic", "#7b7bf0", "#5452d6", "Mission Control", "Mission Control" },
-    { "display", "video-display-symbolic", "#4aa3ff", "#0a72f5", "Мониторы", "Displays" },
-    { "search", "system-search-symbolic", "#4aa3ff", "#0a72f5", "Spotlight", "Spotlight" },
-    { "widgets", "view-grid-symbolic", "#6fd0e8", "#2a9fc4", "Виджеты", "Widgets" },
-    { "notifications", "preferences-system-notifications-symbolic", "#ff6b62", "#f5362b", "Уведомления", "Notifications" },
-    { "sound", "audio-volume-high-symbolic", "#ff6b8b", "#f52d59", "Звук", "Sound" },
-    { "wellbeing", "preferences-system-time-symbolic", "#7b7bf0", "#5452d6", "Экранное время", "Screen Time" },
-    { "privacy", "preferences-system-privacy-symbolic", "#4aa3ff", "#0a72f5", "Конфиденциальность и безопасность", "Privacy & Security" },
-    { "online-accounts", "goa-panel-symbolic", "#4aa3ff", "#0a72f5", "Учётные записи интернета", "Internet Accounts" },
-    { "keyboard", "input-keyboard-symbolic", "#a5a5ab", "#76767c", "Клавиатура", "Keyboard" },
-    { "mouse", "input-mouse-symbolic", "#a5a5ab", "#76767c", "Мышь и трекпад", "Mouse & Trackpad" },
-    { "printers", "printer-symbolic", "#a5a5ab", "#76767c", "Принтеры и сканеры", "Printers & Scanners" },
-    { "color", "preferences-color-symbolic", "#ffb04a", "#f5860a", "Цвет", "Color" },
-    { "sharing", "preferences-system-sharing-symbolic", "#4aa3ff", "#0a72f5", "Общий доступ", "Sharing" },
-    { "applications", "view-app-grid-symbolic", "#4aa3ff", "#0a72f5", "Приложения", "Apps" },
-    { "wacom", "input-tablet-symbolic", "#a5a5ab", "#76767c", "Графический планшет", "Graphics Tablet" },
+    { "network", "tahoe-network-symbolic", "#4aa3ff", "#0a72f5", "Сеть", "Network" },
+    { "wwan", "network-cellular-signal-excellent-symbolic", "#7fdc7f", "#4bbf55", "Сотовые данные", "Cellular" },
+    { "power", "tahoe-energy-symbolic", "#7fdc7f", "#4bbf55", "Энергия", "Energy" },
+    { "system", "tahoe-general-symbolic", "#b4b3b8", "#8d8c91", "Основные", "General" },
+    { "universal-access", "tahoe-accessibility-symbolic", "#4aa3ff", "#0a72f5", "Универсальный доступ", "Accessibility" },
+    { "appearance", "tahoe-appearance-symbolic", "#3a3a3a", "#0a0a0a", "Оформление", "Appearance" },
+    { "menubar", "tahoe-menubar-symbolic", "#b4b3b8", "#8d8c91", "Строка меню", "Menu Bar" },
+    { "dock", "tahoe-dock-symbolic", "#3a3a3a", "#0a0a0a", "Рабочий стол и Dock", "Desktop & Dock" },
+    { "display", "tahoe-displays-symbolic", "#4aa3ff", "#0a72f5", "Дисплеи", "Displays" },
+    { "search", "tahoe-spotlight-symbolic", "#4aa3ff", "#0a72f5", "Spotlight", "Spotlight" },
+    { "wallpaper", "tahoe-wallpaper-symbolic", "#7fd6f5", "#35a9d8", "Обои", "Wallpaper" },
+    { "notifications", "tahoe-notifications-symbolic", "#ff6b62", "#f5362b", "Уведомления", "Notifications" },
+    { "sound", "tahoe-sound-symbolic", "#ff6b7b", "#f03a4e", "Звук", "Sound" },
+    { "focus", "tahoe-focus-symbolic", "#8480f2", "#5650d8", "Фокусирование", "Focus" },
+    { "wellbeing", "tahoe-screentime-symbolic", "#8480f2", "#5650d8", "Экранное время", "Screen Time" },
+    { "lockscreen", "tahoe-lockscreen-symbolic", "#3a3a3a", "#0a0a0a", "Экран блокировки", "Lock Screen" },
+    { "privacy", "tahoe-privacy-symbolic", "#4aa3ff", "#0a72f5", "Конфиденциальность и безопасность", "Privacy & Security" },
+    { "password", "tahoe-password-symbolic", "#b4b3b8", "#8d8c91", "Пароль для входа", "Login Password" },
+    { "users", "tahoe-users-symbolic", "#4aa3ff", "#0a72f5", "Пользователи и группы", "Users & Groups" },
+    { "online-accounts", "tahoe-accounts-symbolic", "#4aa3ff", "#0a72f5", "Учётные записи интернета", "Internet Accounts" },
+    { "keyboard", "tahoe-keyboard-symbolic", "#b4b3b8", "#8d8c91", "Клавиатура", "Keyboard" },
+    { "pointer", "tahoe-mouse-symbolic", "#b4b3b8", "#8d8c91", "Мышь", "Mouse" },
+    { "mouse", "tahoe-trackpad-symbolic", "#b4b3b8", "#8d8c91", "Трекпад", "Trackpad" },
+    { "printers", "tahoe-printers-symbolic", "#b4b3b8", "#8d8c91", "Принтеры и сканеры", "Printers & Scanners" },
+    { "wacom", "input-tablet-symbolic", "#b4b3b8", "#8d8c91", "Графический планшет", "Graphics Tablet" },
+    { "background", "tahoe-appearance-symbolic", "#3a3a3a", "#0a0a0a", "Фон", "Background" },
+    { "mac-styling", "tahoe-glass-symbolic", "#7fd6f5", "#35a9d8", "Liquid Glass", "Liquid Glass" },
+    { "multitasking", "tahoe-dock-symbolic", "#8480f2", "#5650d8", "Mission Control", "Mission Control" },
+    { "widgets", "view-grid-symbolic", "#7fd6f5", "#35a9d8", "Виджеты", "Widgets" },
+    { "color", "tahoe-displays-symbolic", "#ffb04a", "#f5860a", "Цветовой профиль", "Color" },
+    { "sharing", "preferences-system-sharing-symbolic", "#b4b3b8", "#8d8c91", "Общий доступ", "Sharing" },
+    { "applications", "tahoe-login-symbolic", "#b4b3b8", "#8d8c91", "Приложения и расширения", "Apps & Extensions" },
+    { "storage", "tahoe-storage-symbolic", "#b4b3b8", "#8d8c91", "Хранилище", "Storage" },
+    { "clock", "tahoe-clock-symbolic", "#b4b3b8", "#8d8c91", "Часы", "Clock" },
 };
 
 static const TahoePanel *tahoe_panel(const char *id) {
@@ -52,12 +69,15 @@ static double tahoe_panel_rank(const char *id) {
     return p ? (double)(p - TAHOE_PANELS) : 500.0;
 }
 
+static void tahoe_tuck_row(GtkWidget *row, const char *id);
+static void tahoe_list_look(AdwComboRow *row, const char *const *colors);
 /* Icon names differ between themes: keep the panel's own icon when missing. */
 static void tahoe_style_row(GtkWidget *row, const char *id) {
     const TahoePanel *p = tahoe_panel(id);
     if (!p || g_object_get_data(G_OBJECT(row), "tahoe_styled")) return;
     g_object_set_data(G_OBJECT(row), "tahoe_styled", GINT_TO_POINTER(1));
     GtkIconTheme *theme = gtk_icon_theme_get_for_display(gdk_display_get_default());
+    tahoe_tuck_row(row, id);
     gboolean image_done = FALSE, label_done = FALSE;
     GQueue q = G_QUEUE_INIT;
     g_queue_push_tail(&q, row);
@@ -67,7 +87,7 @@ static void tahoe_style_row(GtkWidget *row, const char *id) {
             image_done = TRUE;
             if (gtk_icon_theme_has_icon(theme, p->icon))
                 gtk_image_set_from_icon_name(GTK_IMAGE(w), p->icon);
-            gtk_image_set_pixel_size(GTK_IMAGE(w), 12);
+            gtk_image_set_pixel_size(GTK_IMAGE(w), 13);
             gtk_widget_add_css_class(w, "tahoe-tile");
             char *cls = g_strdup_printf("tahoe-tile-%s", p->id);
             gtk_widget_add_css_class(w, cls);
@@ -98,41 +118,51 @@ static void tahoe_init_css(void) {
         const TahoePanel *p = &TAHOE_PANELS[i];
         g_string_append_printf(s,
             ROW ":not(.mac-settings-account-row) image.tahoe-tile-%s, "
-            ROW ":selected:not(.mac-settings-account-row) image.tahoe-tile-%s "
+            ROW ":selected:not(.mac-settings-account-row) image.tahoe-tile-%s, "
+            W ".mac-settings-content image.tahoe-tile.tahoe-tile-%s "
             "{ background: linear-gradient(to bottom, %s, %s); }\n",
-            p->id, p->id, p->top, p->bottom);
+            p->id, p->id, p->id, p->top, p->bottom);
     }
+    static const char *const tones[][3] = { { "blue", "#4aa3ff", "#0a72f5" }, { "gray", "#b4b3b8", "#8d8c91" }, { "black", "#3a3a3a", "#0a0a0a" },
+        { "red", "#ff6b62", "#f5362b" }, { "green", "#7fdc7f", "#4bbf55" }, { "orange", "#ffb04a", "#f5860a" } };
+    for (gsize i = 0; i < G_N_ELEMENTS(tones); i++)
+        g_string_append_printf(s, W ".mac-settings-content image.tahoe-tile.tahoe-tone-%s { background: linear-gradient(to bottom, %s, %s); }\n",
+            tones[i][0], tones[i][1], tones[i][2]);
     g_string_append(s,
         ROW ":not(.mac-settings-account-row) image.tahoe-tile, "
         ROW ":selected:not(.mac-settings-account-row) image.tahoe-tile {"
-        "  color: #ffffff; -gtk-icon-size: 12px; min-width: 20px; min-height: 20px;"
-        "  padding: 0; margin: 0 2px 0 0; border-radius: 5.5px;"
-        "  box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.28), 0 0.5px 1px rgba(0,0,0,0.25); }\n"
-        ROW " { min-height: 24px; padding: 2px 8px; margin: 1px 10px; border-radius: 8px; }\n"
+        "  color: #ffffff; -gtk-icon-size: 14px; min-width: 20px; min-height: 20px;"
+        "  padding: 0; margin: 0 -2px 0 0; border-radius: 5px;"
+        "  box-shadow: none; }\n"
+        ROW " { min-height: 32px; padding: 0 6px; margin: 0 11px 0 10px; border-radius: 8px; }\n"
         ROW ".mac-sidebar-group-start { margin-top: 13px; }\n"
-        ROW ".mac-settings-account-row { margin: 2px 10px 4px 10px; }\n"
-        ROW ":selected, " ROW ":selected:hover { background-color: @accent_bg_color; border-radius: 8px; }\n"
-        ROW ":selected label, " ROW ":selected { color: #ffffff; font-weight: 400; }\n"
-        /* floating sidebar plate */
+        ROW ".mac-settings-account-row { min-height: 46px; padding: 0 3px; margin: 6px 11px 0 10px; }\n"
+        ROW ":selected, " ROW ":selected:hover { background-color: mix(@accent_bg_color, #000000, 0.14); border-radius: 8px; }\n"
+        ROW ":selected label, " ROW ":selected { color: @accent_fg_color; font-weight: 400; }\n"
+        SB "list.mac-settings-sidebar-list { padding: 0 0 8px 0; }\n"
+        /* The sidebar reaches the window edges; the shell blurs and dims what is behind it.
+         * GNOME Shell knows its width: getSidebarWidth() in eval-helper. */
         W "navigation-split-view > widget.sidebar-pane, "
         W "navigation-split-view > widget:first-child {"
-        "  margin: 8px 0 8px 8px; border-radius: 18px; border: none; background: none; box-shadow: none; }\n"
+        "  margin: 0; border-radius: 0; border: none; background: none; box-shadow: none; }\n"
         W "navigation-split-view .mac-settings-sidebar {"
-        "  border-radius: 18px; border: none; overflow: hidden; }\n"
+        "  padding: 8px 0 8px 8px; border-radius: 0; border: none; background: none; }\n"
         "window.mac-settings-window.mac-theme-dark navigation-split-view .mac-settings-sidebar {"
-        "  background-color: #20262b; background-image: none;"
-        "  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.13); }\n"
+        "  background: none; box-shadow: inset -1px 0 0 0 rgba(0,0,0,0.34); }\n"
         "window.mac-settings-window.mac-theme-light navigation-split-view .mac-settings-sidebar {"
-        "  background-color: #f7f8f9; background-image: none;"
-        "  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.09); }\n"
+        "  background: none; box-shadow: inset -1px 0 0 0 rgba(0,0,0,0.10); }\n"
+        "window.mac-settings-window.mac-theme-dark, window.mac-settings-window.mac-theme-dark > dialog-host, "
+        "window.mac-settings-window.mac-theme-dark navigation-split-view, "
+        "window.mac-settings-window.mac-theme-light, window.mac-settings-window.mac-theme-light > dialog-host, "
+        "window.mac-settings-window.mac-theme-light navigation-split-view {"
+        "  background: none; background-color: transparent; }\n"
         SB "toolbarview, " SB "toolbarview > .top-bar, " SB "toolbarview > .top-bar headerbar, "
         SB "headerbar, " SB "scrolledwindow, " SB "scrolledwindow > viewport, " SB "searchbar, " SB "searchbar > revealer > box {"
         "  background: transparent; background-color: transparent; box-shadow: none; border: none; }\n"
+        SB "searchbar > revealer > box { padding: 7px 7px 0 5px; margin: 0; }\n"
         SB "searchbar entry, " SB "searchbar text, " SB "entry.search {"
-        "  border-radius: 9999px; min-height: 28px; }\n"
+        "  border-radius: 9999px; min-height: 27px; padding-top: 0; padding-bottom: 0; font-size: 13px; }\n"
         /* window and content */
-        "window.mac-settings-window.mac-theme-dark, "
-        "window.mac-settings-window.mac-theme-dark navigation-split-view, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-content, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-content toolbarview, "
         "window.mac-settings-window.mac-theme-dark navigation-split-view > widget:last-child, "
@@ -144,9 +174,7 @@ static void tahoe_init_css(void) {
         "window.mac-settings-window.mac-theme-dark .mac-settings-content preferencespage, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-content toolbarview > .top-bar, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-content headerbar {"
-        "  background: #292c2f; background-color: #292c2f; }\n"
-        "window.mac-settings-window.mac-theme-light, "
-        "window.mac-settings-window.mac-theme-light navigation-split-view, "
+        "  background: #24282b; background-color: #24282b; }\n"
         "window.mac-settings-window.mac-theme-light .mac-settings-content, "
         "window.mac-settings-window.mac-theme-light .mac-settings-content toolbarview, "
         "window.mac-settings-window.mac-theme-light navigation-split-view > widget:last-child, "
@@ -160,15 +188,142 @@ static void tahoe_init_css(void) {
         "window.mac-settings-window.mac-theme-light .mac-settings-content headerbar {"
         "  background: #ffffff; background-color: #ffffff; border-bottom: none; }\n"
         W ".mac-settings-content list.boxed-list, " W ".mac-settings-content .card {"
-        "  border-radius: 14px; border: none; box-shadow: none; }\n"
+        "  border-radius: 10px; border: none; box-shadow: none; }\n"
         "window.mac-settings-window.mac-theme-dark .mac-settings-content list.boxed-list, "
-        "window.mac-settings-window.mac-theme-dark .mac-settings-content .card { background-color: #303336; }\n"
+        "window.mac-settings-window.mac-theme-dark .mac-settings-content .card { background-color: #2b2e31; }\n"
         "window.mac-settings-window.mac-theme-light .mac-settings-content list.boxed-list, "
-        "window.mac-settings-window.mac-theme-light .mac-settings-content .card { background-color: #f4f4f6; }\n"
+        "window.mac-settings-window.mac-theme-light .mac-settings-content .card { background-color: #f7f7f7; }\n"
         W ".mac-settings-content list.boxed-list > row { background-color: transparent; }\n"
         W ".mac-settings-content row.combo label, " W ".mac-settings-content row .title { font-weight: 400; }\n"
-        W ".tahoe-scale-end { font-weight: 400; font-size: 11px; opacity: 0.6; }\n"
-        W ".tahoe-dock-page scale { padding: 4px 0; }\n");
+        );
+    /* metrics of the original, in points */
+#define C W ".mac-settings-content "
+    g_string_append(s,
+        W ".mac-settings-content-headerbar { min-height: 52px; padding: 0 8px; margin: 0; }\n"
+        W ".mac-settings-content-headerbar > windowhandle > box { min-height: 52px; padding: 0; margin: 0; }\n"
+        W ".mac-nav-header-box { margin: 0; border-spacing: 0; }\n"
+        W ".mac-nav-pill > button, " W ".mac-nav-pill .mac-nav-btn { min-width: 35px; min-height: 34px; padding: 0; margin: 0; }\n"
+        W ".mac-nav-pill separator { margin: 9px 0; }\n"
+        "window.mac-settings-window.mac-theme-light .mac-settings-content .mac-nav-pill, "
+        "window.mac-settings-window.mac-theme-light .mac-nav-pill.mac-nav-pill.mac-nav-pill {"
+        "  background: #ffffff; border-color: rgba(0,0,0,0.03); box-shadow: 0 2px 12px rgba(0,0,0,0.10); }\n"
+        W ".mac-panel-title-label { font-size: 15px; font-weight: 700; margin: 0; }\n"
+        W ".mac-settings-sidebar headerbar { min-height: 44px; padding: 0; margin: 0; }\n"
+        W ".mac-settings-sidebar headerbar windowcontrols { margin: -8px 0 0 -4px; }\n"
+        W ".mac-settings-sidebar headerbar > windowhandle > box { min-height: 44px; padding: 0; margin: 0; }\n"
+        C "preferencespage > scrolledwindow > viewport > clamp > box { margin: 0; padding: 0 20px 20px 20px; border-spacing: 10px; }\n"
+        C "preferencesgroup, " C "preferencesgroup:first-child { margin: 0; padding: 0; }\n"
+        C "preferencesgroup > box { margin: 0; border-spacing: 8px; }\n"
+        C "list.boxed-list, " C "preferencespage list, " C "preferencesgroup.separate-rows list, " C ".card { margin: 0; }\n"
+        C "preferencesgroup.tahoe-titled { margin-top: 20px; }\n"
+        C "preferencesgroup.tahoe-titled:first-child { margin-top: 3px; }\n"
+        C "preferencesgroup > box > box.header { margin: 0 10px; padding: 0; min-height: 18px; }\n"
+        C "preferencesgroup .heading { font-size: 13px; font-weight: 700; }\n"
+        C "preferencesgroup > box > box.header label:not(.heading), " C "preferencesgroup .description { font-size: 11px; font-weight: 400; opacity: 0.6; }\n"
+        C "list.boxed-list > row, " C "list.boxed-list > row.activatable { min-height: 37px; padding: 0; margin: 0 10px; border-radius: 0; box-shadow: none; border: none; border-image: none; }\n"
+        C "list.boxed-list > row:not(:last-child) { border-bottom: 1px solid alpha(@window_fg_color, 0.06); }\n"
+        C "list.boxed-list > row:hover, " C "list.boxed-list > row:hover + row { background-color: transparent; border-top: none; border-image: none; }\n"
+        C "list.boxed-list > row:active { opacity: 0.8; }\n"
+        C "list.boxed-list > row > box.header { min-height: 37px; margin: 0; padding: 0; border-spacing: 8px; }\n"
+        C "list.boxed-list > row > box.header > .title { margin: 6px 0; padding: 0; border-spacing: 1px; }\n"
+        C "list.boxed-list > row .title { font-size: 13px; font-weight: 400; margin: 0; padding: 0; }\n"
+        C "list.boxed-list > row .subtitle { font-size: 11px; font-weight: 400; opacity: 0.6; }\n"
+        C "list.boxed-list > row > box.header > .prefixes { margin: 0; border-spacing: 8px; }\n"
+        C "list.boxed-list > row > box.header > .suffixes { margin: 0; border-spacing: 8px; }\n"
+        C "list.boxed-list > row label, " C "list.boxed-list > row button label, " C "togglegroup label { font-size: 13px; font-weight: 400; }\n"
+        C "list.boxed-list > row label.subtitle { font-size: 11px; }\n"
+        C "list.boxed-list > row.tahoe-nav > box.header { min-height: 42px; border-spacing: 10px; }\n"
+        C "list.boxed-list > row image.lowres-icon, " C "list.boxed-list > row image.icon-dropshadow, " C "list.boxed-list > row image.normal-icons {"
+        "  -gtk-icon-size: 26px; min-width: 26px; min-height: 26px; }\n"
+        /* switch: 36x16 with a wide knob */
+        C "switch { min-width: 36px; min-height: 16px; padding: 0; border-radius: 9999px; border: none; background-color: alpha(@window_fg_color, 0.17); }\n"
+        C "switch:checked { background-color: @accent_bg_color; }\n"
+        C "switch > slider { min-width: 21px; min-height: 13px; margin: 1.5px -4.5px 1.5px 1.5px; padding: 0; border: none; border-radius: 9999px; background-color: #ffffff; transition: margin 200ms ease, background-color 200ms ease; box-shadow: 0 0.5px 1.5px rgba(0,0,0,0.25); }\n"
+        C "switch:checked > slider { margin: 1.5px 1.5px 1.5px -4.5px; }\n"
+        C "switch > image { min-width: 0; min-height: 0; -gtk-icon-size: 0px; padding: 0; margin: 0; }\n"
+        /* popup button: the value and a small capsule with two chevrons */
+        C "row.combo image.dropdown-arrow, " C "row.combo .suffixes > image:last-child, " C "row.combo box.header > image:last-child {"
+        "  -gtk-icon-source: -gtk-icontheme(\"pan-up-down-symbolic\"); -gtk-icon-size: 11px; min-width: 17px; min-height: 17px;"
+        "  border-radius: 9999px; background-color: alpha(@window_fg_color, 0.09); opacity: 1; margin: 0 3px 0 0; padding: 0; }\n"
+        C "list.boxed-list > row image.tahoe-popup { color: @window_fg_color; -gtk-icon-size: 13px; min-width: 17px; min-height: 17px; border-radius: 9999px;"
+        "  background-color: alpha(@window_fg_color, 0.09); opacity: 1; margin: 0 3px 0 0; padding: 0; }\n"
+        C "popover .tahoe-dot, " C ".tahoe-dot { min-width: 16px; min-height: 16px; border-radius: 9999px; }\n"
+        C ".tahoe-dot.tahoe-swatch-automatic { background: linear-gradient(to right, #7a8ff0, #e58fa0); }\n"
+        C ".tahoe-dot.tahoe-swatch-graphite { background-color: #8c8b8c; }\n"
+        W "banner > revealer > widget, " W "adwbanner > revealer > widget { border-radius: 10px; margin: 0 20px 10px 20px; padding: 6px 12px; box-shadow: none; border: none; background-color: alpha(@window_fg_color, 0.06); }\n"
+        C "preferencespage list:not(.boxed-list) { background: transparent; background-color: transparent; border: none; box-shadow: none; }\n"
+        C "preferencespage row.button { background-color: alpha(@window_fg_color, 0.05); border: none; border-radius: 10px; margin: 0 0 10px 0; min-height: 37px; box-shadow: none; }\n"
+        C "preferencespage row.button image { opacity: 0.4; -gtk-icon-size: 13px; }\n"
+        C "image.tahoe-chevron, " C "row image.arrow, " C "row.tahoe-nav > box.header > .suffixes > image:last-child { color: @window_fg_color; -gtk-icon-size: 13px; opacity: 0.4; margin: 0; }\n"
+        C "button.tahoe-push, dialog.tahoe-sheet button.tahoe-push, .tahoe-sheet button.tahoe-push {"
+        "  min-height: 24px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 400; border: none; box-shadow: none; }\n"
+        C "button.tahoe-push { background-color: alpha(@window_fg_color, 0.09); color: @window_fg_color; }\n"
+        C "button.tahoe-push:active { background-color: alpha(@window_fg_color, 0.17); }\n"
+        ".tahoe-sheet .tahoe-sheet-bar { margin: 4px 20px 16px 20px; }\n"
+        C ".tahoe-scale-end { font-weight: 400; font-size: 10px; opacity: 0.75; }\n"
+        C "scale { padding: 1px 0; min-height: 14px; }\n"
+        C "scale > trough { min-height: 4px; border-radius: 2px; background-color: alpha(@window_fg_color, 0.12); }\n"
+        C "scale > trough > highlight { min-height: 4px; border-radius: 2px; background-color: @accent_bg_color; }\n"
+        C "scale > trough > slider { min-width: 20px; min-height: 14px; margin: -5px 0; border-radius: 9999px; background-color: #ffffff; box-shadow: 0 0.5px 2.5px rgba(0,0,0,0.3); }\n"
+        C ".tahoe-dual { padding: 10px; }\n"
+        C ".tahoe-dual .title { font-size: 13px; }\n"
+        /* header cards */
+        C "image.tahoe-tile { color: #ffffff; border-radius: 5px; box-shadow: none; padding: 0; margin: 0; }\n"
+        C "image.tahoe-tile.tahoe-tile-s20 { -gtk-icon-size: 14px; }\n"
+        C "image.tahoe-tile.tahoe-tile-s26 { -gtk-icon-size: 18px; border-radius: 6.5px; }\n"
+        C "image.tahoe-tile.tahoe-tile-s52 { -gtk-icon-size: 44px; border-radius: 13px; }\n"
+        C ".tahoe-header-card { padding: 9px 10px; }\n"
+        C ".tahoe-card-title { font-size: 13px; font-weight: 400; }\n"
+        C ".tahoe-card-text { font-size: 11px; font-weight: 400; opacity: 0.6; }\n"
+        C ".tahoe-hero-card { padding: 24px 32px 18px 32px; }\n"
+        C ".tahoe-hero-card .tahoe-card-text { font-size: 12px; line-height: 1.4; }\n"
+        C ".tahoe-hero-title { font-size: 22px; font-weight: 700; margin-top: 8px; }\n"
+        /* pictures to choose from */
+        C "list.boxed-list > row.tahoe-top-row > box.header { min-height: 0; padding: 10px 0; }\n"
+        C "list.boxed-list > row.tahoe-top-row > box.header > .title { margin: 0; }\n"
+        C "row.tahoe-top-row > box.header > .title { margin-top: 0; }\n"
+        C "button.tahoe-choice, " C "button.tahoe-choice:hover { background: none; background-color: transparent; border: none; box-shadow: none; padding: 0; min-width: 0; min-height: 0; border-radius: 9px; }\n"
+        C ".tahoe-choice-frame { padding: 3px; border-radius: 9px; border: 2px solid transparent; }\n"
+        C ".tahoe-choice.chosen .tahoe-choice-frame { border-color: @accent_bg_color; }\n"
+        C "label.tahoe-choice-name, " C "row box box label.tahoe-choice-name.tahoe-choice-name, " C "row label.tahoe-choice-name, " C "button.tahoe-choice label.tahoe-choice-name { font-size: 11px; font-weight: 400; opacity: 0.65; }\n"
+        C "button.tahoe-choice.chosen label.tahoe-choice-name { font-weight: 700; opacity: 1; }\n"
+        C ".tahoe-accents button.tahoe-choice { margin: 0 0 0 6px; }\n"
+        C ".tahoe-accents .tahoe-choice-frame { padding: 2px; border-radius: 9999px; }\n"
+        C ".tahoe-styles button.tahoe-choice { margin: 0 3px; }\n"
+        C ".tahoe-styles { margin-bottom: 14px; }\n"
+        C "scale.tahoe-hue trough { min-height: 6px; border-radius: 3px; background: linear-gradient(to right, #f22, #ff2, #2f2, #2ff, #22f, #f2f, #f22); }\n"
+        C "scale.tahoe-hue highlight { background: none; }\n"
+        "window.mac-settings-window { font-size: 13px; letter-spacing: -0.08px; }\n"
+        "window.mac-settings-window.background.csd:not(.maximized):not(.fullscreen):not(.tiled) {"
+        "  border-radius: 22px; outline: none; border: none;"
+        "  box-shadow: 0 3px 6px rgba(0,0,0,0.18), 0 10px 28px rgba(0,0,0,0.24), 0 18px 42px rgba(0,0,0,0.14); }\n"
+        "window.mac-settings-window.background.csd:not(.maximized):not(.fullscreen):not(.tiled):backdrop {"
+        "  box-shadow: 0 3px 6px rgba(0,0,0,0.10), 0 7px 24px rgba(0,0,0,0.12); }\n"
+        "window.mac-settings-window.mac-theme-light.background.csd:not(.maximized):not(.fullscreen):not(.tiled), "
+        "window.mac-settings-window.mac-theme-light.background.csd:not(.maximized):not(.fullscreen):not(.tiled):backdrop {"
+        "  box-shadow: 0 3px 6px rgba(0,0,0,0.12), 0 10px 28px rgba(0,0,0,0.16), 0 18px 42px rgba(0,0,0,0.10); }\n"
+        C ".tahoe-swatch { min-width: 22px; min-height: 22px; border-radius: 9999px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.18); }\n"
+        C ".tahoe-swatch-multicolor { background: conic-gradient(#e5554f, #ef8c3b, #f6cf4b, #6cc067, #3aa3d8, #6a60d6, #c354a8, #e5554f); }\n"
+        C ".tahoe-swatch-blue { background-color: #3579f7; }\n"
+        C ".tahoe-swatch-purple { background-color: #9a54a3; }\n"
+        C ".tahoe-swatch-pink { background-color: #e45c9c; }\n"
+        C ".tahoe-swatch-red { background-color: #ec5f5d; }\n"
+        C ".tahoe-swatch-orange { background-color: #e9893a; }\n"
+        C ".tahoe-swatch-yellow { background-color: #f6c844; }\n"
+        C ".tahoe-swatch-green { background-color: #78b956; }\n"
+        C ".tahoe-swatch-slate { background-color: #8c8b8c; }\n"
+        C ".tahoe-radios { padding: 10px 0; }\n"
+        C ".tahoe-radios checkbutton { padding: 0; min-height: 16px; border-spacing: 6px; }\n"
+        C "check, " C "radio { min-width: 16px; min-height: 16px; -gtk-icon-size: 12px; padding: 0; border: none; box-shadow: none; background-color: alpha(@window_fg_color, 0.12); }\n"
+        C "check { border-radius: 4px; }\n"
+        C "check:checked, " C "radio:checked { background-color: @accent_bg_color; color: #ffffff; }\n"
+        /* wallpaper */
+        C ".tahoe-wall-pic { border-radius: 6px; background-color: alpha(@window_fg_color, 0.08); }\n"
+        C "button.tahoe-wall, " C "button.tahoe-wall:hover { background: none; background-color: transparent; border: none; box-shadow: none; padding: 0; min-width: 0; border-radius: 8px; }\n"
+        C "button.tahoe-wall:hover .tahoe-wall-pic { filter: brightness(1.08); }\n"
+        C ".tahoe-wall-add { border-radius: 6px; background-color: alpha(@window_fg_color, 0.07); padding: 6px 0; }\n"
+        );
+#undef C
 #undef W
 #undef SB
 #undef ROW
@@ -197,6 +352,8 @@ static GSettings *tahoe_settings(const char *id) {
         const char *uuid = g_str_has_suffix(id, "dash2dock-motion") ? "dash2dock-motion@unmade.space"
             : g_str_has_suffix(id, "compiz-alike-magic-lamp-effect") ? TAHOE_LAMP
             : g_str_has_suffix(id, "extensions.kiwi") ? "kiwi@kemma"
+            : g_str_has_suffix(id, "macw1y-tahoe") ? "macw1y-tahoe@local"
+            : g_str_has_suffix(id, "wack-lockscreen-clock") ? "wack-lockscreen-clock@rinzler69-wastaken.github.com"
             : g_str_has_suffix(id, "macw1y-hot-corners") ? "macw1y-hot-corners@local"
             : g_str_has_suffix(id, "stage-manager") ? TAHOE_STAGE : NULL;
         if (uuid) {
@@ -219,7 +376,10 @@ static GSettings *tahoe_dock(void) { return tahoe_settings("org.gnome.shell.exte
 
 static AdwPreferencesGroup *tahoe_group(AdwPreferencesPage *page, const char *title) {
     AdwPreferencesGroup *g = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
-    if (title) adw_preferences_group_set_title(g, title);
+    if (title) {
+        adw_preferences_group_set_title(g, title);
+        gtk_widget_add_css_class(GTK_WIDGET(g), "tahoe-titled");
+    }
     adw_preferences_page_add(page, g);
     return g;
 }
@@ -281,12 +441,13 @@ static void tahoe_combo_changed(GObject *o, GParamSpec *ps G_GNUC_UNUSED, gpoint
     guint i = adw_combo_row_get_selected(ADW_COMBO_ROW(o));
     if (!c->busy && i < c->n) g_settings_set_string(c->s, c->key, c->values[i]);
 }
-static void tahoe_combo(AdwPreferencesGroup *g, const char *title, GSettings *s, const char *key,
+static GtkWidget *tahoe_combo(AdwPreferencesGroup *g, const char *title, GSettings *s, const char *key,
                         const char *const *values, const char *const *names) {
-    if (!s) return;
+    if (!s) return NULL;
     GtkWidget *row = adw_combo_row_new();
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
     GtkStringList *l = gtk_string_list_new(names);
+    tahoe_list_look(ADW_COMBO_ROW(row), NULL);
     TahoeCombo *c = g_new0(TahoeCombo, 1);
     c->s = s; c->key = key; c->values = values; c->n = g_strv_length((char **)values);
     c->busy = TRUE;
@@ -299,6 +460,7 @@ static void tahoe_combo(AdwPreferencesGroup *g, const char *title, GSettings *s,
     g_free(sig);
     tahoe_combo_from_settings(s, key, row);
     adw_preferences_group_add(g, row);
+    return row;
 }
 
 static void tahoe_set_dock_size(int size) {
@@ -412,6 +574,27 @@ static void tahoe_browser_row(AdwPreferencesGroup *g) {
     adw_preferences_group_add(g, row);
 }
 
+static GtkWidget *tahoe_page_finish(AdwPreferencesPage *page, const char *id);
+static GtkWidget *tahoe_button_bar(AdwPreferencesPage *page);
+static GtkWidget *tahoe_button(const char *text);
+static void tahoe_dock_more(GtkWidget *b, gpointer s);
+static GtkWidget *tahoe_half_scale(const char *title, const char *lo, const char *hi, double min, double max, double step, GtkWidget **box_out) {
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *t = gtk_label_new(title);
+    gtk_label_set_xalign(GTK_LABEL(t), 0);
+    gtk_widget_add_css_class(t, "tahoe-card-title");
+    gtk_box_append(GTK_BOX(box), t);
+    GtkWidget *scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, min, max, step);
+    gtk_scale_set_draw_value(GTK_SCALE(scale), FALSE);
+    gtk_box_append(GTK_BOX(box), scale);
+    GtkWidget *ends = gtk_center_box_new(), *a = gtk_label_new(lo), *b = gtk_label_new(hi);
+    gtk_widget_add_css_class(a, "tahoe-scale-end");
+    gtk_widget_add_css_class(b, "tahoe-scale-end");
+    gtk_center_box_set_start_widget(GTK_CENTER_BOX(ends), a);
+    gtk_center_box_set_end_widget(GTK_CENTER_BOX(ends), b);
+    gtk_box_append(GTK_BOX(box), ends);
+    *box_out = box;
+    return scale;
+}
 static GtkWidget *get_tahoe_dock_page(void) {
     static GtkWidget *nav = NULL;
     if (nav) return nav;
@@ -425,38 +608,42 @@ static GtkWidget *get_tahoe_dock_page(void) {
     AdwPreferencesGroup *g = tahoe_group(page, "Dock");
     GtkWidget *row;
     if (s) {
-        GtkWidget *sc = tahoe_scale(T_("Размер", "Size"), T_("Маленький", "Small"), T_("Большой", "Large"), 24, 96, 1, &row);
+        GtkWidget *a, *b, *pair = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 28);
+        GtkWidget *sc = tahoe_half_scale(T_("Размер", "Size"), T_("Маленький", "Small"), T_("Большой", "Large"), 24, 96, 1, &a);
         gtk_range_set_value(GTK_RANGE(sc), g_settings_get_int(s, "dash-max-icon-size"));
         g_signal_connect(sc, "value-changed", G_CALLBACK(tahoe_size_changed), NULL);
         g_signal_connect_object(s, "changed::dash-max-icon-size", G_CALLBACK(tahoe_size_from_settings), sc, 0);
-        adw_preferences_group_add(g, row);
-        sc = tahoe_scale(T_("Увеличение", "Magnification"), T_("Выкл.", "Off"), T_("Большое", "Large"), 1.0, 3.0, 0.05, &row);
+        sc = tahoe_half_scale(T_("Увеличение", "Magnification"), T_("Выкл.", "Off"), T_("Большое", "Large"), 1.0, 3.0, 0.05, &b);
         g_settings_bind(s, "magnify-max-scale", gtk_range_get_adjustment(GTK_RANGE(sc)), "value", G_SETTINGS_BIND_DEFAULT);
-        adw_preferences_group_add(g, row);
+        gtk_box_append(GTK_BOX(pair), a);
+        gtk_box_append(GTK_BOX(pair), b);
+        gtk_widget_add_css_class(pair, "card");
+        gtk_widget_add_css_class(pair, "tahoe-dual");
+        gtk_box_set_homogeneous(GTK_BOX(pair), TRUE);
+        adw_preferences_group_add(g, pair);
+        g = tahoe_group(page, NULL);
         static const char *const pos[] = { "LEFT", "BOTTOM", "RIGHT", NULL };
         const char *posn[] = { T_("Слева", "Left"), T_("Снизу", "Bottom"), T_("Справа", "Right"), NULL };
-        tahoe_combo(g, T_("Размещение на экране", "Position on screen"), s, "dock-position", pos, posn);
+        tahoe_combo(g, T_("Размещение Dock на экране", "Dock position on screen"), s, "dock-position", pos, posn);
     }
     row = adw_combo_row_new();
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Убирать окна в Dock с эффектом", "Minimize windows using"));
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Анимация сворачивания окон", "Minimized window animation"));
     const char *eff[] = { T_("Джинн", "Genie Effect"), T_("Простое уменьшение", "Scale Effect"), NULL };
     GtkStringList *l = gtk_string_list_new(eff);
     adw_combo_row_set_model(ADW_COMBO_ROW(row), G_LIST_MODEL(l));
     g_object_unref(l);
+    tahoe_list_look(ADW_COMBO_ROW(row), NULL);
     adw_combo_row_set_selected(ADW_COMBO_ROW(row), tahoe_genie_on() ? 0 : 1);
     g_signal_connect(row, "notify::selected", G_CALLBACK(tahoe_genie_changed), NULL);
     adw_preferences_group_add(g, row);
 
-    g = tahoe_group(page, NULL);
     static const char *const dbl[] = { "toggle-maximize", "minimize", "none", NULL };
-    const char *dbln[] = { T_("Заполнить", "Fill"), T_("Убрать в Dock", "Minimize"), T_("Ничего не делать", "Do Nothing"), NULL };
-    tahoe_combo(g, T_("Двойной клик на строке заголовка окна", "Double-click a window’s title bar to"), wm, "action-double-click-titlebar", dbl, dbln);
+    const char *dbln[] = { T_("Масштабировать", "Zoom"), T_("Убрать в Dock", "Minimize"), T_("Ничего не делать", "Do Nothing"), NULL };
+    tahoe_combo(g, T_("Действие при двойном клике на строке заголовка", "Window title bar double-click action"), wm, "action-double-click-titlebar", dbl, dbln);
     tahoe_switch_inverted(g, T_("Убирать окна в Dock в значок приложения", "Minimize windows into application icon"),
         tahoe_settings("org.gnome.shell.extensions.kiwi"), "minimize-to-dock");
     if (s) {
-        static const char *const clk[] = { "minimize", "focus-or-previews", NULL };
-        const char *clkn[] = { T_("Убирать окно в Dock", "Minimize window"), T_("Показывать окна", "Show windows"), NULL };
-        tahoe_combo(g, T_("Клик на значке открытого приложения", "Click the icon of an open app to"), s, "click-action", clk, clkn);
+        g = tahoe_group(page, NULL);
         row = adw_switch_row_new();
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Автоматически скрывать или показывать Dock", "Automatically hide and show the Dock"));
         adw_switch_row_set_active(ADW_SWITCH_ROW(row), !g_settings_get_boolean(s, "dock-fixed"));
@@ -464,11 +651,7 @@ static GtkWidget *get_tahoe_dock_page(void) {
         adw_preferences_group_add(g, row);
         tahoe_switch(g, T_("Анимировать открывающиеся приложения", "Animate opening applications"), s, "animate-launch");
         tahoe_switch(g, T_("Показывать индикаторы открытых приложений", "Show indicators for open applications"), s, "show-running-indicators");
-        tahoe_switch(g, T_("Показывать недавние приложения в Dock", "Show recent apps in Dock"), s, "show-recent-apps");
-        tahoe_switch(g, T_("Показывать открытые приложения в Dock", "Show open apps in the Dock"), s, "show-running");
-        tahoe_switch(g, T_("Анимировать значки, требующие внимания", "Animate icons that need attention"), s, "dance-urgent-applications");
-        tahoe_switch(g, T_("Показывать Корзину", "Show Trash"), s, "show-trash");
-        tahoe_switch(g, T_("Показывать Dock на всех мониторах", "Show the Dock on every display"), s, "multi-monitor");
+        tahoe_switch(g, T_("Показывать предлагаемые и недавние приложения в Dock", "Show suggested and recent apps in Dock"), s, "show-recent-apps");
     }
 
     GSettings *shell = tahoe_settings("org.gnome.shell"), *stage = tahoe_settings("org.gnome.shell.extensions.stage-manager");
@@ -506,49 +689,13 @@ static GtkWidget *get_tahoe_dock_page(void) {
         tahoe_combo(g, T_("Нижний правый", "Bottom right"), hc, "bottom-right", act, actn);
     }
 
-    GtkWidget *tv = adw_toolbar_view_new();
-    GtkWidget *hb = adw_header_bar_new();
-    gtk_widget_add_css_class(hb, "flat");
-    adw_toolbar_view_add_top_bar(ADW_TOOLBAR_VIEW(tv), hb);
-    adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(tv), GTK_WIDGET(page));
-    nav = GTK_WIDGET(adw_navigation_page_new(tv, T_("Рабочий стол и Dock", "Desktop & Dock")));
-    adw_navigation_page_set_tag(ADW_NAVIGATION_PAGE(nav), "dock");
-    g_object_ref_sink(nav);
+    if (s) {
+        GtkWidget *more = tahoe_button(T_("Дополнительно…", "Advanced…"));
+        g_signal_connect(more, "clicked", G_CALLBACK(tahoe_dock_more), s);
+        gtk_box_append(GTK_BOX(tahoe_button_bar(page)), more);
+    }
+    nav = tahoe_page_finish(page, "dock");
     return nav;
 }
 
-static void tahoe_open_dock(AdwNavigationSplitView *sv, GtkListBox *box, GtkListBoxRow *row) {
-    GtkWidget *page = get_tahoe_dock_page();
-    adw_navigation_split_view_set_content(sv, ADW_NAVIGATION_PAGE(page));
-    adw_navigation_split_view_set_show_content(sv, TRUE);
-    if (box && row) gtk_list_box_select_row(box, row);
-    update_window_active_panel_id(sv, "dock");
-    schedule_update_panel_headerbar(sv);
-}
-
-static gboolean tahoe_open_dock_later(gpointer data) {
-    AdwNavigationSplitView *sv = ADW_NAVIGATION_SPLIT_VIEW(data);
-    if (g_object_get_data(G_OBJECT(sv), "mac_user_navigated")) return G_SOURCE_REMOVE;
-    tahoe_open_dock(sv, g_object_get_data(G_OBJECT(sv), "mac_main_listbox"), g_object_get_data(G_OBJECT(sv), "mac_dock_row"));
-    return G_SOURCE_REMOVE;
-}
-
-static void tahoe_add_dock_row(AdwNavigationSplitView *sv, GtkListBox *list) {
-    if (g_object_get_data(G_OBJECT(sv), "mac_dock_row")) return;
-    GtkListBoxRow *row = GTK_LIST_BOX_ROW(gtk_list_box_row_new());
-    g_object_set_data(G_OBJECT(row), "is_dock_row", GINT_TO_POINTER(1));
-    GtkWidget *grid = gtk_grid_new();
-    gtk_widget_set_hexpand(grid, TRUE);
-    gtk_grid_set_column_spacing(GTK_GRID(grid), 6);
-    gtk_grid_attach(GTK_GRID(grid), gtk_image_new_from_icon_name("view-app-grid-symbolic"), 0, 0, 1, 1);
-    GtkWidget *label = gtk_label_new("");
-    gtk_widget_set_hexpand(label, TRUE);
-    gtk_grid_attach(GTK_GRID(grid), label, 1, 0, 1, 1);
-    gtk_list_box_row_set_child(row, grid);
-    MacPanelRowData *d = g_new0(MacPanelRowData, 1);
-    d->row = row;
-    d->id = g_strdup("dock");
-    g_object_set_data_full(G_OBJECT(row), "data", d, (GDestroyNotify)g_free);
-    gtk_list_box_append(list, GTK_WIDGET(row));
-    g_object_set_data(G_OBJECT(sv), "mac_dock_row", row);
-}
+#include "mac_tahoe_panes.c"

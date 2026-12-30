@@ -655,9 +655,11 @@ export const MacSpotlightDialog = GObject.registerClass({
         this._isClosing = false;
         this._glassSyncQueued = false;
         this._appsDefaultLoaded = false;
+        this._appsButtonsBuilt = false;
         try {
             this._appSystem.connect('installed-changed', () => {
                 this._appsDefaultLoaded = false;
+                this._appsButtonsBuilt = false;
             });
         } catch (_) {}
 
@@ -907,7 +909,7 @@ export const MacSpotlightDialog = GObject.registerClass({
         this._buttonsBox.add_child(gap1);
 
 
-        this._btnFiles = this._createCircleButton('mac-spotlight-files', t('files', 'Файли'), () => {
+        this._btnFiles = this._createCircleButton('mac-spotlight-files', t('category_file', 'Файли'), () => {
             this._setMode(this._mode === 'files' ? 'search' : 'files');
         });
         this._buttonsBox.add_child(this._btnFiles);
@@ -961,7 +963,7 @@ export const MacSpotlightDialog = GObject.registerClass({
                 try {
                     for (const child of scrollView.get_children()) {
                         if (child instanceof St.ScrollBar) {
-                            child.style = 'padding: 0 !important; margin: 10px 4px 24px 0 !important;';
+                            child.style = 'padding: 0 !important; margin: 6px 4px 8px 0 !important;';
                         }
                     }
                 } catch (_) {}
@@ -977,16 +979,16 @@ export const MacSpotlightDialog = GObject.registerClass({
             hscrollbar_policy: St.PolicyType.NEVER,
             x_expand: true,
             y_expand: true,
-            style: 'max-height: 460px;',
+            style: 'max-height: 472px;',
         });
         this._scrollWrapper.add_child(this._scrollView);
         setupScrollbarConstraints(this._scrollView);
-        applyGradientBlurFade(this._scrollWrapper, 44.0, 72.0, this._scrollView);
+        applyGradientBlurFade(this._scrollWrapper, 28.0, 36.0, this._scrollView);
 
         this._resultsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 0 18px 20px 10px;',
+            style: 'padding: 0 10px 12px 10px;',
         });
         this._scrollView.add_child(this._resultsBox);
 
@@ -1037,12 +1039,12 @@ export const MacSpotlightDialog = GObject.registerClass({
         });
         this._filesScrollWrapper.add_child(this._filesScrollView);
         setupScrollbarConstraints(this._filesScrollView);
-        applyGradientBlurFade(this._filesScrollWrapper, 44.0, 72.0, this._filesScrollView);
+        applyGradientBlurFade(this._filesScrollWrapper, 28.0, 36.0, this._filesScrollView);
 
         this._filesContentBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 0 18px 20px 18px;',
+            style: 'padding: 0 14px 14px 14px;',
         });
         this._filesScrollView.add_child(this._filesContentBox);
 
@@ -1291,6 +1293,14 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         });
         this._appsCategoryScrollView.add_child(this._appsCategoryRow);
         this._buildAppsCategoryButtons();
+        this._appsButtonsBuilt = true;
+        this._appsPrewarmTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, () => {
+            this._appsPrewarmTimerId = 0;
+            if (!this._destroyed && !this._appsDefaultLoaded) {
+                try { this._loadAppsView(); } catch (_) {}
+            }
+            return GLib.SOURCE_REMOVE;
+        });
 
         try {
             for (const child of this._appsCategoryScrollView.get_children()) {
@@ -1329,7 +1339,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         this._appsContentBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 3px 21px 6px 21px;',
+            style: 'padding: 3px 21px 14px 21px;',
         });
         this._appsScrollView.add_child(this._appsContentBox);
 
@@ -1362,12 +1372,12 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         });
         this._clipboardScrollWrapper.add_child(this._clipboardScrollView);
         setupScrollbarConstraints(this._clipboardScrollView);
-        applyGradientBlurFade(this._clipboardScrollWrapper, 44.0, 72.0, this._clipboardScrollView);
+        applyGradientBlurFade(this._clipboardScrollWrapper, 28.0, 36.0, this._clipboardScrollView);
 
         this._clipboardContentBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 10px 18px 20px 18px;',
+            style: 'padding: 10px 14px 14px 14px;',
         });
         this._clipboardScrollView.add_child(this._clipboardContentBox);
 
@@ -1786,17 +1796,24 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
     _getAllApps() {
         const installed = this._appSystem.get_installed() || [];
         const seen = new Set();
+        const seenNames = new Set();
         const apps = [];
 
         for (const info of installed) {
             const id = info.get_id?.();
-            if (!id || seen.has(id) || id === 'launchpad.desktop' || id === 'wine.desktop' || id === 'winetricks.desktop' || id.startsWith('winecfg') || id.startsWith('wine-wineboot')) continue;
+            if (!id || seen.has(id) || id.startsWith('applications-') ||
+                id === 'launchpad.desktop' || id === 'wine.desktop' || id === 'winetricks.desktop' ||
+                id.startsWith('winecfg') || id.startsWith('wine-wineboot')) continue;
             if (info.get_nodisplay?.()) continue;
             if (info.should_show && !info.should_show()) continue;
             seen.add(id);
 
             const app = this._appSystem.lookup_app(id);
-            if (app && app.get_name?.()) {
+            const rawName = app?.get_name?.();
+            if (app && rawName) {
+                const nameKey = rawName.trim().toLowerCase();
+                if (seenNames.has(nameKey)) continue;
+                seenNames.add(nameKey);
                 apps.push(app);
             }
         }
@@ -1880,6 +1897,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         const category = this._selectedAppsCategory;
 
         if (q) {
+            const recentList = loadLaunchpadRecents();
+            const recentRank = new Map(recentList.map((id, idx) => [id, idx]));
             return allApps.filter(app => {
                 const name = (app.get_name() || '').toLowerCase();
                 const desc = (app.get_description?.() || '').toLowerCase();
@@ -1901,6 +1920,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 if (category && this._getAppCategory(app) !== category) return false;
                 return true;
             }).sort((a, b) => {
+                const ra = recentRank.has(a.get_id?.()) ? recentRank.get(a.get_id()) : -1;
+                const rb = recentRank.has(b.get_id?.()) ? recentRank.get(b.get_id()) : -1;
+                if (ra >= 0 && rb >= 0) return ra - rb;
+                if (ra >= 0) return -1;
+                if (rb >= 0) return 1;
                 const aName = (a.get_name() || '').toLowerCase();
                 const bName = (b.get_name() || '').toLowerCase();
                 const aStarts = aName.startsWith(q);
@@ -2120,7 +2144,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     eventType === Gio.FileMonitorEvent.MOVED_OUT) {
                     this._cachedStyling = undefined;
                     this._lastGeometryKey = null;
-                    if (this._glass) {
+                    if (this._appsPrewarmTimerId) {
+            try { GLib.source_remove(this._appsPrewarmTimerId); } catch (_) {}
+            this._appsPrewarmTimerId = 0;
+        }
+        if (this._glass) {
                         this._applyGlassUniforms();
                         this._syncGlass();
                         try { this._glass.forceRefresh?.(1); } catch (_) {}
@@ -2676,7 +2704,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(new Gio.FileIcon({ file: f }));
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('files', 'Файли');
+                this._updateFilesHintText();
                 this._optionsBtn.visible = true;
                 this._loadFilesView();
                 this._expandToHeight(530);
@@ -2688,8 +2716,10 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._entry.hint_text = t('applications', 'Програми');
                 this._optionsBtn.visible = true;
                 this._selectedAppsCategory = null;
-                this._buildAppsCategoryButtons();
-                this._appsDefaultLoaded = false;
+                if (!this._appsButtonsBuilt) {
+                    this._buildAppsCategoryButtons();
+                    this._appsButtonsBuilt = true;
+                }
                 this._loadAppsView();
                 try {
                     const vAdj = this._appsScrollView?.get_vadjustment?.() || this._appsScrollView?.vadjustment;
@@ -2876,7 +2906,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(this._filesGIcon);
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('files', 'Файли');
+                this._updateFilesHintText();
                 this._loadFilesView();
             }
 
@@ -3451,12 +3481,23 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     title: name,
                     subtitle: desc || id,
                     app,
+                    id,
                     score,
                     category: t('category_app', 'Програма'),
                 });
             }
         }
-        return hits.sort((a, b) => a.score - b.score);
+        const recentList = loadLaunchpadRecents();
+        const recentRank = new Map(recentList.map((id, idx) => [id, idx]));
+        return hits.sort((a, b) => {
+            const ra = recentRank.has(a.id) ? recentRank.get(a.id) : -1;
+            const rb = recentRank.has(b.id) ? recentRank.get(b.id) : -1;
+            if (ra >= 0 && rb >= 0) return ra - rb;
+            if (ra >= 0) return -1;
+            if (rb >= 0) return 1;
+            if (a.score !== b.score) return a.score - b.score;
+            return a.title.localeCompare(b.title);
+        });
     }
 
     _searchSettings(query) {
@@ -3680,8 +3721,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._activate(item);
             });
             btn.connect('notify::hover', () => {
-                if (btn.hover && this._mouseMoved) {
-                    this._setSelectedIndex(i);
+                if (btn.hover && this._mouseMoved && this._selectedIndex !== i) {
+                    this._setSelectedIndex(i, false);
                 }
             });
             btn.connect('motion-event', (_actor, event) => {
@@ -3691,8 +3732,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                         this._mouseMoved = true;
                     }
                 }
-                if (this._mouseMoved) {
-                    this._setSelectedIndex(i);
+                if (this._mouseMoved && this._selectedIndex !== i) {
+                    this._setSelectedIndex(i, false);
                 }
                 return Clutter.EVENT_PROPAGATE;
             });
@@ -3701,15 +3742,51 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             this._resultsBox.add_child(btn);
         }
 
-        const visibleCount = Math.min(items.length, 7);
-        const targetHeight = EXP_PILL_HEIGHT + 14 + visibleCount * 52;
+        const visibleCount = Math.min(items.length, 8);
+        const targetHeight = EXP_PILL_HEIGHT + 12 + visibleCount * 48;
         this._expandToHeight(targetHeight);
 
         this._resetPointerTracking();
         this._setSelectedIndex(0);
     }
 
-    _setSelectedIndex(index) {
+    _ensureScrollVisible(scrollView, itemActor) {
+        if (!scrollView || !itemActor) return;
+        const doScroll = () => {
+            try {
+                const vAdj = scrollView.get_vadjustment?.() || scrollView.vadjustment;
+                const content = scrollView.get_child?.();
+                if (!vAdj || !content) return;
+                const page = vAdj.page_size;
+                const upper = vAdj.upper;
+                if (!(page > 0) || !(upper > page)) return;
+                let target = itemActor;
+                while (target && target.get_parent?.() !== content) {
+                    target = target.get_parent?.();
+                }
+                const box = (target || itemActor).get_allocation_box?.();
+                if (!box) return;
+                const y1 = box.y1;
+                const y2 = box.y2;
+                const cur = vAdj.value;
+                const pad = 6;
+                if (y1 < cur + pad) {
+                    vAdj.set_value(Math.max(0, y1 - pad));
+                } else if (y2 > cur + page - pad) {
+                    vAdj.set_value(Math.min(Math.max(0, upper - page), y2 - page + pad));
+                }
+            } catch (_) {}
+        };
+        doScroll();
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            doScroll();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _setSelectedIndex(index, fromKeyboard = false) {
+        if (this._selectedIndex === index && !fromKeyboard)
+            return;
         if (this._selectedIndex >= 0 && this._resultButtons[this._selectedIndex]) {
             this._resultButtons[this._selectedIndex].remove_style_class_name('selected');
             this._resultButtons[this._selectedIndex].set_style(
@@ -3724,7 +3801,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             btn.set_style(
                 'padding: 8px 12px; margin: 2px 4px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.16);'
             );
-            try { Util.ensureActorVisibleInScrollView?.(this._scrollView, btn); } catch (_) {}
+            if (fromKeyboard)
+                this._ensureScrollVisible(this._scrollView, btn);
 
             if (this._mode === 'search' && btn.itemData) {
                 this._updateSearchResultDisplay(btn.itemData);
@@ -3738,7 +3816,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         let next = this._selectedIndex + delta;
         if (next < 0) next = this._resultButtons.length - 1;
         if (next >= this._resultButtons.length) next = 0;
-        this._setSelectedIndex(next);
+        this._setSelectedIndex(next, true);
     }
 
     _activateCurrent() {
@@ -3853,7 +3931,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
                         let title = m[2];
                         if (!title) {
-                            title = path.split('/').pop() || 'Файл';
+                            title = path.split('/').pop() || t('file', 'File');
                         }
                         const ext = path.split('.').pop().toLowerCase();
                         files.push({
@@ -3915,6 +3993,15 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         return files;
     }
 
+    _updateFilesHintText(count = this._lastFilesCount) {
+        if (!this._entry) return;
+        if (typeof count === 'number') {
+            this._entry.hint_text = tf('files', { count }, `Файли (${count} шт.)`);
+        } else {
+            this._entry.hint_text = t('category_file', 'Файли');
+        }
+    }
+
     _loadFilesView(query = '') {
         this._filesContentBox.destroy_all_children();
 
@@ -3929,6 +4016,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         if (query) {
             const q = query.toLowerCase();
             allFiles = allFiles.filter(f => f.name.toLowerCase().includes(q) || f.path.toLowerCase().includes(q));
+        }
+
+        this._lastFilesCount = allFiles.length;
+        if (this._mode === 'files') {
+            this._updateFilesHintText(allFiles.length);
         }
 
         if (allFiles.length === 0) {
@@ -4081,7 +4173,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             } else if (this._mode === 'apps') {
                 this._entry.hint_text = t('applications', 'Програми');
             } else if (this._mode === 'files') {
-                this._entry.hint_text = t('files', 'Файли');
+                this._updateFilesHintText();
             } else if (this._mode === 'clipboard') {
                 this._entry.hint_text = t('search_clipboard', 'Пошук у буфері');
             }
@@ -4349,6 +4441,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
     }
 
     _setSelectedAppIndex(index, updateAutocomplete = true, isKeyboard = false) {
+        if (this._selectedAppIndex === index && !isKeyboard)
+            return;
         if (this._selectedAppIndex >= 0 && this._appsGridButtons[this._selectedAppIndex]) {
             const prev = this._appsGridButtons[this._selectedAppIndex];
             prev.remove_style_class_name('selected');
@@ -4402,7 +4496,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     }
                 }
             }
-            try { Util.ensureActorVisibleInScrollView?.(this._appsScrollView, curr); } catch (_) {}
+            if (isKeyboard)
+                this._ensureScrollVisible(this._appsScrollView, curr);
 
             if (updateAutocomplete && curr._app) {
                 this._updateAppSelectionDisplay(curr._app);
@@ -4634,7 +4729,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             row.add_child(textBox);
 
             const titleLbl = new St.Label({
-                text: item.title || item.text || 'Елемент',
+                text: item.title || item.text || t('item', 'Item'),
                 style: 'font-size: 13.5px; font-weight: 600; color: #ffffff;',
                 x_align: Clutter.ActorAlign.START,
             });
@@ -4827,6 +4922,10 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         if (globalThis._macSpotlightDialog === this) {
             delete globalThis._macSpotlightDialog;
         }
+        if (this._appsPrewarmTimerId) {
+            try { GLib.source_remove(this._appsPrewarmTimerId); } catch (_) {}
+            this._appsPrewarmTimerId = 0;
+        }
         if (this._glass) {
             try { this._glass.destroy(); } catch (_) {}
             this._glass = null;
@@ -4961,6 +5060,10 @@ export function ensureSearchDialog() {
 export async function prewarmSpotlight() {
     try {
         const dlg = ensureSearchDialog();
+        if (dlg && !dlg.get_parent()) {
+            dlg.visible = false;
+            Main.layoutManager.uiGroup.add_child(dlg);
+        }
         if (dlg && !dlg._glass) {
             await dlg._initGlass().catch(() => {});
         }
@@ -4974,8 +5077,6 @@ export async function prewarmSpotlight() {
         if (dlg && !dlg._isOpen && !dlg._gpuPrewarmed) {
             dlg._gpuPrewarmed = true;
             try {
-                if (!dlg.get_parent())
-                    Main.layoutManager.uiGroup.add_child(dlg);
                 const mon = Main.layoutManager.primaryMonitor;
                 if (mon) {
                     dlg.set_position(0, 0);

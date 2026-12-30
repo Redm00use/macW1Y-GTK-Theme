@@ -1064,11 +1064,25 @@ if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
             around = cogl_color_out;
             if (dist < 3.0 || (abs(p.x) <= halfSize.x && abs(p.y) <= halfSize.y)) {
                 vec2 off = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
-                vec2 edge = q.x > 0.0 && q.y > 0.0 ? off * (halfSize + vec2(2.5)) :
-                    (q.x > q.y ? vec2(off.x * (halfSize.x + 2.5), p.y) : vec2(p.x, off.y * (halfSize.y + 2.5)));
-                vec2 at = (edge + halfSize + vec2(frame_x + 2.0, frame_y + 2.0)) / vec2(buf_w + 3.0, buf_h + 3.0);
+                // The shadow of the two nearest straight sides: beyond the corner itself it
+                // is much weaker, which left a white arc over light backgrounds
+                bool corner = q.x > 0.0 && q.y > 0.0;
+                vec2 side = halfSize - vec2(r);
+                vec2 to = halfSize + vec2(frame_x + 2.0, frame_y + 2.0);
+                vec2 size = vec2(buf_w + 3.0, buf_h + 3.0);
+                vec2 at_x = vec2(off.x * (halfSize.x + 2.5), corner ? off.y * side.y : p.y);
+                vec2 at_y = vec2(corner ? off.x * side.x : p.x, off.y * (halfSize.y + 2.5));
                 // A jump in the coordinates would pick a far too small mipmap
-                around = vec4(0.0, 0.0, 0.0, textureLod(cogl_sampler0, clamp(at, 0.0, 1.0), 0.0).a);
+                float shade_x = textureLod(cogl_sampler0, clamp((at_x + to) / size, 0.0, 1.0), 0.0).a;
+                float shade_y = textureLod(cogl_sampler0, clamp((at_y + to) / size, 0.0, 1.0), 0.0).a;
+                float turn = corner ? q.y / (q.x + q.y) : (q.x > q.y ? 0.0 : 1.0);
+                float shade = mix(shade_x, shade_y, turn);
+                if (corner) {
+                    vec2 tip = off * (halfSize + vec2(2.5));
+                    float shade_tip = textureLod(cogl_sampler0, clamp((tip + to) / size, 0.0, 1.0), 0.0).a;
+                    shade = mix(shade, shade_tip, clamp(dist / (r * 0.33 + 3.5), 0.0, 1.0));
+                }
+                around = vec4(0.0, 0.0, 0.0, shade);
             }
             float line = clamp(1.0 - abs(dist - 0.5) / step_px, 0.0, 1.0) * 0.45 / step_px;
             around = around * (1.0 - line) + vec4(0.0, 0.0, 0.0, line);
@@ -1121,17 +1135,56 @@ export function createWindowCornerEffect() {
             vfunc_get_static_snippet() {
                 return Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY);
             }
-
-            vfunc_paint_target(node, context) {
-                const small = Main.overview.visible;
-                this.get_pipeline()?.set_layer_filters(0,
-                    small ? Cogl.PipelineFilter.LINEAR_MIPMAP_LINEAR : Cogl.PipelineFilter.LINEAR,
-                    Cogl.PipelineFilter.LINEAR);
-                super.vfunc_paint_target(node, context);
-            }
         });
     }
-    return new globalThis.__macWindowCornerClass();
+    const effect = new globalThis.__macWindowCornerClass();
+    _smoothEffects.add(effect);
+    _queueSmoothing();
+    return effect;
+}
+
+// The filter belongs to the pipeline, which Clutter makes anew when the window
+// changes its size. Setting it on these occasions costs nothing per frame.
+const _smoothEffects = new Set();
+let _smoothId = 0;
+let _smoothFor = [];
+
+function _smoothNow() {
+    const min = Main.overview.visible ? Cogl.PipelineFilter.LINEAR_MIPMAP_LINEAR : Cogl.PipelineFilter.LINEAR;
+    for (const effect of _smoothEffects) {
+        try {
+            if (effect.get_actor())
+                effect.get_pipeline()?.set_layer_filters(0, min, Cogl.PipelineFilter.LINEAR);
+            else
+                _smoothEffects.delete(effect);
+        } catch (_) {
+            _smoothEffects.delete(effect);
+        }
+    }
+}
+
+function _queueSmoothing() {
+    if (_smoothId)
+        return;
+    // after the frame that makes the new pipeline
+    _smoothId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 34, () => {
+        _smoothId = 0;
+        _smoothNow();
+        return GLib.SOURCE_REMOVE;
+    });
+}
+
+function _followOverview(on) {
+    for (const id of _smoothFor)
+        Main.overview.disconnect(id);
+    _smoothFor = on ? ['showing', 'shown', 'hidden'].map(s => Main.overview.connect(s, () => {
+        _smoothNow();
+        _queueSmoothing();
+    })) : [];
+    if (!on && _smoothId) {
+        GLib.source_remove(_smoothId);
+        _smoothId = 0;
+    }
 }
 
 const _cornerTrackedActors = new Map();
@@ -1183,6 +1236,7 @@ function _syncActorCornerEffect(actor) {
         setCornerFloatUniform(e, 'frame_h', frm.height);
         setCornerFloatUniform(e, 'corner_r', r);
     } catch (_) {}
+    _queueSmoothing();
 }
 
 function _attachCornerEffect(actor) {
@@ -1227,6 +1281,7 @@ function _detachCornerEffect(actor) {
 
 function _enableGlobalWindowCorners() {
     try {
+        _followOverview(true);
         const actors = global.compositor?.get_window_actors?.() ?? global.get_window_actors?.() ?? [];
         for (const a of actors)
             _attachCornerEffect(a);
@@ -1245,6 +1300,7 @@ function _enableGlobalWindowCorners() {
 }
 
 function _disableGlobalWindowCorners() {
+    _followOverview(false);
     for (const [obj, id] of _cornerWmSignals) {
         try { obj.disconnect(id); } catch (_) {}
     }

@@ -35,6 +35,22 @@ export default class KiwiExtension extends Extension {
         }
     }
 
+    // Quick Look and Get Info of 0.12. Quick Look needs GStreamer, so both are loaded
+    // on their own: a missing library must not take the whole extension down.
+    _loadFileViewers() {
+        if (this._fileViewers)
+            return;
+        this._fileViewers = [];
+        for (const name of ['tahoeQuickLook', 'tahoeGetInfo']) {
+            import(`./apps/${name}.js`).then(mod => {
+                if (!this._settings || !this._fileViewers)
+                    return;
+                mod.enable();
+                this._fileViewers.push(mod);
+            }).catch(e => console.warn(`[kiwi] ${name}: ${e}`));
+        }
+    }
+
     _on_settings_changed(key) {
         const gettextFunc = this.gettext ? this.gettext.bind(this) : (m => m);
         try {
@@ -73,6 +89,7 @@ export default class KiwiExtension extends Extension {
                     fullscreenSpacesEnable();
             } catch (e) { console.warn(`[kiwi] fullscreenSpaces: ${e}`); }
             this._syncMinimizedToDock();
+            this._loadFileViewers();
             return;
         }
 
@@ -338,6 +355,10 @@ export default class KiwiExtension extends Extension {
     }
 
     disable() {
+        for (const mod of this._fileViewers ?? []) {
+            try { mod.disable(); } catch (e) { console.warn(`[kiwi] file viewers: ${e}`); }
+        }
+        this._fileViewers = null;
         globalThis._macKiwiReady = false;
         if (this._origMenuOpenState && Main.panel?.menuManager) {
             Main.panel.menuManager._onMenuOpenState = this._origMenuOpenState;

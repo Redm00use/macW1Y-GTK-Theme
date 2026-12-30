@@ -1387,6 +1387,10 @@ typedef struct {
     GtkWidget *trash_btn;
     GtkWidget *eject_btn;
     GtkWidget *view_controls;
+    GtkWidget *columns_btn;
+    GtkWidget *columns_hscroll;
+    GtkWidget *columns_box;
+    GPtrArray *columns_entries;
     GtkWidget *more_btn;
     GtkWidget *search_btn;
     GObject *bound_slot;
@@ -2384,6 +2388,8 @@ static void mac_on_selection_changed(GtkSelectionModel *model G_GNUC_UNUSED,
     mac_update_toolbar_button_states((MacNautilusCtx *)user_data);
 }
 
+static void mac_mc_load_root(MacNautilusCtx *ctx, GFile *dir);
+
 static void mac_on_slot_location_changed(GObject *obj G_GNUC_UNUSED,
                                          GParamSpec *pspec G_GNUC_UNUSED,
                                          gpointer user_data)
@@ -2391,6 +2397,12 @@ static void mac_on_slot_location_changed(GObject *obj G_GNUC_UNUSED,
     MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
     mac_ctx_schedule_rebind(ctx);
     mac_update_toolbar_button_states(ctx);
+    if (ctx && ctx->columns_btn && GTK_IS_TOGGLE_BUTTON(ctx->columns_btn) &&
+        gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(ctx->columns_btn))) {
+        GFile *loc = mac_get_active_slot_location(ctx);
+        mac_mc_load_root(ctx, loc);
+        if (loc) g_object_unref(loc);
+    }
 }
 
 static void mac_ctx_clear_slot(MacNautilusCtx *ctx)
@@ -2867,12 +2879,168 @@ static GtkWidget *mac_build_sort_popover(MacNautilusCtx *ctx)
     return pop;
 }
 
+static gboolean mac_open_get_info_for_ctx(MacNautilusCtx *ctx)
+{
+    if (!ctx) return FALSE;
+    GFile *target = mac_get_first_selected_location(ctx);
+    if (!target) target = mac_get_active_slot_location(ctx);
+    if (!target) return FALSE;
+
+    char *uri = g_file_get_uri(target);
+    g_object_unref(target);
+    if (!uri) return FALSE;
+
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (bus) {
+        g_dbus_connection_call(bus,
+            "org.macw1y.GetInfo",
+            "/org/macw1y/GetInfo",
+            "org.macw1y.GetInfo",
+            "ShowInfo",
+            g_variant_new("(s)", uri),
+            NULL,
+            G_DBUS_CALL_FLAGS_NONE,
+            -1,
+            NULL,
+            NULL,
+            NULL);
+        g_object_unref(bus);
+    }
+    g_free(uri);
+    return TRUE;
+}
+
+static MacNautilusCtx *mac_find_active_nautilus_ctx(void)
+{
+    GListModel *toplevels = gtk_window_get_toplevels();
+    if (!toplevels) return NULL;
+    guint n = g_list_model_get_n_items(toplevels);
+    MacNautilusCtx *fallback = NULL;
+    for (guint i = 0; i < n; i++) {
+        gpointer obj = g_list_model_get_item(toplevels, i);
+        if (obj) {
+            MacNautilusCtx *c = g_object_get_data(G_OBJECT(obj), "mac_nautilus_ctx");
+            if (c) {
+                if (GTK_IS_WINDOW(obj) && gtk_window_is_active(GTK_WINDOW(obj))) {
+                    g_object_unref(obj);
+                    return c;
+                }
+                if (!fallback) fallback = c;
+            }
+            g_object_unref(obj);
+        }
+    }
+    return fallback;
+}
+
+static GtkWidget *mac_find_selected_item_widget(GtkWidget *root)
+{
+    if (!root || !gtk_widget_get_mapped(root)) return NULL;
+    for (GtkWidget *c = gtk_widget_get_first_child(root); c; c = gtk_widget_get_next_sibling(c)) {
+        if (!gtk_widget_get_mapped(c)) continue;
+        if (gtk_widget_get_state_flags(c) & GTK_STATE_FLAG_SELECTED) {
+            return c;
+        }
+        GtkWidget *found = mac_find_selected_item_widget(c);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static gboolean mac_trigger_quicklook_for_ctx(MacNautilusCtx *ctx)
+{
+    if (!ctx || !ctx->window) return FALSE;
+    static gint64 last_ql_us = 0;
+    gint64 now_us = g_get_monotonic_time();
+    if (now_us - last_ql_us < 400000) return TRUE;
+    last_ql_us = now_us;
+    GFile *target = mac_get_first_selected_location(ctx);
+    if (!target) return FALSE;
+
+    char *uri = g_file_get_uri(target);
+    g_object_unref(target);
+    if (!uri) return FALSE;
+
+    int rx = 0, ry = 0, rw = 0, rh = 0;
+    GtkWidget *view = mac_get_active_view_widget(ctx);
+    GtkWidget *sel_w = mac_find_selected_item_widget(view ? view : GTK_WIDGET(ctx->window));
+    if (sel_w) {
+        graphene_rect_t bounds;
+        if (gtk_widget_compute_bounds(sel_w, GTK_WIDGET(ctx->window), &bounds)) {
+            rx = (int)bounds.origin.x;
+            ry = (int)bounds.origin.y;
+            rw = (int)bounds.size.width;
+            rh = (int)bounds.size.height;
+        }
+    }
+
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (bus) {
+        if (rw > 0 && rh > 0) {
+            g_dbus_connection_call(bus,
+                "org.gnome.NautilusPreviewer",
+                "/org/gnome/NautilusPreviewer",
+                "org.gnome.NautilusPreviewer",
+                "ShowFileInWindow",
+                g_variant_new("(siiiib)", uri, rx, ry, rw, rh, TRUE),
+                NULL,
+                G_DBUS_CALL_FLAGS_NONE,
+                -1,
+                NULL,
+                NULL,
+                NULL);
+        } else {
+            g_dbus_connection_call(bus,
+                "org.gnome.NautilusPreviewer",
+                "/org/gnome/NautilusPreviewer",
+                "org.gnome.NautilusPreviewer",
+                "ShowFile",
+                g_variant_new("(sib)", uri, 0, TRUE),
+                NULL,
+                G_DBUS_CALL_FLAGS_NONE,
+                -1,
+                NULL,
+                NULL,
+                NULL);
+        }
+        g_object_unref(bus);
+    }
+    g_free(uri);
+    return TRUE;
+}
+
+static gboolean mac_on_window_key_pressed(GtkEventControllerKey *ctrl G_GNUC_UNUSED,
+                                          guint keyval,
+                                          guint keycode G_GNUC_UNUSED,
+                                          GdkModifierType state,
+                                          gpointer user_data)
+{
+    MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
+    if ((state & GDK_CONTROL_MASK) && (keyval == GDK_KEY_i || keyval == GDK_KEY_I)) {
+        if (mac_open_get_info_for_ctx(ctx)) {
+            return TRUE;
+        }
+    }
+    if ((state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK)) == 0 && keyval == GDK_KEY_space) {
+        GtkWidget *focus = ctx && ctx->window ? gtk_window_get_focus(GTK_WINDOW(ctx->window)) : NULL;
+        if (focus && (GTK_IS_EDITABLE(focus) || GTK_IS_TEXT_VIEW(focus) || GTK_IS_TEXT(focus))) {
+            return FALSE;
+        }
+        if (mac_trigger_quicklook_for_ctx(ctx)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 static void mac_on_info_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 {
     MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
-    GtkWidget *view = mac_get_active_view_widget(ctx);
-    if (view) {
-        gtk_widget_activate_action(view, "view.properties", NULL);
+    if (!mac_open_get_info_for_ctx(ctx)) {
+        GtkWidget *view = mac_get_active_view_widget(ctx);
+        if (view) {
+            gtk_widget_activate_action(view, "view.properties", NULL);
+        }
     }
 }
 
@@ -3026,6 +3194,562 @@ static void mac_on_view_controls_popover_show(GtkWidget *pop, gpointer user_data
                     g_object_ref(pop), g_object_unref);
 }
 
+typedef struct {
+    GFile *dir;
+    GtkWidget *pane;
+    int col_idx;
+} MacMillerCol;
+
+static void mac_mc_free_col(gpointer p) {
+    MacMillerCol *c = (MacMillerCol *)p;
+    if (!c) return;
+    if (c->dir) g_object_unref(c->dir);
+    g_free(c);
+}
+
+static void mac_draw_columns_icon(GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer user_data G_GNUC_UNUSED) {
+    GdkRGBA fg;
+    gtk_widget_get_color(GTK_WIDGET(area), &fg);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
+
+    /* macOS Finder Miller Columns glyph: crisp 16x12 rounded frame centered in 18x18 */
+    double rw = MIN(16.0, w - 2.0);
+    double rh = MIN(12.0, h - 4.0);
+    double x0 = (w - rw) * 0.5;
+    double y0 = (h - rh) * 0.5;
+    double r = 2.2;
+
+    /* Subtle fill inside first column to match Finder style */
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x0 + r, y0 + r, r, G_PI, 3 * G_PI / 2);
+    cairo_line_to(cr, x0 + rw / 3.0, y0);
+    cairo_line_to(cr, x0 + rw / 3.0, y0 + rh);
+    cairo_line_to(cr, x0 + r, y0 + rh);
+    cairo_arc(cr, x0 + r, y0 + rh - r, r, G_PI / 2, G_PI);
+    cairo_close_path(cr);
+    cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.22);
+    cairo_fill(cr);
+
+    /* Outer frame */
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x0 + rw - r, y0 + r, r, -G_PI / 2, 0);
+    cairo_arc(cr, x0 + rw - r, y0 + rh - r, r, 0, G_PI / 2);
+    cairo_arc(cr, x0 + r, y0 + rh - r, r, G_PI / 2, G_PI);
+    cairo_arc(cr, x0 + r, y0 + r, r, G_PI, 3 * G_PI / 2);
+    cairo_close_path(cr);
+    cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.90);
+    cairo_set_line_width(cr, 1.25);
+    cairo_stroke(cr);
+
+    /* Two internal vertical dividers */
+    double x1 = round(x0 + rw / 3.0) + 0.0;
+    double x2 = round(x0 + 2.0 * rw / 3.0) + 0.0;
+    cairo_set_line_width(cr, 1.15);
+    cairo_move_to(cr, x1, y0 + 0.6);
+    cairo_line_to(cr, x1, y0 + rh - 0.6);
+    cairo_move_to(cr, x2, y0 + 0.6);
+    cairo_line_to(cr, x2, y0 + rh - 0.6);
+    cairo_stroke(cr);
+}
+
+static const char *mac_mc_folder_icon_name(const char *basename) {
+    if (!basename) return "folder";
+    gchar *low = g_utf8_strdown(basename, -1);
+    const char *icon = "folder";
+    if (strcmp(low, "desktop") == 0 || strstr(low, "десктоп") || strstr(low, "робочий стіл"))
+        icon = "user-desktop";
+    else if (strcmp(low, "documents") == 0 || strstr(low, "документ"))
+        icon = "folder-documents";
+    else if (strcmp(low, "downloads") == 0 || strstr(low, "завантаж"))
+        icon = "folder-download";
+    else if (strcmp(low, "pictures") == 0 || strcmp(low, "obrazy") == 0 || strstr(low, "зображ") || strstr(low, "фото"))
+        icon = "folder-pictures";
+    else if (strcmp(low, "music") == 0 || strcmp(low, "muzyka") == 0 || strstr(low, "музик"))
+        icon = "folder-music";
+    else if (strcmp(low, "videos") == 0 || strcmp(low, "wideo") == 0 || strstr(low, "відео"))
+        icon = "folder-videos";
+    else if (strcmp(low, "templates") == 0 || strstr(low, "шаблон"))
+        icon = "folder-templates";
+    else if (strcmp(low, "public") == 0 || strstr(low, "публіч"))
+        icon = "folder-publicshare";
+    g_free(low);
+    return icon;
+}
+
+static GtkWidget *mac_mc_make_color_icon(const char *name, GIcon *gicon, gboolean is_dir, int px_size) {
+    if (is_dir) {
+        GtkWidget *img = gtk_image_new_from_icon_name(mac_mc_folder_icon_name(name));
+        gtk_image_set_pixel_size(GTK_IMAGE(img), px_size);
+        return img;
+    }
+    if (gicon && G_IS_THEMED_ICON(gicon)) {
+        const char *const *names = g_themed_icon_get_names(G_THEMED_ICON(gicon));
+        if (names) {
+            for (int i = 0; names[i] != NULL; i++) {
+                if (g_str_has_suffix(names[i], "-symbolic")) {
+                    gsize len = strlen(names[i]) - 9;
+                    char *non_sym = g_strndup(names[i], len);
+                    GtkIconTheme *theme = gtk_icon_theme_get_for_display(gdk_display_get_default());
+                    if (theme && gtk_icon_theme_has_icon(theme, non_sym)) {
+                        GtkWidget *img = gtk_image_new_from_icon_name(non_sym);
+                        gtk_image_set_pixel_size(GTK_IMAGE(img), px_size);
+                        g_free(non_sym);
+                        return img;
+                    }
+                    g_free(non_sym);
+                } else {
+                    GtkIconTheme *theme = gtk_icon_theme_get_for_display(gdk_display_get_default());
+                    if (theme && gtk_icon_theme_has_icon(theme, names[i])) {
+                        GtkWidget *img = gtk_image_new_from_icon_name(names[i]);
+                        gtk_image_set_pixel_size(GTK_IMAGE(img), px_size);
+                        return img;
+                    }
+                }
+            }
+        }
+    }
+    GtkWidget *img = gicon
+        ? gtk_image_new_from_gicon(gicon)
+        : gtk_image_new_from_icon_name("text-x-generic");
+    gtk_image_set_pixel_size(GTK_IMAGE(img), px_size);
+    return img;
+}
+
+static gboolean mac_mc_scroll_end_idle(gpointer user_data) {
+    GtkWidget *hscroll = GTK_WIDGET(user_data);
+    if (hscroll && GTK_IS_SCROLLED_WINDOW(hscroll)) {
+        GtkAdjustment *adj = gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(hscroll));
+        if (adj) {
+            double max_val = gtk_adjustment_get_upper(adj) - gtk_adjustment_get_page_size(adj);
+            if (max_val > 0) gtk_adjustment_set_value(adj, max_val);
+        }
+    }
+    g_object_unref(hscroll);
+    return G_SOURCE_REMOVE;
+}
+
+static void mac_mc_trim_after(MacNautilusCtx *ctx, int col_idx) {
+    if (!ctx || !ctx->columns_entries || !ctx->columns_box) return;
+    while ((int)ctx->columns_entries->len > col_idx + 1) {
+        guint last = ctx->columns_entries->len - 1;
+        MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, last);
+        if (col && col->pane && gtk_widget_get_parent(col->pane) == ctx->columns_box) {
+            gtk_box_remove(GTK_BOX(ctx->columns_box), col->pane);
+        }
+        g_ptr_array_remove_index(ctx->columns_entries, last);
+    }
+}
+
+static int mac_mc_ideal_width(GFile *dir) {
+    int longest = 14;
+    if (dir) {
+        GFileEnumerator *en = g_file_enumerate_children(dir, "standard::name,standard::is-hidden", G_FILE_QUERY_INFO_NONE, NULL, NULL);
+        if (en) {
+            GFileInfo *info = NULL;
+            while ((info = g_file_enumerator_next_file(en, NULL, NULL)) != NULL) {
+                if (!g_file_info_get_is_hidden(info)) {
+                    const char *nm = g_file_info_get_name(info);
+                    if (nm) {
+                        int len = (int)g_utf8_strlen(nm, -1);
+                        if (len > longest) longest = len;
+                    }
+                }
+                g_object_unref(info);
+            }
+            g_object_unref(en);
+        }
+    }
+    int w = longest * 8 + 64;
+    return CLAMP(w, 190, 360);
+}
+
+static void mac_mc_resize_cols(MacNautilusCtx *ctx, int col_idx, const char *mode) {
+    if (!ctx || !ctx->columns_entries) return;
+    if (g_strcmp0(mode, "this") == 0 && col_idx >= 0 && col_idx < (int)ctx->columns_entries->len) {
+        MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, col_idx);
+        if (col && col->dir && col->pane) {
+            gtk_widget_set_size_request(col->pane, mac_mc_ideal_width(col->dir), -1);
+        }
+    } else if (g_strcmp0(mode, "all_ind") == 0) {
+        for (guint i = 0; i < ctx->columns_entries->len; i++) {
+            MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, i);
+            if (col && col->dir && col->pane) {
+                gtk_widget_set_size_request(col->pane, mac_mc_ideal_width(col->dir), -1);
+            }
+        }
+    } else if (g_strcmp0(mode, "all_eq") == 0) {
+        int max_w = 220;
+        for (guint i = 0; i < ctx->columns_entries->len; i++) {
+            MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, i);
+            if (col && col->dir) {
+                int w = mac_mc_ideal_width(col->dir);
+                if (w > max_w) max_w = w;
+            }
+        }
+        for (guint i = 0; i < ctx->columns_entries->len; i++) {
+            MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, i);
+            if (col && col->dir && col->pane) {
+                gtk_widget_set_size_request(col->pane, max_w, -1);
+            }
+        }
+    }
+}
+
+typedef struct {
+    MacNautilusCtx *ctx;
+    GtkWidget *popover;
+    int col_idx;
+    const char *mode;
+} MacMcMenuAction;
+
+static void mac_mc_on_menu_btn(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
+    MacMcMenuAction *act = (MacMcMenuAction *)user_data;
+    mac_mc_resize_cols(act->ctx, act->col_idx, act->mode);
+    if (act->popover) gtk_popover_popdown(GTK_POPOVER(act->popover));
+}
+
+static void mac_mc_free_act(gpointer data, GClosure *closure G_GNUC_UNUSED) {
+    g_free(data);
+}
+
+static void mac_mc_unref_file(gpointer data, GClosure *closure G_GNUC_UNUSED) {
+    if (data) g_object_unref(data);
+}
+
+static void mac_mc_on_right_click(GtkGestureClick *gesture G_GNUC_UNUSED, int n_press G_GNUC_UNUSED, double x, double y, gpointer user_data) {
+    MacMillerCol *col = (MacMillerCol *)user_data;
+    MacNautilusCtx *ctx = col ? (MacNautilusCtx *)g_object_get_data(G_OBJECT(col->pane), "mac_mc_ctx") : NULL;
+    if (!col || !ctx || !col->pane) return;
+
+    GtkWidget *pop = gtk_popover_new();
+    gtk_popover_set_has_arrow(GTK_POPOVER(pop), FALSE);
+    gtk_widget_add_css_class(pop, "mac-columns-menu");
+    GdkRectangle rect = { (int)x, (int)y, 1, 1 };
+    gtk_popover_set_pointing_to(GTK_POPOVER(pop), &rect);
+    gtk_widget_set_parent(pop, col->pane);
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    struct { const char *key; const char *fb; const char *mode; } items[] = {
+        { "col_right_size_this", "Right Size This Column", "this" },
+        { "col_right_size_all_ind", "Right Size All Columns Individually", "all_ind" },
+        { "col_right_size_all_eq", "Right Size All Columns Equally", "all_eq" },
+    };
+    for (int i = 0; i < 3; i++) {
+        GtkWidget *b = gtk_button_new_with_label(mac_tr(items[i].key, items[i].fb));
+        gtk_widget_add_css_class(b, "flat");
+        MacMcMenuAction *act = g_new0(MacMcMenuAction, 1);
+        act->ctx = ctx;
+        act->popover = pop;
+        act->col_idx = col->col_idx;
+        act->mode = items[i].mode;
+        g_signal_connect_data(b, "clicked", G_CALLBACK(mac_mc_on_menu_btn), act, mac_mc_free_act, 0);
+        gtk_box_append(GTK_BOX(box), b);
+    }
+    gtk_popover_set_child(GTK_POPOVER(pop), box);
+    gtk_popover_popup(GTK_POPOVER(pop));
+}
+
+static void mac_mc_open_file_cb(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
+    GFile *f = G_FILE(user_data);
+    if (!f) return;
+    char *uri = g_file_get_uri(f);
+    if (uri) {
+        g_app_info_launch_default_for_uri(uri, NULL, NULL);
+        g_free(uri);
+    }
+}
+
+static void mac_mc_quicklook_cb(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
+    GFile *f = G_FILE(user_data);
+    if (!f) return;
+    char *path = g_file_get_path(f);
+    if (path) {
+        const char *argv[] = { "mac-quicklook", path, NULL };
+        g_spawn_async(NULL, (char **)argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+        g_free(path);
+    }
+}
+
+static void mac_mc_append_dir(MacNautilusCtx *ctx, GFile *dir, int col_idx);
+
+static void mac_mc_append_inspector(MacNautilusCtx *ctx, GFile *file, int col_idx) {
+    if (!ctx || !file || !ctx->columns_box || !ctx->columns_entries) return;
+
+    GtkWidget *pane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_widget_add_css_class(pane, "mac-col-inspector");
+    gtk_widget_set_size_request(pane, 270, -1);
+    gtk_widget_set_margin_bottom(pane, 58);
+    gtk_widget_set_vexpand(pane, TRUE);
+
+    GFileInfo *info = g_file_query_info(file, "standard::display-name,standard::content-type,standard::size,standard::icon,time::modified", G_FILE_QUERY_INFO_NONE, NULL, NULL);
+    const char *dname = info ? g_file_info_get_display_name(info) : NULL;
+    const char *ctype = info ? g_file_info_get_content_type(info) : NULL;
+    goffset sz = info ? g_file_info_get_size(info) : 0;
+    GDateTime *mtime = info ? g_file_info_get_modification_date_time(info) : NULL;
+
+    GtkWidget *preview_widget = NULL;
+    if (ctype && g_str_has_prefix(ctype, "image/")) {
+        GdkTexture *tex = gdk_texture_new_from_file(file, NULL);
+        if (tex) {
+            preview_widget = gtk_picture_new_for_paintable(GDK_PAINTABLE(tex));
+            gtk_picture_set_can_shrink(GTK_PICTURE(preview_widget), TRUE);
+            gtk_widget_set_size_request(preview_widget, 190, 145);
+            gtk_widget_add_css_class(preview_widget, "mac-col-preview-img");
+            g_object_unref(tex);
+        }
+    }
+    if (!preview_widget) {
+        GIcon *gicon = info ? g_file_info_get_icon(info) : NULL;
+        preview_widget = mac_mc_make_color_icon(dname, gicon, FALSE, 84);
+    }
+    gtk_widget_set_halign(preview_widget, GTK_ALIGN_CENTER);
+    gtk_widget_set_margin_top(preview_widget, 12);
+    gtk_box_append(GTK_BOX(pane), preview_widget);
+
+    GtkWidget *title = gtk_label_new(dname ? dname : "");
+    gtk_label_set_wrap(GTK_LABEL(title), TRUE);
+    gtk_label_set_justify(GTK_LABEL(title), GTK_JUSTIFY_CENTER);
+    gtk_widget_set_halign(title, GTK_ALIGN_CENTER);
+    gtk_widget_add_css_class(title, "mac-col-insp-title");
+    gtk_box_append(GTK_BOX(pane), title);
+
+    gtk_box_append(GTK_BOX(pane), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+
+    if (ctype) {
+        char *desc = g_content_type_get_description(ctype);
+        if (desc) {
+            GtkWidget *kr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+            GtkWidget *kl = gtk_label_new(mac_tr("kind", "Kind"));
+            gtk_widget_add_css_class(kl, "mac-col-meta-key");
+            gtk_widget_set_hexpand(kl, TRUE);
+            gtk_label_set_xalign(GTK_LABEL(kl), 0.0f);
+            GtkWidget *vl = gtk_label_new(desc);
+            gtk_widget_add_css_class(vl, "mac-col-meta-val");
+            gtk_label_set_ellipsize(GTK_LABEL(vl), PANGO_ELLIPSIZE_END);
+            gtk_box_append(GTK_BOX(kr), kl);
+            gtk_box_append(GTK_BOX(kr), vl);
+            gtk_box_append(GTK_BOX(pane), kr);
+            g_free(desc);
+        }
+    }
+
+    char *sz_str = g_format_size((guint64)MAX(0, sz));
+    GtkWidget *sz_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *kl = gtk_label_new(mac_tr("size", "Size"));
+    gtk_widget_add_css_class(kl, "mac-col-meta-key");
+    gtk_widget_set_hexpand(kl, TRUE);
+    gtk_label_set_xalign(GTK_LABEL(kl), 0.0f);
+    GtkWidget *vl = gtk_label_new(sz_str);
+    gtk_widget_add_css_class(vl, "mac-col-meta-val");
+    gtk_box_append(GTK_BOX(sz_row), kl);
+    gtk_box_append(GTK_BOX(sz_row), vl);
+    gtk_box_append(GTK_BOX(pane), sz_row);
+    g_free(sz_str);
+
+    if (mtime) {
+        char *mstr = g_date_time_format(mtime, "%Y-%m-%d %H:%M");
+        if (mstr) {
+            GtkWidget *mr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+            GtkWidget *mkl = gtk_label_new(mac_tr("modified", "Modified"));
+            gtk_widget_add_css_class(mkl, "mac-col-meta-key");
+            gtk_widget_set_hexpand(mkl, TRUE);
+            gtk_label_set_xalign(GTK_LABEL(mkl), 0.0f);
+            GtkWidget *mvl = gtk_label_new(mstr);
+            gtk_widget_add_css_class(mvl, "mac-col-meta-val");
+            gtk_box_append(GTK_BOX(mr), mkl);
+            gtk_box_append(GTK_BOX(mr), mvl);
+            gtk_box_append(GTK_BOX(pane), mr);
+            g_free(mstr);
+        }
+        g_date_time_unref(mtime);
+    }
+
+    GtkWidget *btns = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_halign(btns, GTK_ALIGN_CENTER);
+    gtk_widget_set_margin_top(btns, 10);
+    GtkWidget *open_b = gtk_button_new_with_label(mac_tr("action_open", "Open"));
+    gtk_widget_add_css_class(open_b, "pill");
+    gtk_widget_add_css_class(open_b, "mac-col-pill-btn");
+    g_signal_connect_data(open_b, "clicked", G_CALLBACK(mac_mc_open_file_cb), g_object_ref(file), mac_mc_unref_file, 0);
+    GtkWidget *ql_b = gtk_button_new_with_label("Quick Look");
+    gtk_widget_add_css_class(ql_b, "pill");
+    gtk_widget_add_css_class(ql_b, "mac-col-pill-btn");
+    g_signal_connect_data(ql_b, "clicked", G_CALLBACK(mac_mc_quicklook_cb), g_object_ref(file), mac_mc_unref_file, 0);
+    gtk_box_append(GTK_BOX(btns), open_b);
+    gtk_box_append(GTK_BOX(btns), ql_b);
+    gtk_box_append(GTK_BOX(pane), btns);
+
+    if (info) g_object_unref(info);
+
+    MacMillerCol *col = g_new0(MacMillerCol, 1);
+    col->dir = NULL;
+    col->pane = pane;
+    col->col_idx = col_idx;
+    g_ptr_array_add(ctx->columns_entries, col);
+    gtk_box_append(GTK_BOX(ctx->columns_box), pane);
+    if (ctx->columns_hscroll) {
+        g_idle_add(mac_mc_scroll_end_idle, g_object_ref(ctx->columns_hscroll));
+    }
+}
+
+static void mac_mc_on_row_selected(GtkListBox *lb G_GNUC_UNUSED, GtkListBoxRow *row, gpointer user_data) {
+    MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
+    if (!ctx || !row) return;
+    GFile *target = G_FILE(g_object_get_data(G_OBJECT(row), "mac_mc_file"));
+    gboolean is_dir = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "mac_mc_is_dir"));
+    int col_idx = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "mac_mc_col_idx"));
+    if (!target) return;
+
+    mac_mc_trim_after(ctx, col_idx);
+    if (is_dir) {
+        mac_mc_append_dir(ctx, target, col_idx + 1);
+    } else {
+        mac_mc_append_inspector(ctx, target, col_idx + 1);
+    }
+}
+
+static void mac_mc_on_row_activated(GtkListBox *lb G_GNUC_UNUSED, GtkListBoxRow *row, gpointer user_data G_GNUC_UNUSED) {
+    if (!row) return;
+    GFile *target = G_FILE(g_object_get_data(G_OBJECT(row), "mac_mc_file"));
+    gboolean is_dir = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "mac_mc_is_dir"));
+    if (target && !is_dir) {
+        char *uri = g_file_get_uri(target);
+        if (uri) {
+            g_app_info_launch_default_for_uri(uri, NULL, NULL);
+            g_free(uri);
+        }
+    }
+}
+
+typedef struct {
+    char *name;
+    GFile *file;
+    GIcon *icon;
+    gboolean is_dir;
+} MacMcEntry;
+
+static gint mac_mc_cmp_entry(gconstpointer a, gconstpointer b) {
+    const MacMcEntry *ea = *(const MacMcEntry *const *)a;
+    const MacMcEntry *eb = *(const MacMcEntry *const *)b;
+    if (ea->is_dir != eb->is_dir) return ea->is_dir ? -1 : 1;
+    return g_ascii_strcasecmp(ea->name ? ea->name : "", eb->name ? eb->name : "");
+}
+
+static void mac_mc_append_dir(MacNautilusCtx *ctx, GFile *dir, int col_idx) {
+    if (!ctx || !dir || !ctx->columns_box || !ctx->columns_entries) return;
+
+    GtkWidget *pane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pane, "mac-col-pane");
+    gtk_widget_set_size_request(pane, 240, -1);
+    gtk_widget_set_vexpand(pane, TRUE);
+    g_object_set_data(G_OBJECT(pane), "mac_mc_ctx", ctx);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_margin_bottom(scroll, 58);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(pane), scroll);
+
+    GtkWidget *lb = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(lb), GTK_SELECTION_SINGLE);
+    gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(lb), FALSE);
+    gtk_widget_add_css_class(lb, "mac-col-list");
+    g_signal_connect(lb, "row-selected", G_CALLBACK(mac_mc_on_row_selected), ctx);
+    g_signal_connect(lb, "row-activated", G_CALLBACK(mac_mc_on_row_activated), ctx);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), lb);
+
+    MacMillerCol *col = g_new0(MacMillerCol, 1);
+    col->dir = g_object_ref(dir);
+    col->pane = pane;
+    col->col_idx = col_idx;
+
+    GtkGesture *rclick = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(rclick), 3);
+    g_signal_connect(rclick, "pressed", G_CALLBACK(mac_mc_on_right_click), col);
+    gtk_widget_add_controller(pane, GTK_EVENT_CONTROLLER(rclick));
+
+    GPtrArray *items = g_ptr_array_new();
+    GFileEnumerator *en = g_file_enumerate_children(dir, "standard::name,standard::display-name,standard::type,standard::icon,standard::is-hidden", G_FILE_QUERY_INFO_NONE, NULL, NULL);
+    if (en) {
+        GFileInfo *info = NULL;
+        while ((info = g_file_enumerator_next_file(en, NULL, NULL)) != NULL) {
+            if (!g_file_info_get_is_hidden(info)) {
+                const char *nm = g_file_info_get_name(info);
+                const char *dnm = g_file_info_get_display_name(info);
+                if (nm) {
+                    MacMcEntry *e = g_new0(MacMcEntry, 1);
+                    e->name = g_strdup(dnm ? dnm : nm);
+                    e->file = g_file_get_child(dir, nm);
+                    GIcon *ic = g_file_info_get_icon(info);
+                    e->icon = ic ? g_object_ref(ic) : NULL;
+                    e->is_dir = (g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY);
+                    g_ptr_array_add(items, e);
+                }
+            }
+            g_object_unref(info);
+        }
+        g_object_unref(en);
+    }
+    g_ptr_array_sort(items, mac_mc_cmp_entry);
+
+    for (guint i = 0; i < items->len; i++) {
+        MacMcEntry *e = (MacMcEntry *)g_ptr_array_index(items, i);
+        GtkWidget *row = gtk_list_box_row_new();
+        g_object_set_data_full(G_OBJECT(row), "mac_mc_file", e->file, g_object_unref);
+        g_object_set_data(G_OBJECT(row), "mac_mc_is_dir", GINT_TO_POINTER(e->is_dir ? 1 : 0));
+        g_object_set_data(G_OBJECT(row), "mac_mc_col_idx", GINT_TO_POINTER(col_idx));
+
+        GtkWidget *hb = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 9);
+        GtkWidget *img = mac_mc_make_color_icon(e->name, e->icon, e->is_dir, 18);
+        gtk_box_append(GTK_BOX(hb), img);
+
+        GtkWidget *lbl = gtk_label_new(e->name);
+        gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+        gtk_widget_set_hexpand(lbl, TRUE);
+        gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
+        gtk_box_append(GTK_BOX(hb), lbl);
+
+        if (e->is_dir) {
+            GtkWidget *arr = gtk_label_new("\xe2\x80\xba");
+            gtk_widget_add_css_class(arr, "mac-col-chevron");
+            gtk_box_append(GTK_BOX(hb), arr);
+        }
+        gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), hb);
+        gtk_list_box_append(GTK_LIST_BOX(lb), row);
+
+        if (e->icon) g_object_unref(e->icon);
+        g_free(e->name);
+        g_free(e);
+    }
+    g_ptr_array_free(items, TRUE);
+
+    g_ptr_array_add(ctx->columns_entries, col);
+    gtk_box_append(GTK_BOX(ctx->columns_box), pane);
+    if (ctx->columns_hscroll && col_idx > 0) {
+        g_idle_add(mac_mc_scroll_end_idle, g_object_ref(ctx->columns_hscroll));
+    }
+}
+
+static void mac_mc_load_root(MacNautilusCtx *ctx, GFile *dir) {
+    if (!ctx || !ctx->columns_box || !ctx->columns_entries) return;
+    mac_mc_trim_after(ctx, -1);
+    GFile *target = dir ? g_object_ref(dir) : g_file_new_for_path(g_get_home_dir());
+    mac_mc_append_dir(ctx, target, 0);
+    g_object_unref(target);
+}
+
+static void mac_on_columns_toggled(GtkToggleButton *btn, gpointer user_data) {
+    MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
+    if (!ctx || !ctx->columns_hscroll) return;
+    gboolean active = gtk_toggle_button_get_active(btn);
+    if (active) {
+        GFile *loc = mac_get_active_slot_location(ctx);
+        mac_mc_load_root(ctx, loc);
+        if (loc) g_object_unref(loc);
+    }
+    gtk_widget_set_visible(ctx->columns_hscroll, active);
+}
+
 static void mac_sync_view_split_icons(AdwSplitButton *split_btn)
 {
     if (!split_btn || !ADW_IS_SPLIT_BUTTON(split_btn)) return;
@@ -3059,8 +3783,13 @@ static void mac_sync_view_split_icons(AdwSplitButton *split_btn)
 
 static void mac_on_view_split_icon_changed(GObject *obj, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data)
 {
+    MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
     mac_sync_view_split_icons(ADW_SPLIT_BUTTON(obj));
-    mac_ctx_schedule_rebind((MacNautilusCtx *)user_data);
+    if (ctx && ctx->columns_btn && GTK_IS_TOGGLE_BUTTON(ctx->columns_btn) &&
+        gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(ctx->columns_btn))) {
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(ctx->columns_btn), FALSE);
+    }
+    mac_ctx_schedule_rebind(ctx);
 }
 
 static void mac_sync_window_theme_class(AdwStyleManager *sm, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data)
@@ -3443,14 +4172,7 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
         css_loaded = TRUE;
         GtkCssProvider *provider = gtk_css_provider_new();
         const char *custom_css =
-            /* === Window & Panes (1:1 macOS Tahoe Finder Dark Reference) === */
-            "window.nautilus-window,\n"
-            "window.nautilus-window.background,\n"
-            "window.nautilus-window overlay-split-view {\n"
-            "    background-color: transparent;\n"
-            "    background: transparent;\n"
-            "    background-image: none;\n"
-            "}\n"
+            /* === Window & Panes (Window & Leftbar transparency handled globally by macw1y-leftbar.css) === */
             "window.nautilus-window.csd:not(.maximized):not(.fullscreen),\n"
             "window.nautilus-window.background.csd:not(.maximized):not(.fullscreen) {\n"
             "    border-radius: 24px;\n"
@@ -3463,44 +4185,11 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "window.nautilus-window.mac-theme-light.csd:not(.maximized):not(.fullscreen) {\n"
             "    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.14), 0 10px 28px rgba(0, 0, 0, 0.16), 0 18px 42px rgba(0, 0, 0, 0.10), inset 0 0 0 1px rgba(0, 0, 0, 0.08);\n"
             "}\n"
-            "window.nautilus-window,\n"
-            "window.nautilus-window.background,\n"
-            "window.nautilus-window overlay-split-view {\n"
-            "    background-color: transparent;\n"
-            "    background: transparent;\n"
-            "    background-image: none;\n"
-            "}\n"
-            "window.nautilus-window .content-pane,\n"
             "window.nautilus-window .content-pane > toolbarview,\n"
             "window.nautilus-window .content-pane .view,\n"
             "window.nautilus-window .content-pane > toolbarview > scrolledwindow,\n"
             "window.nautilus-window .content-pane > scrolledwindow {\n"
-            "    background-color: #202020;\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .content-pane,\n"
-            "window.nautilus-window.mac-theme-light .content-pane > toolbarview,\n"
-            "window.nautilus-window.mac-theme-light .content-pane .view,\n"
-            "window.nautilus-window.mac-theme-light .content-pane > toolbarview > scrolledwindow,\n"
-            "window.nautilus-window.mac-theme-light .content-pane > scrolledwindow {\n"
-            "    background-color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane,\n"
-            "window.nautilus-window overlay-split-view > .sidebar-pane,\n"
-            "window.nautilus-window overlay-split-view > widget:first-child {\n"
-            "    border: none;\n"
-            "    margin: 0px;\n"
-            "    border-radius: 0px;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane headerbar,\n"
-            "window.nautilus-window .sidebar-pane placessidebar,\n"
-            "window.nautilus-window .sidebar-pane placessidebar > scrolledwindow,\n"
-            "window.nautilus-window .sidebar-pane placessidebar scrolledwindow viewport,\n"
-            "window.nautilus-window .sidebar-pane .navigation-sidebar,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar {\n"
-            "    background-color: transparent;\n"
+            "    background-color: @window_bg_color;\n"
             "    background-image: none;\n"
             "    border: none;\n"
             "    box-shadow: none;\n"
@@ -3950,25 +4639,6 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "window.nautilus-window .nautilus-pathbar > menubutton > button:hover {\n"
             "    background-color: rgba(255, 255, 255, 0.12);\n"
             "}\n"
-            "window.nautilus-window headerbar entry,\n"
-            "window.nautilus-window headerbar searchentry,\n"
-            "window.nautilus-window headerbar .nautilus-query-editor {\n"
-            "    min-width: 0px;\n"
-            "    min-height: 30px;\n"
-            "    border-radius: 9999px;\n"
-            "    padding: 0 4px 0 10px;\n"
-            "    margin-top: 7px;\n"
-            "    margin-bottom: 7px;\n"
-            "    background-color: rgba(255, 255, 255, 0.10);\n"
-            "    border: 1px solid rgba(255, 255, 255, 0.15);\n"
-            "    color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light headerbar entry,\n"
-            "window.nautilus-window.mac-theme-light headerbar searchentry {\n"
-            "    background-color: rgba(0, 0, 0, 0.06);\n"
-            "    border: 1px solid rgba(0, 0, 0, 0.10);\n"
-            "    color: rgba(0, 0, 0, 0.88);\n"
-            "}\n"
             "window.nautilus-window headerbar .nautilus-query-editor,\n"
             "window.nautilus-window headerbar #NautilusQueryEditor {\n"
             "    background-color: transparent;\n"
@@ -3981,59 +4651,11 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "}\n"
             "window.nautilus-window headerbar .nautilus-query-editor > entry,\n"
             "window.nautilus-window headerbar #NautilusQueryEditor > entry,\n"
-            "window.nautilus-window headerbar entry.search,\n"
             "window.nautilus-window headerbar searchentry {\n"
             "    min-height: 30px;\n"
             "    padding: 0 4px 0 10px;\n"
             "    margin-top: 7px;\n"
             "    margin-bottom: 7px;\n"
-            "}\n"
-            "window.nautilus-window headerbar entry > text,\n"
-            "window.nautilus-window headerbar searchentry > text {\n"
-            "    min-height: 0px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px;\n"
-            "}\n"
-            "window.nautilus-window headerbar .nautilus-query-editor menubutton,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor menubutton,\n"
-            "window.nautilus-window headerbar entry menubutton,\n"
-            "window.nautilus-window headerbar searchentry menubutton {\n"
-            "    min-width: 0px;\n"
-            "    min-height: 0px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px;\n"
-            "}\n"
-            "window.nautilus-window headerbar .nautilus-query-editor button,\n"
-            "window.nautilus-window headerbar .nautilus-query-editor menubutton > button,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor button,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor menubutton > button,\n"
-            "window.nautilus-window headerbar entry button,\n"
-            "window.nautilus-window headerbar entry menubutton > button,\n"
-            "window.nautilus-window headerbar searchentry button,\n"
-            "window.nautilus-window headerbar searchentry menubutton > button {\n"
-            "    min-width: 24px;\n"
-            "    min-height: 24px;\n"
-            "    padding: 0px;\n"
-            "    margin: 2px 2px;\n"
-            "    border-radius: 9999px;\n"
-            "}\n"
-            "window.nautilus-window headerbar .nautilus-query-editor button image,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor button image,\n"
-            "window.nautilus-window headerbar entry button image,\n"
-            "window.nautilus-window headerbar searchentry button image {\n"
-            "    min-width: 14px;\n"
-            "    min-height: 14px;\n"
-            "    -gtk-icon-size: 14px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px;\n"
-            "}\n"
-            "window.nautilus-window headerbar entry > image,\n"
-            "window.nautilus-window headerbar searchentry > image {\n"
-            "    min-width: 14px;\n"
-            "    min-height: 14px;\n"
-            "    -gtk-icon-size: 14px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px 4px;\n"
             "}\n"
             /* === Inline Zoom Helpers (Context menu geometry/hover inherited from global CSS) === */
             "window.nautilus-window popover.menu box.mac-inline-zoom-row {\n"
@@ -4085,190 +4707,13 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "    background-color: rgba(0, 0, 0, 0.08);\n"
             "    color: rgba(0, 0, 0, 0.88);\n"
             "}\n"
-            /* === Sidebar Rows, Orange Favorites Icons & Flat Solid Pill Highlight (Zero Borders/Gloss) === */
-            "window.nautilus-window .sidebar-pane placessidebar,\n"
-            "window.nautilus-window .sidebar-pane placessidebar > scrolledwindow,\n"
-            "window.nautilus-window .sidebar-pane placessidebar list.navigation-sidebar,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar {\n"
-            "    padding: 2px 0 10px 0;\n"
-            "    margin: 0;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row,\n"
-            "window.nautilus-window .sidebar-pane row.sidebar-row,\n"
-            "window.nautilus-window placessidebar row {\n"
-            "    min-height: 28px;\n"
-            "    padding: 1px 10px;\n"
-            "    margin: 1px 10px;\n"
-            "    border-radius: 10px;\n"
-            "    border: none;\n"
-            "    font-size: 13px;\n"
-            "    color: rgba(255, 255, 255, 0.92);\n"
-            "    background-color: transparent;\n"
-            "    background-image: none;\n"
-            "    box-shadow: none;\n"
-            "    outline: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row,\n"
-            "window.nautilus-window.mac-theme-light placessidebar row {\n"
-            "    color: rgba(0, 0, 0, 0.86);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:hover,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:hover,\n"
-            "window.nautilus-window placessidebar row:hover {\n"
-            "    border-radius: 10px;\n"
-            "    background-color: rgba(255, 255, 255, 0.06);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:hover,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row:hover {\n"
-            "    background-color: rgba(0, 0, 0, 0.05);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:backdrop,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:focus,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:focus-within,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected:backdrop,\n"
-            "window.nautilus-window placessidebar row:selected,\n"
-            "window.nautilus-window placessidebar row:selected:backdrop {\n"
-            "    border-radius: 10px;\n"
-            "    background-color: rgba(255, 255, 255, 0.10);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "    outline: none;\n"
-            "    color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:selected,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:selected:backdrop,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row:selected,\n"
-            "window.nautilus-window.mac-theme-light placessidebar row:selected {\n"
-            "    background-color: rgba(0, 0, 0, 0.08);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "    outline: none;\n"
-            "    color: #000000;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:hover,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected:hover {\n"
-            "    background-color: rgba(255, 255, 255, 0.14);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:selected:hover,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row:selected:hover {\n"
-            "    background-color: rgba(0, 0, 0, 0.12);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row *,\n"
-            "window.nautilus-window .sidebar-pane row:selected *,\n"
-            "window.nautilus-window placessidebar row:selected * {\n"
-            "    background: transparent;\n"
-            "    background-color: transparent;\n"
-            "    background-image: none;\n"
-            "    box-shadow: none;\n"
-            "    border: none;\n"
-            "    outline: none;\n"
-            "}\n"
+            /* === Sidebar section header (row & icon styling inherited globally from macw1y-components.css) === */
             "window.nautilus-window .sidebar-pane label.mac-sidebar-header {\n"
             "    font-size: 11.5px;\n"
             "    font-weight: 600;\n"
-            "    color: rgba(255, 255, 255, 0.44);\n"
+            "    color: alpha(@window_fg_color, 0.44);\n"
             "    padding: 10px 10px 3px 16px;\n"
             "    margin: 0;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane label.mac-sidebar-header {\n"
-            "    color: rgba(0, 0, 0, 0.45);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row image {\n"
-            "    min-width: 17px;\n"
-            "    min-height: 17px;\n"
-            "    -gtk-icon-size: 17px;\n"
-            "    margin: 0 8px 0 2px;\n"
-            "    padding: 0;\n"
-            "    color: rgba(255, 255, 255, 0.72);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row image.sidebar-orange-icon,\n"
-            "window.nautilus-window .sidebar-pane row:selected image.sidebar-orange-icon,\n"
-            "window.nautilus-window placessidebar row image.sidebar-orange-icon,\n"
-            "window.nautilus-window placessidebar row:selected image.sidebar-orange-icon {\n"
-            "    color: #f28617;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row image.sidebar-neutral-icon {\n"
-            "    color: rgba(255, 255, 255, 0.65);\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane row image.sidebar-neutral-icon {\n"
-            "    color: rgba(0, 0, 0, 0.58);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row:selected image.sidebar-neutral-icon {\n"
-            "    color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane row:selected image.sidebar-neutral-icon {\n"
-            "    color: #000000;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row label,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row label,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected label,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected label,\n"
-            "window.nautilus-window placessidebar row:selected label {\n"
-            "    font-size: 13px;\n"
-            "    color: rgba(255, 255, 255, 0.92);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected label,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected label,\n"
-            "window.nautilus-window placessidebar row:selected label {\n"
-            "    color: #ffffff;\n"
-            "    font-weight: 500;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row label,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row label,\n"
-            "window.nautilus-window.mac-theme-light placessidebar row:selected label {\n"
-            "    color: rgba(0, 0, 0, 0.88);\n"
-            "}\n"
-            /* === Clean Eject Glyph in Sidebar (NO circular badge unless hovered) === */
-            "window.nautilus-window .sidebar-pane placessidebar row button.sidebar-button,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row button#eject_button,\n"
-            "window.nautilus-window .sidebar-pane row button.sidebar-button,\n"
-            "window.nautilus-window placessidebar row button.sidebar-button,\n"
-            "window.nautilus-window placessidebar row button {\n"
-            "    min-width: 20px;\n"
-            "    min-height: 20px;\n"
-            "    padding: 0;\n"
-            "    margin: 0 2px 0 0;\n"
-            "    border-radius: 9999px;\n"
-            "    border: none;\n"
-            "    background: transparent;\n"
-            "    background-color: transparent;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row button.sidebar-button:hover,\n"
-            "window.nautilus-window placessidebar row button.sidebar-button:hover {\n"
-            "    background-color: rgba(255, 255, 255, 0.14);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row button.sidebar-button image,\n"
-            "window.nautilus-window placessidebar row button.sidebar-button image,\n"
-            "window.nautilus-window image.mac-eject-icon {\n"
-            "    min-width: 12px;\n"
-            "    min-height: 12px;\n"
-            "    -gtk-icon-size: 12px;\n"
-            "    margin: 0;\n"
-            "    padding: 0;\n"
-            "    color: rgba(255, 255, 255, 0.55);\n"
-            "    background: transparent;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light image.mac-eject-icon {\n"
-            "    color: rgba(0, 0, 0, 0.45);\n"
             "}\n"
             /* === Grid View & Finder List View Overhaul (Photo 4 1:1 Zebra Pills + Vertical Dividers) === */
             "window.nautilus-window .nautilus-grid-view gridview {\n"
@@ -4722,32 +5167,8 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
         gtk_style_context_add_provider_for_display(
             gdk_display_get_default(),
             GTK_STYLE_PROVIDER(provider),
-            GTK_STYLE_PROVIDER_PRIORITY_USER + 500);
+            GTK_STYLE_PROVIDER_PRIORITY_USER);
         g_object_unref(provider);
-
-        static GtkCssProvider *s_lb_prov = NULL;
-        static GFileMonitor *s_lb_mon = NULL;
-        gchar *lb_css = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-leftbar.css", NULL);
-        if (lb_css && g_file_test(lb_css, G_FILE_TEST_EXISTS)) {
-            if (!s_lb_prov) {
-                s_lb_prov = gtk_css_provider_new();
-                gtk_css_provider_load_from_path(s_lb_prov, lb_css);
-                gtk_style_context_add_provider_for_display(
-                    gdk_display_get_default(),
-                    GTK_STYLE_PROVIDER(s_lb_prov),
-                    GTK_STYLE_PROVIDER_PRIORITY_USER + 510);
-                GFile *lb_file = g_file_new_for_path(lb_css);
-                s_lb_mon = g_file_monitor_file(lb_file, G_FILE_MONITOR_NONE, NULL, NULL);
-                if (s_lb_mon) {
-                    g_signal_connect_swapped(s_lb_mon, "changed",
-                        G_CALLBACK(gtk_css_provider_load_from_path), s_lb_prov);
-                }
-                g_object_unref(lb_file);
-            } else {
-                gtk_css_provider_load_from_path(s_lb_prov, lb_css);
-            }
-        }
-        g_free(lb_css);
     }
 
     if (g_object_get_data(G_OBJECT(window), "mac_headerbars_reorganized")) {
@@ -4920,6 +5341,30 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             }
         }
 
+        /* 6.5 [ ||| ] Embedded Miller Columns View Toggle inside Nautilus */
+        GtkWidget *col_btn = gtk_toggle_button_new();
+        GtkWidget *col_da = gtk_drawing_area_new();
+        gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(col_da), 18);
+        gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(col_da), 18);
+        gtk_widget_set_size_request(col_da, 18, 18);
+        gtk_widget_set_halign(col_da, GTK_ALIGN_CENTER);
+        gtk_widget_set_valign(col_da, GTK_ALIGN_CENTER);
+        gtk_widget_set_hexpand(col_da, FALSE);
+        gtk_widget_set_vexpand(col_da, FALSE);
+        gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(col_da), mac_draw_columns_icon, NULL, NULL);
+        gtk_button_set_child(GTK_BUTTON(col_btn), col_da);
+        gtk_widget_set_tooltip_text(col_btn, mac_tr("view_columns", "Columns"));
+        gtk_widget_set_valign(col_btn, GTK_ALIGN_CENTER);
+        gtk_widget_set_halign(col_btn, GTK_ALIGN_CENTER);
+        gtk_widget_set_size_request(col_btn, 36, 36);
+        gtk_widget_set_focus_on_click(col_btn, FALSE);
+        gtk_widget_add_css_class(col_btn, "circular");
+        gtk_widget_add_css_class(col_btn, "mac-circle-button");
+        gtk_widget_add_css_class(col_btn, "mac-columns-btn");
+        g_signal_connect(col_btn, "toggled", G_CALLBACK(mac_on_columns_toggled), ctx);
+        gtk_box_append(GTK_BOX(end_bar), col_btn);
+        ctx->columns_btn = col_btn;
+
         /* 7. ( » ) Reparent native App Menu (menu_btn) */
         if (menu_btn) {
             reparent_widget_into(menu_btn, end_bar);
@@ -5044,6 +5489,23 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
                 gtk_box_append(GTK_BOX(info_row), info_meta);
 
                 gtk_box_append(GTK_BOX(bottom_bar), info_row);
+
+                GtkWidget *columns_hscroll = gtk_scrolled_window_new();
+                gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(columns_hscroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
+                gtk_widget_set_hexpand(columns_hscroll, TRUE);
+                gtk_widget_set_vexpand(columns_hscroll, TRUE);
+                gtk_widget_add_css_class(columns_hscroll, "mac-miller-columns");
+                gtk_widget_set_visible(columns_hscroll, FALSE);
+
+                GtkWidget *columns_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+                gtk_widget_set_vexpand(columns_box, TRUE);
+                gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(columns_hscroll), columns_box);
+
+                ctx->columns_hscroll = columns_hscroll;
+                ctx->columns_box = columns_box;
+                ctx->columns_entries = g_ptr_array_new_with_free_func(mac_mc_free_col);
+
+                gtk_overlay_add_overlay(GTK_OVERLAY(tab_overlay), columns_hscroll);
                 gtk_overlay_add_overlay(GTK_OVERLAY(tab_overlay), bottom_bar);
 
                 ctx->content_tv = content_tv;
@@ -5061,6 +5523,10 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
         if (g_object_class_find_property(G_OBJECT_GET_CLASS(window), "active-slot")) {
             g_signal_connect(window, "notify::active-slot", G_CALLBACK(mac_on_active_slot_changed), ctx);
         }
+        GtkEventController *win_key = gtk_event_controller_key_new();
+        gtk_event_controller_set_propagation_phase(win_key, GTK_PHASE_CAPTURE);
+        g_signal_connect(win_key, "key-pressed", G_CALLBACK(mac_on_window_key_pressed), ctx);
+        gtk_widget_add_controller(GTK_WIDGET(window), win_key);
         mac_ctx_schedule_rebind(ctx);
 
         g_object_set_data(G_OBJECT(window), "mac_headerbars_reorganized", GINT_TO_POINTER(1));
@@ -5082,6 +5548,13 @@ void gtk_window_present(GtkWindow *window)
     if (!orig_gtk_window_present) {
         orig_gtk_window_present = dlsym(RTLD_NEXT, "gtk_window_present");
     }
+    if (is_nautilus() && window && g_strcmp0(G_OBJECT_TYPE_NAME(window), "NautilusPropertiesWindow") == 0) {
+        MacNautilusCtx *ctx = mac_find_active_nautilus_ctx();
+        if (mac_open_get_info_for_ctx(ctx)) {
+            gtk_window_destroy(window);
+            return;
+        }
+    }
     if (orig_gtk_window_present) {
         orig_gtk_window_present(window);
     }
@@ -5098,6 +5571,13 @@ void gtk_window_present_with_time(GtkWindow *window, guint32 timestamp)
 {
     if (!orig_gtk_window_present_with_time) {
         orig_gtk_window_present_with_time = dlsym(RTLD_NEXT, "gtk_window_present_with_time");
+    }
+    if (is_nautilus() && window && g_strcmp0(G_OBJECT_TYPE_NAME(window), "NautilusPropertiesWindow") == 0) {
+        MacNautilusCtx *ctx = mac_find_active_nautilus_ctx();
+        if (mac_open_get_info_for_ctx(ctx)) {
+            gtk_window_destroy(window);
+            return;
+        }
     }
     if (orig_gtk_window_present_with_time) {
         orig_gtk_window_present_with_time(window, timestamp);

@@ -5,7 +5,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
-VERSION="0.11"
+VERSION="0.12"
 for _info_path in "$REPO_DIR/info.json" "$SCRIPT_DIR/info.json" "/usr/share/mactheme/info.json" "$HOME/.local/share/macW1Y/info.json"; do
     if [ -f "$_info_path" ]; then
         _v=$(grep -Po '"version":\s*"\K[^"]+' "$_info_path" 2>/dev/null || sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' "$_info_path" 2>/dev/null)
@@ -67,7 +67,6 @@ show_help() {
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-widgets-settings" "[widgets]" "Desktop widgets settings panel"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-widget-picker" "[picker]" "Open interactive macW1Y desktop widget picker gallery"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-clipboard" "[clipboard]" "Open smart macW1Y clipboard history dialog"
-    printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-airdrop" "[airdrop]" "macW1Y AirDrop file receiver and network daemon"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-touchpad-daemon" "[touchpad]" "macW1Y 3-finger / 4-finger gestures daemon"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-sync-applications" "[sync-apps]" "Synchronize application launcher entries & desktop icons"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-uninstall-app" "[uninstall-app]" "macW1Y drag-to-trash application uninstaller"
@@ -152,10 +151,6 @@ resolve_target() {
             ;;
         "mac-widget-picker"|"widget-picker"|"picker")
             echo "mac-widget-picker"
-            return 0
-            ;;
-        "mac-airdrop"|"airdrop")
-            echo "mac-airdrop"
             return 0
             ;;
         "mac-clipboard"|"clipboard")
@@ -259,6 +254,24 @@ fi
 
 # Fake Update demo controller (macW1Y fakeUpdate [version|stop])
 _cmd_lower="$(echo "${1:-}" | tr '[:upper:]' '[:lower:]')"
+if [ "$_cmd_lower" = "uninstall" ] || [ "$_cmd_lower" = "remove" ]; then
+    _uninst=""
+    for _cand in "$(dirname "${BASH_SOURCE[0]}")/../libexec/macw1y-uninstall" "/usr/share/mactheme/libexec/macw1y-uninstall"; do
+        if [ -f "$_cand" ]; then
+            _uninst="$_cand"
+            break
+        fi
+    done
+    if [ -n "$_uninst" ]; then
+        if [ "$_cmd_lower" = "remove" ]; then
+            shift
+            exec bash "$_uninst" --remove "$@"
+        else
+            shift
+            exec bash "$_uninst" "$@"
+        fi
+    fi
+fi
 if [ "$_cmd_lower" = "lq-blick" ] || [ "$_cmd_lower" = "lqblick" ]; then
     shift
     exec python3 "$(dirname "${BASH_SOURCE[0]}")/mac-lq-blick" "$@"
@@ -292,7 +305,7 @@ if arg_lower == "stop":
     raise SystemExit(0)
 
 # Determine installed version
-installed = "0.11"
+installed = "0.12"
 for vp in (
     pathlib.Path(__file__).resolve().parent.parent / "version",
     pathlib.Path("/usr/share/mactheme/version"),
@@ -306,11 +319,18 @@ for vp in (
             break
 
 local_source = ""
+archive_url = ""
 if arg:
     cand = pathlib.Path(arg).expanduser()
     if cand.is_file() and cand.name == "install.sh":
         cand = cand.parent
-    if cand.is_dir() and (cand / "install.sh").is_file():
+    if re.match(r"^https?://", arg, re.I):
+        archive_url = arg
+        target_ver = installed
+    elif cand.is_file() and cand.suffix.lower() in (".zip", ".gz", ".tgz", ".xz"):
+        archive_url = cand.resolve().as_uri()
+        target_ver = installed
+    elif cand.is_dir() and (cand / "install.sh").is_file():
         local_source = str(cand.resolve())
         ver_file = cand / "version"
         info_file = cand / "info.json"
@@ -332,7 +352,7 @@ if arg:
 else:
     parts = [int(x) for x in re.findall(r"\d+", installed)]
     if not parts:
-        target_ver = "0.11"
+        target_ver = "0.12"
     elif len(parts) < 3:
         parts.append(1)
         target_ver = ".".join(str(x) for x in parts)
@@ -349,6 +369,10 @@ payload = {
 }
 if local_source:
     payload["local_source"] = local_source
+    payload["local_apply"] = True
+if archive_url:
+    payload["archive_url"] = archive_url
+    payload["local_apply"] = True
 user_fake.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 if progress_file.is_file():
     progress_file.unlink()
@@ -380,6 +404,11 @@ if [ "$1" = "eval" ] || [ "$1" = "js" ]; then
     if [ $# -eq 0 ]; then
         echo -e "${C_RED}Error:${C_RESET} Missing JavaScript code to evaluate."
         echo "Usage: macW1Y eval <javascript_expression>"
+        exit 1
+    fi
+    if [ ! -f /etc/macw1y-eval-debug ]; then
+        echo -e "${C_YELLOW}Eval is a development feature and is disabled.${C_RESET}"
+        echo "Enable: sudo touch /etc/macw1y-eval-debug, then log out and in again."
         exit 1
     fi
     gdbus call --session --dest org.gnome.Shell \

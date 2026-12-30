@@ -1,10 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=About This Mac
+Name[ru]=Об этом компьютере
 Name[uk]=Про цей комп’ютер
 Comment=View information about your system
+Comment[ru]=Сведения о системе
+Comment[uk]=Відомості про систему
 Exec=/usr/local/bin/mac-about
-Icon=org.gnome.Settings-about-symbolic
+Icon=macw1y-about
 Terminal=false
 NoDisplay=true
 Categories=System;Utility;

@@ -1244,6 +1244,21 @@ export class WorkspaceIndicatorController {
                 });
             }
 
+            // Hidden, but still built for every space on each opening of the overview,
+            // with a clone of every window, before its first frame
+            const proto = Object.getPrototypeOf(tb);
+            if (!proto._macCreateThumbnails) {
+                const create = proto._createThumbnails;
+                const mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
+                proto._macCreateThumbnails = create;
+                proto._createThumbnails = function () {
+                    if (this === Main.overview._overview?.controls?._thumbnailsBox ||
+                        mutter.get_boolean('workspaces-only-on-primary'))
+                        return;
+                    create.call(this);
+                };
+            }
+
             this._hideGnomeThumbnails();
         } catch (e) {
             console.error(`[WorkspaceIndicator] Error hiding GNOME thumbnails: ${e}`);
@@ -1270,6 +1285,11 @@ export class WorkspaceIndicatorController {
             const tb = controls?._thumbnailsBox;
             if (!tb) return;
 
+            const proto = Object.getPrototypeOf(tb);
+            if (proto._macCreateThumbnails) {
+                proto._createThumbnails = proto._macCreateThumbnails;
+                delete proto._macCreateThumbnails;
+            }
             if (tb._origUpdateShouldShow) {
                 tb._updateShouldShow = tb._origUpdateShouldShow;
                 delete tb._origUpdateShouldShow;

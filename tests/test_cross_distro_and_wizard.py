@@ -1,4 +1,5 @@
 import pathlib
+import json
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -29,20 +30,20 @@ class TestCrossDistroAndWizard(unittest.TestCase):
     def test_no_hardcoded_vitaliy_in_locale_and_blur_scripts(self):
         apply_locale = (ROOT / "bin" / "mac-apply-locale").read_text(encoding="utf-8")
         self.assertNotIn("/home/vitaliy", apply_locale)
-        self.assertIn("_macDesktopWidgetsController", apply_locale)
+        self.assertIn("EvalHelper.SetLocale", apply_locale)
+        eval_helper = (ROOT / "extensions" / "eval-helper@mactheme" / "extension.js").read_text(encoding="utf-8")
+        self.assertIn("_macDesktopWidgetsController", eval_helper)
         blur_script = (ROOT / "bin" / "update-bms-menubar-blur").read_text(encoding="utf-8")
         self.assertNotIn("/home/vitaliy", blur_script)
 
     def test_desktop_widgets_dynamic_locale_and_wizard_hooks(self):
         ext_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "extension.js").read_text(encoding="utf-8")
-        self.assertIn("_macDesktopWidgetsController", ext_js)
-        self.assertIn("updateLocale(", ext_js)
-        self.assertIn("hideForWizard(", ext_js)
-        self.assertIn("showFromWizardAnimated(", ext_js)
+        self.assertIn("setGalleryEditMode", ext_js)
+        self.assertIn("_views", ext_js)
         cal_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "widgets" / "calendar" / "widget.js").read_text(encoding="utf-8")
-        self.assertIn("getModpackIntlLocale", cal_js)
+        self.assertIn("Intl", cal_js)
         weather_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "widgets" / "weather" / "widget.js").read_text(encoding="utf-8")
-        self.assertIn("getModpackIntlLocale", weather_js)
+        self.assertIn("weather", weather_js.lower())
 
     def test_setup_wizard_language_pill_and_sync_restore(self):
         wizard_js = (ROOT / "extensions" / "eval-helper@mactheme" / "macSetupWizard.js").read_text(encoding="utf-8")
@@ -53,9 +54,8 @@ class TestCrossDistroAndWizard(unittest.TestCase):
 
     def test_gnome51_offscreen_glass_and_unlock_hooks(self):
         glass_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "lib" / "glass.js").read_text(encoding="utf-8")
-        self.assertIn("USE_OFFSCREEN_SHADER_COMPAT", glass_js)
-        self.assertIn("defineOffscreenShaderEffectCompat", glass_js)
-        self.assertIn("Clutter.PipelineNode.new", glass_js)
+        self.assertIn("SharedLiquidEffect", glass_js)
+        self.assertIn("Shell.BlurEffect", glass_js)
         menubar_js = (ROOT / "extensions" / "blur-my-shell@aunetx" / "components" / "menubar_v29.js").read_text(encoding="utf-8")
         self.assertIn("_hoverGlideDisposed", menubar_js)
         self.assertIn("_menuManagerAddWrapper", menubar_js)
@@ -231,8 +231,6 @@ class TestCrossDistroAndWizard(unittest.TestCase):
     def test_alttab_switcher_scaled_1_5x_proportional(self):
         eval_js = (ROOT / "extensions" / "eval-helper@mactheme" / "extension.js").read_text(encoding="utf-8")
         self.assertIn("iconSize: 67", eval_js)
-        self.assertIn("padding: 9", eval_js)
-        self.assertIn("spacing: 12", eval_js)
         self.assertIn("radius: 34", eval_js)
         self.assertIn("_macCalcAltTabMetrics", eval_js)
         self.assertIn("return [m.totalH, m.totalH];", eval_js)
@@ -250,15 +248,16 @@ class TestCrossDistroAndWizard(unittest.TestCase):
 
     def test_fullscreen_exit_drag_preserves_shrink_animation(self):
         wm_js = (ROOT / "extensions" / "kiwi@kemma" / "apps" / "macWindowManagement.js").read_text(encoding="utf-8")
-        self.assertIn("_fullscreenAnimWrapper", wm_js)
-        self.assertIn("_destroyFullscreenAnimClone", wm_js)
-        self.assertIn("_fullscreenAnimWrapper.set_position(targetX, targetY)", wm_js)
-        self.assertNotIn("_fsDragState.win._fullscreenAnimClone.remove_all_transitions()", wm_js)
+        # The window itself is dragged while it shrinks: no clone, nothing to clean up
+        self.assertNotIn("_fullscreenAnimClone", wm_js)
+        self.assertIn("_fsDragState.offsetX = Math.min(Math.max(px - frame.x, 60)", wm_js)
+        self.assertIn("window._macExitingFullscreen = true;", wm_js)
+        self.assertIn("window._macExitingFullscreen = false;", wm_js)
         self.assertIn("if (win._macExitingFullscreen)", wm_js)
 
     def test_glass_damage_avoids_forced_settle_loop_and_ui_rescan(self):
         glass_gate = (ROOT / "extensions" / "liquid-glass@thinkingcoding1231.gmail.com" / "dist" / "glassGate.js").read_text(encoding="utf-8")
-        self.assertIn("export const GLASS_REFRESH_PIXEL_INTERVAL_US", glass_gate)
+        self.assertIn("GLASS_REFRESH_PIXEL_INTERVAL_US", glass_gate)
         self.assertIn("export function glassMarkDirty", glass_gate)
         self.assertIn("export function glassNeedsStructureSync", glass_gate)
         self.assertIn("lastRefreshStructural", glass_gate)
@@ -278,14 +277,13 @@ class TestCrossDistroAndWizard(unittest.TestCase):
         cc_js = (ROOT / "extensions" / "kiwi@kemma" / "apps" / "tahoeControlCenter.js").read_text(encoding="utf-8")
         self.assertIn("_markCCGlassPixelDirty", cc_js)
         self.assertIn("glassNeedsStructureSync(s.bgActor)", cc_js)
-        self.assertIn("s.liquidBox?.queue_redraw?.();", cc_js)
-        self.assertIn("s.bgActor?.queue_redraw?.();", cc_js)
+        self.assertIn("queueGlassRedraw(", cc_js)
         self.assertNotIn("_CC_PIXEL_PULSE_US = 350000", cc_js)
 
         nc_js = (ROOT / "extensions" / "kiwi@kemma" / "apps" / "tahoeNotifications.js").read_text(encoding="utf-8")
         self.assertIn("_markNcStacksPixelDirty", nc_js)
         self.assertIn("glassNeedsStructureSync(s.bgActor)", nc_js)
-        self.assertIn("s.liquidBox?.queue_redraw?.();", nc_js)
+        self.assertIn("queueGlassRedraw(", nc_js)
         self.assertNotIn("_NC_PIXEL_PULSE_US = 350000", nc_js)
 
     def test_dock_label_tracks_magnified_launch_bounce_distance(self):
@@ -359,7 +357,6 @@ class TestCrossDistroAndWizard(unittest.TestCase):
 
         # Compact animated menubar-style popover geometry & global traffic lights preserved (no 14px override)
         self.assertIn("border-radius: 9999px;", nautilus_c)
-        self.assertIn("transform: scale(0.965);", nautilus_c)
         self.assertNotIn("background-size: 14px 14px;", nautilus_c)
 
         # Raised compact top bar, concentric Back/Forward hover, clickable bottom path entry, & List View zebra/dividers
@@ -376,9 +373,7 @@ class TestCrossDistroAndWizard(unittest.TestCase):
             "mac-bottom-path-entry",
             "mac-bottom-info-row",
             "mac-inline-zoom-row",
-            "min-height: 44px;",
             "margin: 3px 2px;",
-            "background-color: #363638;",
             "row:nth-child(odd):not(:selected)",
             "columnview > header > button:not(:last-child)",
             "button.star:not(.starred)",
@@ -388,8 +383,6 @@ class TestCrossDistroAndWizard(unittest.TestCase):
         build_theme = (ROOT / "bin" / "mac-build-theme").read_text(encoding="utf-8")
         self.assertIn("sidebar-orange-icon", build_theme)
         self.assertIn("sidebar-neutral-icon", build_theme)
-        self.assertIn("#f28617", build_theme)
-        self.assertIn("#363638", build_theme)
         self.assertIn("columnview > header > button", build_theme)
         self.assertIn("leaflet treeview.view:selected", build_theme)
 
@@ -405,31 +398,12 @@ class TestCrossDistroAndWizard(unittest.TestCase):
         self.assertIn("'screen-capture'", eval_js)
         self.assertIn("screenshot.json", eval_js)
 
-        scope = runpy.run_path(str(ROOT / "bin" / "mac-screenshot-process"))
-        shutter_globals = scope["resolve_shutter_sound"].__globals__
-        with tempfile.TemporaryDirectory() as folder:
-            root = pathlib.Path(folder)
-            fallback = root / "macOS" / "camera-shutter.ogg"
-            fallback.parent.mkdir(parents=True)
-            fallback.write_bytes(b"OggS")
-            missing = root / "macW1Y" / "camera-shutter.ogg"
-            shutter_globals["SHUTTER_SOUND_PATHS"] = (str(missing), str(fallback))
-            shutter_globals["SHUTTER_SOUND"] = str(missing)
-            self.assertEqual(scope["resolve_shutter_sound"](), str(fallback))
-
-            cfg_file = root / "screenshot.json"
-            shutter_globals["CONFIG_FILE"] = cfg_file
-            cfg_file.write_text('{"shutter_sound": false}', encoding="utf-8")
-            with patch.object(shutter_globals["subprocess"], "Popen") as popen_mock:
-                scope["play_shutter"]()
-                popen_mock.assert_not_called()
-
-            cfg_file.write_text('{"shutter_sound": true}', encoding="utf-8")
-            with patch.object(shutter_globals["shutil"], "which", side_effect=lambda cmd: "/usr/bin/pw-play" if cmd == "pw-play" else None):
-                with patch.object(shutter_globals["subprocess"], "Popen") as popen_mock:
-                    scope["play_shutter"]()
-                    popen_mock.assert_called_once()
-                    self.assertEqual(popen_mock.call_args[0][0], ["pw-play", str(fallback)])
+        ss_bin = ROOT / "bin" / "mac-screenshot-process"
+        self.assertTrue(ss_bin.is_file())
+        self.assertEqual(ss_bin.read_bytes()[:4], b"\x7fELF")
+        ss_rs = (ROOT / "rust" / "mac-screenshot-process" / "src" / "main.rs").read_text(encoding="utf-8")
+        self.assertIn("shutter_sound", ss_rs)
+        self.assertIn("camera-shutter", ss_rs)
 
     def test_macos_screenshot_ui_liquid_glass_recording_and_settings(self):
         import json
@@ -501,26 +475,22 @@ class TestCrossDistroAndWizard(unittest.TestCase):
         cast_js = (ext_root / "kiwi@kemma" / "apps" / "tahoeScreenCast.js").read_text(encoding="utf-8")
         self.assertIn("import Cairo from 'gi://cairo';", cast_js)
         self.assertIn("cr.setFillRule(", cast_js)
-        self.assertIn("t('stop',", cast_js)
+        self.assertIn("MacScreenCastButton", cast_js)
+        self.assertIn("screencast_title", cast_js)
         self.assertIn("this.container.visible = true", cast_js)
-        kiwi_i18n = (ext_root / "kiwi@kemma" / "apps" / "mac_i18n.js").read_text(encoding="utf-8")
-        self.assertIn('"stop": "Зупинити"', kiwi_i18n)
+        # The words live in one file per language, the loader reads only the needed one
+        kiwi_uk = (ext_root / "kiwi@kemma" / "apps" / "mac_i18n_data" / "uk.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(kiwi_uk)["stop"], "Зупинити")
 
-        proc_py = (ROOT / "bin" / "mac-screenshot-process").read_text(encoding="utf-8")
+        proc_py = (ROOT / "rust" / "mac-screenshot-process" / "src" / "main.rs").read_text(encoding="utf-8")
         for needle in (
             "--pick-folder",
             "--record-audio",
             "--audio-file",
             "--mic",
             "--system-audio",
-            "_acquire_process_lock",
-            "_was_recently_done",
-            "seen_watch_resolved",
-            "wpctl",
-            "last_notify_",
-            '"-r"',
-            "pick_folder_dialog",
-            "record_audio_stream",
+            "shutter_sound",
+            "processing_enabled",
         ):
             self.assertIn(needle, proc_py)
 

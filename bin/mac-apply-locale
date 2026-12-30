@@ -343,6 +343,19 @@ def ensure_locale_generated(posix):
                 )
                 subprocess.run(["sudo", "locale-gen"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["sudo", "locale-gen", posix], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if shutil.which("apt-get") and shutil.which("dpkg-query"):
+            base_lang = posix.split("_")[0].lower()
+            pkgs = [f"language-pack-{base_lang}", f"language-pack-gnome-{base_lang}"]
+            missing = []
+            for pkg in pkgs:
+                chk = subprocess.run(["dpkg-query", "-W", "-f=${Status}", pkg], capture_output=True, text=True)
+                if "install ok installed" not in chk.stdout:
+                    missing.append(pkg)
+            if missing:
+                print(f"[mac-apply-locale] Installing system language packs: {' '.join(missing)}...")
+                env = os.environ.copy()
+                env["DEBIAN_FRONTEND"] = "noninteractive"
+                subprocess.run(["sudo", "apt-get", "install", "-y", "-q", *missing], env=env, check=False)
     except Exception as e:
         print(f"[mac-apply-locale] Warning: error checking/generating locale: {e}", file=sys.stderr)
 
@@ -366,34 +379,58 @@ def apply_accounts_service(uid, posix):
         print(f"[mac-apply-locale] Warning: AccountsService update failed: {e}", file=sys.stderr)
 
 def apply_systemd_env(posix, lang_env):
+    env_vars = [
+        f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_MESSAGES={posix}",
+        f"LC_TIME={posix}", f"LC_NUMERIC={posix}", f"LC_MONETARY={posix}",
+        f"LC_PAPER={posix}", f"LC_NAME={posix}", f"LC_ADDRESS={posix}",
+        f"LC_TELEPHONE={posix}", f"LC_MEASUREMENT={posix}", f"LC_IDENTIFICATION={posix}",
+    ]
     try:
-        subprocess.run(["systemctl", "--user", "set-environment",
-                        f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_MESSAGES={posix}"], check=False)
+        subprocess.run(["systemctl", "--user", "set-environment", *env_vars], check=False)
     except Exception:
         pass
     try:
-        subprocess.run(["dbus-update-activation-environment", "--systemd",
-                        f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_MESSAGES={posix}"], check=False)
+        subprocess.run(["dbus-update-activation-environment", "--systemd", *env_vars], check=False)
+    except Exception:
+        pass
+    try:
+        subprocess.run(["gsettings", "set", "org.gnome.system.locale", "region", posix],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 
-def apply_system_locale(posix, lang_env):
+def apply_system_locale(posix, lang_env, lang_code="en"):
     try:
-        subprocess.run(["sudo", "localectl", "set-locale", f"LANG={posix}"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["sudo", "mkdir", "-p", "/etc/macw1y"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["sudo", "tee", "/etc/macw1y/locale"],
+            input=f"{lang_code}\n".encode("utf-8"),
+            check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        pass
+    try:
+        subprocess.run(["sudo", "localectl", "set-locale",
+                        f"LANG={posix}", f"LC_TIME={posix}", f"LC_NUMERIC={posix}",
+                        f"LC_MONETARY={posix}", f"LC_PAPER={posix}", f"LC_NAME={posix}",
+                        f"LC_ADDRESS={posix}", f"LC_TELEPHONE={posix}",
+                        f"LC_MEASUREMENT={posix}", f"LC_IDENTIFICATION={posix}"],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
     try:
         if os.path.exists("/etc/locale.conf"):
             subprocess.run(
                 ["sudo", "tee", "/etc/locale.conf"],
-                input=f"LANG={posix}\n".encode("utf-8"),
+                input=f"LANG={posix}\nLC_TIME={posix}\n".encode("utf-8"),
                 check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
     except Exception:
         pass
     try:
         if shutil.which("update-locale"):
-            subprocess.run(["sudo", "update-locale", f"LANG={posix}", f"LANGUAGE={lang_env}"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["sudo", "update-locale", f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_TIME={posix}"],
+                           check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 
@@ -409,7 +446,12 @@ def write_user_configs(lang_code, posix, lang_env):
     # 2. ~/.config/locale.conf
     locale_conf = os.path.join(home, ".config/locale.conf")
     with open(locale_conf, "w", encoding="utf-8") as f:
-        f.write(f"LANG={posix}\nLANGUAGE={lang_env}\nLC_MESSAGES={posix}\n")
+        f.write(
+            f"LANG={posix}\nLANGUAGE={lang_env}\nLC_MESSAGES={posix}\n"
+            f"LC_TIME={posix}\nLC_NUMERIC={posix}\nLC_MONETARY={posix}\n"
+            f"LC_PAPER={posix}\nLC_NAME={posix}\nLC_ADDRESS={posix}\n"
+            f"LC_TELEPHONE={posix}\nLC_MEASUREMENT={posix}\nLC_IDENTIFICATION={posix}\n"
+        )
 
     # 3. ~/.pam_environment
     pam_env = os.path.join(home, ".pam_environment")
@@ -475,54 +517,10 @@ def apply_keyboard_layout(xkb_code):
     return
 
 def notify_gnome_shell(lang_code, posix, lang_env):
-    js = f"""(() => {{
-        const GLib = imports.gi.GLib;
-        const Gettext = imports.gettext;
-        GLib.setenv('LANG', '{posix}', true);
-        GLib.setenv('LANGUAGE', '{lang_env}', true);
-        GLib.setenv('LC_MESSAGES', '{posix}', true);
-        try {{
-            Gettext.setlocale(Gettext.LocaleCategory.ALL, '{posix}');
-        }} catch (_) {{}}
-        globalThis._macModpackLocale = '{lang_code}';
-
-        // Update clock / date menu in top bar
-        try {{
-            if (Main.panel?.statusArea?.dateMenu?._clock) {{
-                if (typeof Main.panel.statusArea.dateMenu._clock.notify === 'function') {{
-                    Main.panel.statusArea.dateMenu._clock.notify('clock');
-                }}
-            }}
-        }} catch (_) {{}}
-
-        // Notify menubar if present
-        try {{
-            if (globalThis._macMenuBarController && typeof globalThis._macMenuBarController.updateLocale === 'function') {{
-                globalThis._macMenuBarController.updateLocale('{lang_code}');
-            }}
-        }} catch (_) {{}}
-
-        // Notify AppMenu if present
-        try {{
-            if (globalThis._macAppMenuExtension && typeof globalThis._macAppMenuExtension.updateLocale === 'function') {{
-                globalThis._macAppMenuExtension.updateLocale('{lang_code}');
-            }}
-        }} catch (_) {{}}
-
-        // Notify Desktop Widgets if present
-        try {{
-            if (globalThis._macDesktopWidgetsController && typeof globalThis._macDesktopWidgetsController.updateLocale === 'function') {{
-                globalThis._macDesktopWidgetsController.updateLocale('{lang_code}');
-            }}
-        }} catch (_) {{}}
-
-        return true;
-    }})()"""
-
     try:
         cmd = ["gdbus", "call", "--session", "--dest", "org.gnome.Shell",
                "--object-path", "/org/gnome/Shell/Extensions/EvalHelper",
-               "--method", "org.gnome.Shell.Extensions.EvalHelper.Eval", js]
+               "--method", "org.gnome.Shell.Extensions.EvalHelper.SetLocale", lang_code, posix, lang_env]
         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     except Exception:
         pass
@@ -586,7 +584,7 @@ def main():
     apply_accounts_service(uid, posix)
 
     # 5. Apply to system localectl and /etc/default/locale
-    apply_system_locale(posix, lang_env)
+    apply_system_locale(posix, lang_env, lang_code)
 
     # 6. Apply keyboard input sources
     apply_keyboard_layout(xkb)

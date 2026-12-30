@@ -183,6 +183,7 @@ export const DockDash = GObject.registerClass({
 
         this._maxWidth = -1;
         this._maxHeight = -1;
+        this._dockScale = 1.0;
         this.iconSize = Docking.DockManager.settings.dashMaxIconSize;
         this._availableIconSizes = baseIconSizes;
         this._shownInitially = false;
@@ -372,8 +373,52 @@ export const DockDash = GObject.registerClass({
 
 
 
+    _updateDockScale(box) {
+        const m = Main.layoutManager.monitors[this._monitorIndex] ??
+            Main.layoutManager.findMonitorForActor(this) ??
+            Main.layoutManager.primaryMonitor;
+        let scale = 1.0;
+        let targetTx = 0;
+        let targetTy = 0;
+        if (m) {
+            if (this._isHorizontal) {
+                const natW = box.get_width();
+                if (natW > m.width && natW > 0) {
+                    scale = Math.max(0.2, m.width / natW);
+                    targetTx = Math.round((m.width * 0.5) - (box.x1 + natW * 0.5));
+                }
+            } else {
+                const natH = box.get_height();
+                const panelH = (Main.panel?.height && Main.panel.y === m.y) ? Main.panel.height : 0;
+                const maxH = Math.max(100, m.height - panelH);
+                if (natH > maxH && natH > 0) {
+                    scale = Math.max(0.2, maxH / natH);
+                    targetTy = Math.round((panelH + maxH * 0.5) - (box.y1 + natH * 0.5));
+                }
+            }
+        }
+        const px = this._position === St.Side.LEFT ? 0.0 :
+            (this._position === St.Side.RIGHT ? 1.0 : 0.5);
+        const py = this._position === St.Side.TOP ? 0.0 :
+            (this._position === St.Side.BOTTOM ? 1.0 : 0.5);
+        if (!this._dockPivotSet || this._dockPivotPos !== this._position) {
+            this.set_pivot_point(px, py);
+            this._dockPivotSet = true;
+            this._dockPivotPos = this._position;
+        }
+        if (Math.abs((this._dockScale ?? 1.0) - scale) > 0.0005) {
+            this._dockScale = scale;
+            this.set_scale(scale, scale);
+        }
+        if (this._isHorizontal && Math.abs((this.translation_x ?? 0) - targetTx) > 0.5)
+            this.translation_x = targetTx;
+        if (!this._isHorizontal && Math.abs((this.translation_y ?? 0) - targetTy) > 0.5)
+            this.translation_y = targetTy;
+    }
+
     vfunc_allocate(box) {
         super.vfunc_allocate(box);
+        this._updateDockScale(box);
         this.emit('items-allocated');
     }
 
@@ -382,19 +427,11 @@ export const DockDash = GObject.registerClass({
     }
 
     vfunc_get_preferred_height(forWidth) {
-        const [minHeight, natHeight] = super.vfunc_get_preferred_height.call(this, forWidth);
-        if (!this._isHorizontal && this._maxHeight !== -1 && natHeight > this._maxHeight)
-            return [minHeight, this._maxHeight];
-        else
-            return [minHeight, natHeight];
+        return super.vfunc_get_preferred_height.call(this, forWidth);
     }
 
     vfunc_get_preferred_width(forHeight) {
-        const [minWidth, natWidth] = super.vfunc_get_preferred_width.call(this, forHeight);
-        if (this._isHorizontal && this._maxWidth !== -1 && natWidth > this._maxWidth)
-            return [minWidth, this._maxWidth];
-        else
-            return [minWidth, natWidth];
+        return super.vfunc_get_preferred_width.call(this, forHeight);
     }
 
     get _container() {
@@ -412,6 +449,13 @@ export const DockDash = GObject.registerClass({
         if (this._ensureActorVisibilityTimeoutId) {
             GLib.source_remove(this._ensureActorVisibilityTimeoutId);
             delete this._ensureActorVisibilityTimeoutId;
+        }
+        if (this._macBgAppsTimerId) {
+            GLib.source_remove(this._macBgAppsTimerId);
+            delete this._macBgAppsTimerId;
+        }
+        if (this._macTrackedBgApps) {
+            this._macTrackedBgApps.clear();
         }
     }
 
@@ -1191,13 +1235,92 @@ export const DockDash = GObject.registerClass({
     _redisplay() {
         const favorites = AppFavorites.getAppFavorites().getFavoriteMap();
 
-        let running = this._appSystem.get_running();
+        const isSystemServiceApp = (app) => {
+            if (!app) return true;
+            const id = (app.get_id?.() || '').toLowerCase();
+            const name = (app.get_name?.() || '').trim().toLowerCase();
+            if (name === 'gjs' || id === 'gjs' || id === 'gjs.desktop' || id === 'org.gnome.gjs.desktop')
+                return true;
+            if (id.includes('rastersoft.ding') || id.startsWith('xdg-desktop-portal') ||
+                id.startsWith('gsd-') || id.startsWith('ibus-') || id.startsWith('at-spi') ||
+                id.startsWith('gvfs') || id.startsWith('tracker-') || id.startsWith('localsearch'))
+                return true;
+            if ((id.startsWith('window:') || app.is_window_backed?.()) &&
+                (name === 'gjs' || name === 'python3' || name === 'zenity' || name === 'sh' || name === 'bash'))
+                return true;
+            return false;
+        };
+
+        let running = this._appSystem.get_running().filter(app => !isSystemServiceApp(app));
         if (this._startingApps) {
             for (const app of this._startingApps) {
-                if (app && app.get_state() === Shell.AppState.STARTING && !running.includes(app)) {
+                if (app && !isSystemServiceApp(app) && app.get_state() === Shell.AppState.STARTING && !running.includes(app)) {
                     running.push(app);
                 }
             }
+        }
+        if (!this._macTrackedBgApps)
+            this._macTrackedBgApps = new Map();
+        const runningIds = new Set();
+        for (const app of running) {
+            const id = app?.get_id?.();
+            if (!id || id === 'launchpad.desktop' || id.startsWith('location:') ||
+                id.startsWith('window:') || app.is_window_backed?.())
+                continue;
+            runningIds.add(id);
+            let ent = this._macTrackedBgApps.get(id);
+            if (!ent) {
+                ent = { app, pids: new Set() };
+                this._macTrackedBgApps.set(id, ent);
+            } else {
+                ent.app = app;
+            }
+            try {
+                for (const pid of (app.get_pids?.() || [])) {
+                    if (pid > 1) ent.pids.add(pid);
+                }
+            } catch (_) {}
+        }
+        let hasBgWithoutWindows = false;
+        for (const [id, ent] of Array.from(this._macTrackedBgApps.entries())) {
+            if (runningIds.has(id))
+                continue;
+            if (AppIcons.isAppRunningInBackground(ent.app, 0, ent.pids)) {
+                running.push(ent.app);
+                runningIds.add(id);
+                hasBgWithoutWindows = true;
+            } else {
+                this._macTrackedBgApps.delete(id);
+            }
+        }
+        if (hasBgWithoutWindows && !this._macBgAppsTimerId) {
+            this._macBgAppsTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 2, () => {
+                this._macBgAppsTimerId = 0;
+                if (!this._macTrackedBgApps || this._macTrackedBgApps.size === 0)
+                    return GLib.SOURCE_REMOVE;
+                let changed = false;
+                let stillAnyBg = false;
+                for (const [id, ent] of Array.from(this._macTrackedBgApps.entries())) {
+                    const wins = ent.app?.get_windows?.()?.length || 0;
+                    if (wins > 0)
+                        continue;
+                    if (AppIcons.isAppRunningInBackground(ent.app, 0, ent.pids)) {
+                        stillAnyBg = true;
+                    } else {
+                        this._macTrackedBgApps.delete(id);
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    this._queueRedisplay();
+                else if (stillAnyBg)
+                    this._macBgAppsTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 2, () => {
+                        this._macBgAppsTimerId = 0;
+                        this._queueRedisplay();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                return GLib.SOURCE_REMOVE;
+            });
         }
         const dockManager = Docking.DockManager.getDefault();
         const {settings} = dockManager;

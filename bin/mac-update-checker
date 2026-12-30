@@ -59,8 +59,8 @@ def parse_ver(s: str) -> tuple:
 def release_version(tag: str) -> tuple:
     """Return the numeric version represented by a GitHub release tag.
 
-    Releases are commonly tagged as ``0.11``, ``v0.11`` or
-    ``macW1Y-0.11``.  The updater must compare the version, not the exact
+    Releases are commonly tagged as ``0.12``, ``v0.12`` or
+    ``macW1Y-0.12``.  The updater must compare the version, not the exact
     spelling of the tag.
     """
     match = re.search(r"(?<!\d)(\d+(?:\.\d+){1,})(?!\d)", str(tag or ""))
@@ -70,7 +70,7 @@ def release_version(tag: str) -> tuple:
 def bump_patch_version(ver: str) -> str:
     parts = [int(x) for x in re.findall(r"\d+", ver.strip())]
     if not parts:
-        return "0.11"
+        return "0.12"
     if len(parts) < 3:
         parts.append(1)
     else:
@@ -91,7 +91,7 @@ def get_installed_version() -> str:
             return v
     except Exception:
         pass
-    return "0.11"
+    return "0.12"
 
 
 def get_lang() -> str:
@@ -176,14 +176,30 @@ def format_bytes(sz: int) -> str:
 
 def format_eta(seconds: float) -> str:
     sec = max(1, int(round(seconds)))
+    loc = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").lower()
+    if loc.startswith("ru"):
+        if sec >= 90:
+            return f"Осталось примерно {max(1, int(round(sec / 60)))} мин..."
+        if sec >= 60:
+            return "Осталось примерно 1 мин..."
+        if sec < 5:
+            return "Осталось несколько секунд..."
+        return f"Осталось примерно {sec} с..."
+    if loc.startswith("uk"):
+        if sec >= 90:
+            return f"Залишилось приблизно {max(1, int(round(sec / 60)))} хв..."
+        if sec >= 60:
+            return "Залишилось приблизно 1 хв..."
+        if sec < 5:
+            return "Залишилось кілька секунд..."
+        return f"Залишилось приблизно {sec} с..."
     if sec >= 90:
-        mins = max(1, int(round(sec / 60)))
-        return f"Залишилось приблизно {mins} хв..."
+        return f"About {max(1, int(round(sec / 60)))} min remaining..."
     if sec >= 60:
-        return "Залишилось приблизно 1 хв..."
+        return "About 1 min remaining..."
     if sec < 5:
-        return "Залишилось кілька секунд..."
-    return f"Залишилось приблизно {sec} с..."
+        return "A few seconds remaining..."
+    return f"About {sec} s remaining..."
 
 
 def safe_tar_filter(member: tarfile.TarInfo, destination: str):
@@ -314,14 +330,30 @@ def fetch_full_details() -> dict:
 
     if is_fake:
         fake = read_fake_update() or {}
+        local_source = str(fake.get("local_source") or "").strip()
+        archive_url = str(fake.get("archive_url") or "").strip()
+        has_real_source = bool((local_source and Path(local_source, "install.sh").is_file()) or archive_url)
         details["archive_size"] = str(fake.get("size") or "148.4 МБ")
-        details["latest_body"] = (
-            f"### Що нового у macW1Y {latest} (Демо-оновлення)\n"
-            "- Покращено плавність анімацій інтерфейсу та Liquid Glass шейдерів.\n"
-            "- Оновлено системні компоненти, меню та іконки.\n"
-            "- Це **тестове (одноразове)** оновлення, запущене командою `macW1Y fakeUpdate`.\n"
-            "- Після перезавантаження система відобразить 30-секундний екран оновлення та повернеться до реальної версії."
-        )
+        if local_source:
+            details["local_source"] = local_source
+        if archive_url:
+            details["archive_url"] = archive_url
+        details["local_apply"] = has_real_source
+        if has_real_source:
+            src_label = local_source or archive_url
+            details["latest_body"] = (
+                f"### Встановлення macW1Y {latest} з локального/зовнішнього джерела\n"
+                f"- Джерело: `{src_label}`\n"
+                "- Після перезавантаження система виконає реальне встановлення через `install.sh`."
+            )
+        else:
+            details["latest_body"] = (
+                f"### Що нового у macW1Y {latest} (Демо-оновлення)\n"
+                "- Покращено плавність анімацій інтерфейсу та Liquid Glass шейдерів.\n"
+                "- Оновлено системні компоненти, меню та іконки.\n"
+                "- Це **тестове (одноразове)** оновлення, запущене командою `macW1Y fakeUpdate`.\n"
+                "- Після перезавантаження система відобразить 30-секундний екран оновлення та повернеться до реальної версії."
+            )
         DETAILS_FILE.write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
         return details
 
@@ -382,6 +414,7 @@ def fetch_full_details() -> dict:
                     details["archive_size"] = format_bytes(int(archive_asset.get("size") or 0))
                     details["archive_url"] = str(archive_asset.get("browser_download_url") or "")
                     details["archive_name"] = str(archive_asset.get("name") or "")
+                    details["archive_digest"] = str(archive_asset.get("digest") or "")
                 else:
                     details["error"] = "GitHub release has no uploaded .tar.gz or .zip project archive"
 
@@ -455,10 +488,33 @@ def download_and_prepare() -> int:
         except Exception:
             pass
 
-    latest = str(details.get("latest") or "0.11")
-    is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
+    latest = str(details.get("latest") or "0.12")
+    fake_data = read_fake_update() or {}
+    is_fake = bool(details.get("fake")) or bool(fake_data)
+    local_source = str(details.get("local_source") or fake_data.get("local_source") or "").strip()
+    url = str(details.get("archive_url") or fake_data.get("archive_url") or "").strip()
 
-    if is_fake:
+    if local_source and Path(local_source, "install.sh").is_file():
+        try:
+            if WORK_DIR.exists():
+                shutil.rmtree(WORK_DIR, ignore_errors=True)
+            extract_dir = WORK_DIR / "extracted"
+            extract_dir.mkdir(parents=True, exist_ok=True)
+            write_progress("extracting", 0.35, f"Підготовка macW1Y {latest}...", f"Копіювання файлів з {local_source}...")
+            cmd = [
+                "bash", "-c",
+                f"tar --exclude='.git' --exclude='target' --exclude='*.tar.gz' --exclude='*.zip' -cf - -C \"{local_source}\" . | tar -xf - -C \"{extract_dir}\""
+            ]
+            res = subprocess.run(cmd)
+            if res.returncode != 0 or not (extract_dir / "install.sh").is_file():
+                raise RuntimeError("Не вдалося підготувати файли з локальної папки")
+            write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати реальне оновлення.")
+            return 0
+        except Exception as exc:
+            write_progress("error", 0.0, f"Помилка підготовки macW1Y {latest}", str(exc), error=str(exc))
+            return 1
+
+    if is_fake and not url:
         # 4/5 downloading (~4.0s), 1/5 extracting (~1.6s)
         total_dl = 40
         for i in range(1, total_dl + 1):
@@ -529,6 +585,16 @@ def download_and_prepare() -> int:
                         eta = f"Завантажено {format_bytes(downloaded)}..."
                     write_progress("downloading", frac * 0.80, f"Завантаження macW1Y {latest}...", eta)
 
+        # GitHub publishes "sha256:<hex>" for uploaded release assets.
+        digest = str(details.get("archive_digest") or "")
+        if digest.startswith("sha256:"):
+            h = hashlib.sha256()
+            with archive_path.open("rb") as f:
+                for block in iter(lambda: f.read(1048576), b""):
+                    h.update(block)
+            if h.hexdigest() != digest[7:].lower():
+                raise ValueError("SHA-256 mismatch: the downloaded archive is damaged")
+
         write_progress("extracting", 0.82, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
         if ext == ".zip":
             with zipfile.ZipFile(archive_path, "r") as zf:
@@ -577,22 +643,25 @@ def reboot_and_install() -> int:
             pass
     is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
     fake_data = read_fake_update() or {}
-    local_source = str(fake_data.get("local_source") or "").strip()
-    local_apply = bool(local_source and Path(local_source, "install.sh").is_file())
-    latest = str(details.get("latest") or "0.11")
+    local_source = str(details.get("local_source") or fake_data.get("local_source") or "").strip()
+    archive_url = str(details.get("archive_url") or fake_data.get("archive_url") or "").strip()
+    local_apply = bool((local_source and Path(local_source, "install.sh").is_file()) or (archive_url and (WORK_DIR / "extracted").is_dir()))
+    latest = str(details.get("latest") or "0.12")
     lang = get_lang()
     payload = {
         "fake": is_fake,
         "local_apply": local_apply,
         "version": latest,
         "lang": lang,
-        "source_dir": local_source if local_apply else str(WORK_DIR / "extracted"),
+        "source_dir": local_source if (local_source and Path(local_source, "install.sh").is_file()) else str(WORK_DIR / "extracted"),
         "created_at": int(time.time()),
     }
-    if local_apply:
+    if (WORK_DIR / "extracted").is_dir() and local_apply:
+        stage_copy_cmd = f"rm -rf {STAGED_DIR} && cp -a \"{WORK_DIR / 'extracted'}\" {STAGED_DIR}"
+    elif local_source and Path(local_source, "install.sh").is_file():
         stage_copy_cmd = (
             f"rm -rf {STAGED_DIR} && mkdir -p {STAGED_DIR} && "
-            f"tar --exclude='.git' --exclude='target' -cf - -C \"{local_source}\" . | tar -xf - -C {STAGED_DIR}"
+            f"tar --exclude='.git' --exclude='target' --exclude='*.tar.gz' --exclude='*.zip' -cf - -C \"{local_source}\" . | tar -xf - -C {STAGED_DIR}"
         )
     elif not is_fake and (WORK_DIR / "extracted").is_dir():
         stage_copy_cmd = f"rm -rf {STAGED_DIR} && cp -a \"{WORK_DIR / 'extracted'}\" {STAGED_DIR}"
@@ -606,6 +675,11 @@ cat > {PENDING_SYS_FILE} << 'EOF'
 EOF
 chmod 644 {PENDING_SYS_FILE}
 {stage_copy_cmd}
+# The staged files run as root on the next boot, so the user session must not be able to edit them.
+if [ -d {STAGED_DIR} ]; then
+    chown -R root:root {STAGED_DIR}
+    chmod -R u+rwX,go+rX,go-w {STAGED_DIR}
+fi
 systemctl reboot
 """
     cmd = ["bash", "-c", stage_script] if os.geteuid() == 0 else ["pkexec", "bash", "-c", stage_script]
@@ -628,6 +702,9 @@ def boot_apply() -> int:
     except Exception:
         PENDING_SYS_FILE.unlink(missing_ok=True)
         return 0
+
+    # One attempt only: if this run hangs or loses power, the next boot must reach the desktop.
+    PENDING_SYS_FILE.unlink(missing_ok=True)
 
     is_fake = bool(pending.get("fake"))
     local_apply = bool(pending.get("local_apply"))
@@ -690,6 +767,12 @@ def boot_apply() -> int:
             left = max(5, int(round(60 - elapsed))) if elapsed < 55 else 5
             plymouth_msg(msg_for(left, frac))
             time.sleep(0.5)
+        if proc.returncode != 0:
+            (SYS_DIR / "last-update-error").write_text(f"install.sh exited with {proc.returncode}\n", encoding="utf-8")
+            print(f"Update failed: install.sh exited with {proc.returncode}", file=sys.stderr)
+    else:
+        (SYS_DIR / "last-update-error").write_text("install.sh not found in the staged update\n", encoding="utf-8")
+        print("Update failed: install.sh not found in the staged update", file=sys.stderr)
 
     plymouth_msg(msg_for(1, 1.0))
     PENDING_SYS_FILE.unlink(missing_ok=True)

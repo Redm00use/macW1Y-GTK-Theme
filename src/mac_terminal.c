@@ -470,7 +470,7 @@ static void init_terminal_css(void) {
         gtk_style_context_add_provider_for_display(
             disp,
             GTK_STYLE_PROVIDER(provider),
-            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 800
+            GTK_STYLE_PROVIDER_PRIORITY_USER
         );
     }
     g_object_unref(provider);
@@ -687,4 +687,9 @@ void gtk_window_present_with_time(GtkWindow *window, guint32 timestamp) {
     if (window && g_strcmp0(G_OBJECT_TYPE_NAME(window), "PtyxisWindow") == 0) {
         apply_mac_terminal_styling(window);
     }
+}
+
+__attribute__((constructor))
+static void init_mac_terminal(void) {
+    unsetenv("LD_PRELOAD");
 }
