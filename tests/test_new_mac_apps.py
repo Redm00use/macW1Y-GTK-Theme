@@ -19,6 +19,7 @@ class TestNewMacApps(unittest.TestCase):
             "mac-activity-monitor",
             "mac-clock",
             "mac-notes",
+            "mac-calculator",
             "mac-archive-utility",
             "mac-preview",
             "mac-time-machine",

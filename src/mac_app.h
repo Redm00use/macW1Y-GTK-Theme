@@ -28,10 +28,11 @@ static inline const char *mac_plural(guint n, const char *one, const char *few, 
 
 /* ---- Symbols: thin rounded outlines on a 20 pt grid, in the colour of the text ---- */
 typedef enum {
-    G_XCIRCLE, G_INFO, G_MORE, G_CHEVDOWN, G_CHEVRIGHT, G_FOLDER, G_FOLDER_PLUS, G_SIDEBAR, G_COMPOSE, G_CHECKLIST,
+    G_XCIRCLE, G_INFO, G_MORE, G_CHEVDOWN, G_CHEVRIGHT, G_CHEVLEFT, G_FOLDER, G_FOLDER_PLUS, G_SIDEBAR, G_COMPOSE, G_CHECKLIST,
     G_TABLE, G_CLIP, G_MARKUP, G_SHARED, G_SHARE, G_SEARCH, G_PLUS, G_PLAY, G_PAUSE, G_BELL, G_ALARM,
     G_LASSO, G_PEN, G_SHAPES, G_TEXTBOX, G_SIGNATURE, G_PEOPLE, G_TRASH, G_UPDOWN, G_PIN, G_CHECK, G_ARROWCIRCLE,
     G_CLOSE, G_ERASER, G_MARKER, G_PENCIL, G_CRAYON, G_FOUNTAIN, G_REED, G_BRUSH, G_MONOLINE,
+    G_BACKSPACE, G_CALC, G_OPS, G_CHIP, G_MATHNOTE, G_PLUSMINUS, G_SWAP,
 } MacGlyph;
 
 static inline void mg_round(cairo_t *c, double x, double y, double w, double h, double r) {
@@ -65,6 +66,7 @@ static inline void mac_glyph_draw(cairo_t *c, MacGlyph g) {
         for (int i = -1; i < 2; i++) mg_ring(c, 10 + i * 5, 10, 1.45);
         cairo_fill(c); return;
     case G_CHEVDOWN: mg_line(c, 6.5, 8.5, 10, 12); cairo_line_to(c, 13.5, 8.5); break;
+    case G_CHEVLEFT: mg_line(c, 12, 5, 7, 10); cairo_line_to(c, 12, 15); break;
     case G_CHEVRIGHT: mg_line(c, 8, 6, 12, 10); cairo_line_to(c, 8, 14); break;
     case G_UPDOWN: mg_line(c, 7, 8, 10, 5); cairo_line_to(c, 13, 8); mg_line(c, 7, 12, 10, 15); cairo_line_to(c, 13, 12); break;
     case G_FOLDER:
@@ -173,6 +175,29 @@ static inline void mac_glyph_draw(cairo_t *c, MacGlyph g) {
     case G_ARROWCIRCLE:
         mg_ring(c, 10, 10, 8); cairo_fill(c); cairo_save(c); cairo_set_operator(c, CAIRO_OPERATOR_DEST_OUT); cairo_set_line_width(c, 1.8);
         mg_line(c, 6, 10, 13.6, 10); mg_line(c, 10.6, 6.8, 13.8, 10); cairo_line_to(c, 10.6, 13.2); cairo_stroke(c); cairo_restore(c); return;
+    case G_BACKSPACE:
+        cairo_move_to(c, 6.6, 4.4); cairo_line_to(c, 16, 4.4); cairo_curve_to(c, 17.4, 4.4, 18.2, 5.2, 18.2, 6.6); cairo_line_to(c, 18.2, 13.4);
+        cairo_curve_to(c, 18.2, 14.8, 17.4, 15.6, 16, 15.6); cairo_line_to(c, 6.6, 15.6); cairo_line_to(c, 1.8, 10.6); cairo_curve_to(c, 1.4, 10.2, 1.4, 9.8, 1.8, 9.4); cairo_close_path(c);
+        mg_line(c, 9, 7.4, 14.2, 12.6); mg_line(c, 14.2, 7.4, 9, 12.6); break;
+    case G_CALC:
+        mg_round(c, 4.4, 2.2, 11.2, 15.6, 2.2); cairo_stroke(c); mg_round(c, 6.4, 4.4, 7.2, 2.6, .6); cairo_fill(c);
+        for (int i = 0; i < 9; i++) { mg_ring(c, 7.2 + i % 3 * 2.8, 9.4 + i / 3 * 2.7, .85); cairo_fill(c); }
+        return;
+    case G_OPS:
+        cairo_set_line_width(c, 1.3); mg_line(c, 3, 6, 8, 6); mg_line(c, 5.5, 3.5, 5.5, 8.5); mg_line(c, 12, 6, 17, 6);
+        mg_line(c, 3.7, 12.2, 7.3, 15.8); mg_line(c, 7.3, 12.2, 3.7, 15.8); mg_line(c, 12, 14, 17, 14); cairo_stroke(c);
+        mg_ring(c, 14.5, 11.8, .8); cairo_fill(c); mg_ring(c, 14.5, 16.2, .8); cairo_fill(c); return;
+    case G_CHIP:
+        cairo_set_line_width(c, 1.2); mg_round(c, 4.6, 4.6, 10.8, 10.8, 1.8); cairo_new_sub_path(c); mg_round(c, 7.6, 7.6, 4.8, 4.8, .8);
+        for (int i = 0; i < 3; i++) { double q = 7.3 + i * 2.7; mg_line(c, q, 2.4, q, 4.6); mg_line(c, q, 15.4, q, 17.6); mg_line(c, 2.4, q, 4.6, q); mg_line(c, 15.4, q, 17.6, q); }
+        break;
+    case G_MATHNOTE:
+        cairo_set_line_width(c, 1.25); mg_line(c, 2.5, 10, 17.5, 10); mg_line(c, 13.5, 2.5, 6.5, 17.5); mg_line(c, 3.4, 4, 5.4, 6.6); mg_line(c, 7.4, 4, 4.4, 8);
+        mg_line(c, 12.6, 12.6, 16, 16.4); mg_line(c, 16, 12.6, 12.6, 16.4); break;
+    case G_PLUSMINUS:
+        cairo_set_line_width(c, 1.15); mg_line(c, 2.6, 6.2, 7.6, 6.2); mg_line(c, 5.1, 3.7, 5.1, 8.7); mg_line(c, 13, 3.4, 7, 16.6); mg_line(c, 12.4, 14, 17.4, 14); break;
+    case G_SWAP:
+        mg_line(c, 6.6, 16, 6.6, 4); mg_line(c, 3.6, 7, 6.6, 4); cairo_line_to(c, 9.6, 7); mg_line(c, 13.4, 4, 13.4, 16); mg_line(c, 10.4, 13, 13.4, 16); cairo_line_to(c, 16.4, 13); break;
     default: { /* drawing tools: a nib of its own shape over the holder */
         static const double tip[][3] = { /* half width, height, flat */
             [G_PEN - G_PEN] = {2.2, 6, 0}, [G_ERASER - G_PEN] = {3.4, 5, 1}, [G_MARKER - G_PEN] = {2.6, 5, .8}, [G_PENCIL - G_PEN] = {2.4, 6, .1},

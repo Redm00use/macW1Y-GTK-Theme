@@ -12,6 +12,7 @@ SYSTEM_DESKTOP_EXCLUDES = {
     'gnome-system-monitor.desktop',
     'org.gnome.SystemMonitor.desktop',
     'org.gnome.clocks.desktop',
+    'org.gnome.Calculator.desktop',
     'org.gnome.Extensions.desktop',
     'session-properties.desktop',
     'org.gnome.Nautilus.desktop',

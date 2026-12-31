@@ -14,13 +14,13 @@ typedef struct { char *key; GtkWidget *a, *b, *w; int id; } Live; /* labels that
 enum { P_WORLD, P_ALARMS, P_STOP, P_TIMERS };
 static struct {
     GtkApplication *app;
-    GtkWidget *win, *stack, *seg, *add, *world, *map, *alarms, *recents, *right, *lap_btn, *go_btn, *sw_label, *laps;
+    GtkWidget *win, *stack, *seg, *add, *world, *map, *alarms, *recents, *right, *back, *tpages, *dial, *lap_btn, *go_btn, *sw_label, *laps;
     GtkWidget *f_time, *f_label, *t_big, *t_end, *t_ring, *ring_sheet;
     GPtrArray *all, *timers, *hist, *live; /* Alarm, Timer, Recent */
     GPtrArray *cities;                     /* English names */
     GArray *lap;
     gint64 sw_start, sw_before;            /* running since, time collected before */
-    int page, sel, next_id, f_sound, ringing, ring_kind;
+    int page, sel, edit, analog, next_id, f_sound, ringing, ring_kind;
     guint due, tick;
     GSubprocess *play;
     gint64 ring_from;
@@ -31,7 +31,8 @@ static const struct { const char *en, *ru, *uk, *file; } SOUNDS[] = {
     {"Radial (Default)", "Радиус (по умолчанию)", "Радіус (типовий)", "phone-incoming-call"}, {"Chime", "Перезвон", "Передзвін", "message-new-email"},
     {"Bell", "Колокольчик", "Дзвіночок", "bell"}, {"Glass", "Стекло", "Скло", "complete"}, {"Signal", "Сигнал", "Сигнал", "dialog-information"}, {"Ready", "Готово", "Готово", "system-ready"},
 };
-static const char *sound_name(int i) { i = CLAMP(i, 0, (int)G_N_ELEMENTS(SOUNDS) - 1); return MT(SOUNDS[i].en, SOUNDS[i].ru, SOUNDS[i].uk); }
+#define STOP_PLAYING ((int)G_N_ELEMENTS(SOUNDS)) /* a timer can end the music instead of ringing */
+static const char *sound_name(int i) { if (i == STOP_PLAYING) return MT("Stop Playing", "Остановить", "Зупинити"); i = CLAMP(i, 0, (int)G_N_ELEMENTS(SOUNDS) - 1); return MT(SOUNDS[i].en, SOUNDS[i].ru, SOUNDS[i].uk); }
 static gint64 now_ms(void) { return g_get_real_time() / 1000; }
 
 static void rebuild(void);
@@ -94,7 +95,7 @@ static void save(void) {
         json_builder_end_object(b);
     }
     json_builder_end_array(b);
-    I("sw_start", S.sw_start); I("sw_before", S.sw_before);
+    I("sw_start", S.sw_start); I("sw_before", S.sw_before); I("analog", S.analog);
     K("laps"); json_builder_begin_array(b);
     for (guint i = 0; i < S.lap->len; i++) json_builder_add_int_value(b, g_array_index(S.lap, gint64, i));
     json_builder_end_array(b);
@@ -145,7 +146,7 @@ static void load(void) {
             g_ptr_array_add(S.hist, x);
         }
         EACH("laps") { gint64 v = json_array_get_int_element(a, i); g_array_append_val(S.lap, v); }
-        S.sw_start = ji(o, "sw_start"); S.sw_before = ji(o, "sw_before");
+        S.sw_start = ji(o, "sw_start"); S.sw_before = ji(o, "sw_before"); S.analog = ji(o, "analog") != 0;
     } else {
         /* The first start: the city of this computer */
         GTimeZone *z = g_time_zone_new_local();
@@ -301,6 +302,21 @@ static void ring(int id, const char *title, const char *body, int sound, gboolea
     update_hold();
 }
 
+static void stop_playing(void) {
+    GDBusConnection *c = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    GVariant *v = c ? g_dbus_connection_call_sync(c, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames", NULL, G_VARIANT_TYPE("(as)"), 0, 1000, NULL, NULL) : NULL;
+    if (v) {
+        GVariantIter *it;
+        const char *n;
+        g_variant_get(v, "(as)", &it);
+        while (g_variant_iter_next(it, "&s", &n))
+            if (g_str_has_prefix(n, "org.mpris.MediaPlayer2."))
+                g_dbus_connection_call(c, n, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Pause", NULL, NULL, G_DBUS_CALL_FLAGS_NO_AUTO_START, 2000, NULL, NULL, NULL);
+        g_variant_iter_free(it);
+        g_variant_unref(v);
+    }
+    g_clear_object(&c);
+}
 static gboolean on_due(gpointer u G_GNUC_UNUSED) {
     S.due = 0;
     gint64 n = now_ms();
@@ -326,7 +342,8 @@ static gboolean on_due(gpointer u G_GNUC_UNUSED) {
         Timer *t = S.timers->pdata[i];
         if (!t->end || t->end > n) continue;
         char *w = words(t->total / 1000);
-        ring(t->id, *t->label ? t->label : MT("Timer", "Таймер", "Таймер"), w, t->sound, FALSE);
+        if (t->sound == STOP_PLAYING) stop_playing();
+        else ring(t->id, *t->label ? t->label : MT("Timer", "Таймер", "Таймер"), w, t->sound, FALSE);
         g_free(w);
         if (S.sel == t->id) S.sel = 0;
         g_ptr_array_remove_index(S.timers, i--);
@@ -367,7 +384,8 @@ static void picker_choose(GtkWidget *b, gpointer u) {
 static void picker_open(GtkWidget *p, gpointer u G_GNUC_UNUSED) {
     GtkWidget *m = mac_menu(p);
     gboolean snz = g_object_get_data(G_OBJECT(p), "snooze") != NULL;
-    for (int k = 0; k < (int)(snz ? G_N_ELEMENTS(SNOOZE) : G_N_ELEMENTS(SOUNDS)); k++) {
+    for (int k = 0; k < (int)(snz ? G_N_ELEMENTS(SNOOZE) : G_N_ELEMENTS(SOUNDS) + (g_object_get_data(G_OBJECT(p), "cb") ? 1 : 0)); k++) {
+        if (!snz && k == STOP_PLAYING) mac_menu_sep(m);
         int v = snz ? SNOOZE[k] : k;
         char *t = picker_text(snz, v);
         GtkWidget *b = mac_menu_add(m, t, picker_get(p) == v, G_CALLBACK(picker_choose), p);
@@ -507,10 +525,11 @@ static void clear(GtkWidget *b) { GtkWidget *w; while ((w = gtk_widget_get_first
 static GtkWidget *flow(void) {
     GtkWidget *f = gtk_flow_box_new();
     gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(f), GTK_SELECTION_NONE);
-    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(f), 12);
-    gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(f), 12);
-    gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(f), 12);
-    gtk_widget_set_halign(f, GTK_ALIGN_START);
+    gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(f), TRUE);
+    gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(f), 5);
+    gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(f), 5);
+    gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(f), 14);
+    gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(f), 14);
     gtk_widget_set_valign(f, GTK_ALIGN_START);
     gtk_widget_add_css_class(f, "ck-flow");
     return f;
@@ -531,13 +550,13 @@ static GDateTime *city_now(const City *c) {
     return d;
 }
 static const char *city_name(const City *c) { return MT(c->en, c->ru, c->uk); }
-#define LAT0 78.0
-#define LAT1 -57.0
+#define LAT0 90.0
+#define LAT1 -85.0
 static void outline(cairo_t *c, const float *p, int n, double sx, double sy) {
     gboolean first = TRUE;
     for (int i = 0; i < n;) {
         if (p[i] == END) { cairo_close_path(c); first = TRUE; i++; continue; }
-        double x = (p[i] + 170) * sx, y = (LAT0 - p[i + 1]) * sy;
+        double x = (p[i] + 180) * sx, y = (LAT0 - p[i + 1]) * sy;
         if (first) cairo_move_to(c, x, y);
         else cairo_line_to(c, x, y);
         first = FALSE;
@@ -547,55 +566,72 @@ static void outline(cairo_t *c, const float *p, int n, double sx, double sy) {
 static void draw_map(GtkDrawingArea *a, cairo_t *c, int w, int h, gpointer u G_GNUC_UNUSED) {
     GdkRGBA fg;
     gtk_widget_get_color(GTK_WIDGET(a), &fg);
-    double sx = w / 360.0, sy = h / (LAT0 - LAT1);
-    cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
-    cairo_push_group(c);
-    cairo_set_source_rgb(c, fg.red, fg.green, fg.blue);
-    cairo_set_line_width(c, 2.2);
-    outline(c, LAND, G_N_ELEMENTS(LAND), sx, sy);
-    cairo_fill_preserve(c);
-    cairo_stroke(c);
-    cairo_set_operator(c, CAIRO_OPERATOR_DEST_OUT);
-    outline(c, LAKE, G_N_ELEMENTS(LAKE), sx, sy);
-    cairo_fill(c);
-    cairo_pop_group_to_source(c);
-    cairo_paint_with_alpha(c, .2);
-    /* Night */
+    gboolean dark = fg.red > .5;
+    double sx = w / 360.0, sy = h / (LAT0 - LAT1), sea = dark ? 0 : .93, land = dark ? .25 : .72, night = dark ? .11 : .56;
+    cairo_set_source_rgb(c, sea, sea, sea);
+    cairo_paint(c);
+    /* The line between day and night */
     GDateTime *t = g_date_time_new_now_utc();
     double hr = g_date_time_get_hour(t) + g_date_time_get_minute(t) / 60.0;
     double dec = -23.44 * cos(2 * G_PI * (g_date_time_get_day_of_year(t) + 10) / 365.25) * G_PI / 180, sun = (12 - hr) * 15;
     g_date_time_unref(t);
     if (fabs(dec) < .002) dec = .002;
     double pole = dec > 0 ? h : 0; /* the pole that is in the dark */
-    cairo_move_to(c, 0, pole);
-    for (int x = 0; x <= w; x += 3) {
-        double lat = atan(-cos((x / sx - 170 - sun) * G_PI / 180) / tan(dec)) * 180 / G_PI;
+    cairo_new_path(c);
+    for (int x = 0; x <= w; x += 2) {
+        double lat = atan(-cos((x / sx - 180 - sun) * G_PI / 180) / tan(dec)) * 180 / G_PI;
         cairo_line_to(c, x, CLAMP((LAT0 - lat) * sy, 0, h));
     }
-    cairo_line_to(c, w, pole);
-    cairo_close_path(c);
-    cairo_set_source_rgba(c, 0, 0, 0, .28);
+    cairo_path_t *line = cairo_copy_path(c);
+    /* Land by day, darker by night */
+    cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
+    cairo_set_fill_rule(c, CAIRO_FILL_RULE_WINDING);
+    cairo_new_path(c);
+    cairo_push_group(c);
+    outline(c, LAND, G_N_ELEMENTS(LAND), sx, sy);
+    cairo_set_source_rgb(c, land, land, land);
     cairo_fill(c);
+    cairo_append_path(c, line);
+    cairo_line_to(c, w, pole); cairo_line_to(c, 0, pole);
+    cairo_close_path(c);
+    cairo_set_operator(c, CAIRO_OPERATOR_ATOP);
+    cairo_set_source_rgb(c, night, night, night);
+    cairo_fill(c);
+    cairo_set_operator(c, CAIRO_OPERATOR_DEST_OUT);
+    outline(c, LAKE, G_N_ELEMENTS(LAKE), sx, sy);
+    cairo_fill(c);
+    cairo_pop_group_to_source(c);
+    cairo_paint(c);
+    /* Hours */
+    cairo_set_line_width(c, 1);
+    cairo_set_source_rgba(c, fg.red, fg.green, fg.blue, .13);
+    for (int i = 1; i < 12; i++) { double x = round(w * i / 12.0) + .5; cairo_move_to(c, x, 0); cairo_line_to(c, x, h); }
+    cairo_stroke(c);
+    cairo_append_path(c, line);
+    cairo_path_destroy(line);
+    cairo_set_source_rgba(c, fg.red, fg.green, fg.blue, .55);
+    cairo_stroke(c);
     /* Cities: a dot, the name and the time */
     double used[64][3];
     int n = 0;
     for (guint i = 0; i < S.cities->len; i++) {
         const City *k = city_by(S.cities->pdata[i]);
-        double x = (k->lon + 170) * sx, y = (LAT0 - k->lat) * sy;
+        double x = (k->lon + 180) * sx, y = (LAT0 - k->lat) * sy;
         cairo_new_sub_path(c);
-        cairo_arc(c, x, y, 3, 0, 2 * G_PI);
-        cairo_set_source_rgb(c, 1, .62, .04);
+        cairo_arc(c, x, y, 3.8, 0, 2 * G_PI);
+        cairo_set_source_rgb(c, 1, .58, .2);
         cairo_fill(c);
         GDateTime *d = city_now(k);
-        char *tm = hm(g_date_time_get_hour(d), g_date_time_get_minute(d)), *s = g_strdup_printf("%s\n%s", city_name(k), tm);
+        char *tm = hm(g_date_time_get_hour(d), g_date_time_get_minute(d));
         g_date_time_unref(d);
-        PangoLayout *l = gtk_widget_create_pango_layout(GTK_WIDGET(a), s);
-        PangoFontDescription *f = pango_font_description_from_string("Default Medium 7.5");
-        pango_layout_set_font_description(l, f);
-        pango_font_description_free(f);
+        PangoLayout *l = gtk_widget_create_pango_layout(GTK_WIDGET(a), NULL);
+        char *mk = g_markup_printf_escaped("<span size='9600' weight='700'>%s</span>\n<span size='6900' weight='600'>%s</span>", city_name(k), tm);
+        pango_layout_set_markup(l, mk, -1);
+        pango_layout_set_line_spacing(l, .86);
+        g_free(mk);
         int lw, lh;
         pango_layout_get_pixel_size(l, &lw, &lh);
-        double lx = x + 7 + lw > w ? x - 7 - lw : x + 7, ly = CLAMP(y - lh / 2.0, 0, h - lh);
+        double lx = x + 7 + lw > w ? x - 7 - lw : x + 7, ly = CLAMP(y - lh * .28, 0, h - lh);
         gboolean clash = FALSE;
         for (int j = 0; j < n; j++) clash |= fabs(used[j][1] - ly) < lh && lx < used[j][0] + used[j][2] && used[j][0] < lx + lw;
         if (!clash) {
@@ -604,14 +640,14 @@ static void draw_map(GtkDrawingArea *a, cairo_t *c, int w, int h, gpointer u G_G
             pango_cairo_show_layout(c, l);
             if (n < 64) { used[n][0] = lx; used[n][1] = ly; used[n++][2] = lw; }
         }
-        g_object_unref(l); g_free(s); g_free(tm);
+        g_object_unref(l); g_free(tm);
     }
 }
-static void draw_face(GtkDrawingArea *a G_GNUC_UNUSED, cairo_t *c, int w, int h, gpointer u) {
+static void draw_face(GtkDrawingArea *a, cairo_t *c, int w, int h, gpointer u) {
     GDateTime *t = city_now(u);
     double H = g_date_time_get_hour(t), M = g_date_time_get_minute(t), Sx = g_date_time_get_second(t), r = MIN(w, h) / 2.0;
     gboolean day = H >= 6 && H < 18;
-    double bg = day ? .97 : .06, ink = day ? .08 : .95;
+    double bg = day ? 1 : 0, ink = day ? 0 : 1;
     g_date_time_unref(t);
     cairo_translate(c, w / 2.0, h / 2.0);
     cairo_set_source_rgb(c, bg, bg, bg);
@@ -619,18 +655,24 @@ static void draw_face(GtkDrawingArea *a G_GNUC_UNUSED, cairo_t *c, int w, int h,
     cairo_fill(c);
     cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND);
     cairo_set_source_rgb(c, ink, ink, ink);
-    cairo_select_font_face(c, "Default", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
-    cairo_set_font_size(c, r * .25);
+    PangoLayout *pl = gtk_widget_create_pango_layout(GTK_WIDGET(a), NULL);
+    PangoFontDescription *fd = pango_font_description_copy(pango_context_get_font_description(pango_layout_get_context(pl)));
+    pango_font_description_set_weight(fd, PANGO_WEIGHT_SEMIBOLD);
+    pango_font_description_set_absolute_size(fd, r * .25 * PANGO_SCALE);
+    pango_layout_set_font_description(pl, fd);
+    pango_font_description_free(fd);
     for (int i = 1; i <= 12; i++) {
         char s[4];
-        cairo_text_extents_t e;
+        int lw, lh;
         snprintf(s, sizeof s, "%d", i);
-        cairo_text_extents(c, s, &e);
+        pango_layout_set_text(pl, s, -1);
+        pango_layout_get_pixel_size(pl, &lw, &lh);
         double an = i * G_PI / 6;
-        cairo_move_to(c, sin(an) * r * .79 - e.width / 2 - e.x_bearing, -cos(an) * r * .79 - e.height / 2 - e.y_bearing);
-        cairo_show_text(c, s);
+        cairo_move_to(c, sin(an) * r * .8 - lw / 2.0, -cos(an) * r * .78 - lh / 2.0);
+        pango_cairo_show_layout(c, pl);
     }
-    struct { double an, len, wd; } hand[] = {{(H + M / 60) * G_PI / 6, .46, .075}, {(M + Sx / 60) * G_PI / 30, .7, .055}};
+    g_object_unref(pl);
+    struct { double an, len, wd; } hand[] = {{(H + M / 60) * G_PI / 6, .5, .055}, {(M + Sx / 60) * G_PI / 30, .86, .045}};
     for (int i = 0; i < 2; i++) {
         double s = sin(hand[i].an), k = -cos(hand[i].an);
         cairo_set_line_width(c, r * .03);
@@ -656,6 +698,22 @@ static char *offset_text(const City *c) {
     return m % 60 ? g_strdup_printf("%s, %s%d:%02d %s", day, diff < 0 ? "−" : "+", m / 60, m % 60, MT("HRS", "ч", "год"))
                   : g_strdup_printf("%s, %s%d %s", day, diff < 0 ? "−" : "+", m / 60, MT(m == 60 ? "HR" : "HRS", "ч", "год"));
 }
+/* The sun of today over a city, by the NOAA approximation */
+static char *sun_text(const City *c, gboolean rise) {
+    GDateTime *d = city_now(c);
+    double g = 2 * G_PI / 365 * (g_date_time_get_day_of_year(d) - 1), la = c->lat * G_PI / 180;
+    double eq = 229.18 * (.000075 + .001868 * cos(g) - .032077 * sin(g) - .014615 * cos(2 * g) - .040849 * sin(2 * g));
+    double de = .006918 - .399912 * cos(g) + .070257 * sin(g) - .006758 * cos(2 * g) + .000907 * sin(2 * g) - .002697 * cos(3 * g) + .00148 * sin(3 * g);
+    double ch = cos(90.833 * G_PI / 180) / (cos(la) * cos(de)) - tan(la) * tan(de), off = g_date_time_get_utc_offset(d) / 60e6;
+    g_date_time_unref(d);
+    const char *k = rise ? MT("Sunrise", "Восход", "Схід") : MT("Sunset", "Закат", "Захід");
+    if (fabs(ch) > 1) return g_strdup_printf("%s: —", k);
+    double ha = acos(ch) * 180 / G_PI, m = 720 - 4 * (c->lon + (rise ? ha : -ha)) - eq + off;
+    int mi = ((int)lround(m) % 1440 + 1440) % 1440;
+    char *t = hm(mi / 60, mi % 60), *r = g_strdup_printf("%s: %s", k, t);
+    g_free(t);
+    return r;
+}
 static void city_del(GtkWidget *b, gpointer u G_GNUC_UNUSED) {
     guint i;
     if (g_ptr_array_find_with_equal_func(S.cities, g_object_get_data(G_OBJECT(b), "city"), g_str_equal, &i)) g_ptr_array_remove_index(S.cities, i);
@@ -666,30 +724,56 @@ static void live_add(const char *key, int id, GtkWidget *a, GtkWidget *b, GtkWid
     *l = (Live){(char *)key, a, b, w, id};
     g_ptr_array_add(S.live, l);
 }
+/* Cards change places when one is dragged onto another */
+static GdkContentProvider *city_drag(GtkDragSource *d, double x, double y, gpointer c) {
+    GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(d));
+    GdkPaintable *p = gtk_widget_paintable_new(w);
+    gtk_drag_source_set_icon(d, p, x, y);
+    g_object_unref(p);
+    return gdk_content_provider_new_typed(G_TYPE_STRING, ((const City *)c)->en);
+}
+static gboolean city_drop(GtkDropTarget *t G_GNUC_UNUSED, const GValue *v, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, gpointer c) {
+    guint from, to;
+    const char *en = g_value_get_string(v);
+    if (!en || !g_ptr_array_find_with_equal_func(S.cities, en, g_str_equal, &from) || !g_ptr_array_find_with_equal_func(S.cities, ((const City *)c)->en, g_str_equal, &to) || from == to) return FALSE;
+    char *k = g_ptr_array_steal_index(S.cities, from);
+    g_ptr_array_insert(S.cities, to, k);
+    save(); rebuild();
+    return TRUE;
+}
 static void build_world(void) {
     clear(S.world);
     S.map = gtk_drawing_area_new();
-    gtk_widget_set_size_request(S.map, -1, 312);
+    gtk_widget_set_vexpand(S.map, FALSE);
+    gtk_widget_set_size_request(S.map, -1, 477);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(S.map), draw_map, NULL, NULL);
     gtk_widget_add_css_class(S.map, "ck-map");
     gtk_box_append(GTK_BOX(S.world), S.map);
     GtkWidget *f = flow();
     for (guint i = 0; i < S.cities->len; i++) {
         const City *c = city_by(S.cities->pdata[i]);
-        GtkWidget *ov = gtk_overlay_new(), *b = mac_vbox("ck-card"), *face = gtk_drawing_area_new(), *tm = mac_label("", "ck-city-time", .5), *of = mac_label("", "ck-small", .5);
-        gtk_widget_set_size_request(b, 160, 190);
-        gtk_widget_set_size_request(face, 92, 92);
+        GtkWidget *ov = gtk_overlay_new(), *b = mac_vbox("ck-card"), *face = gtk_drawing_area_new(), *tm = mac_label("", "ck-city", .5), *of = mac_label("", "ck-small", .5);
+        gtk_widget_set_size_request(b, 132, 224);
+        gtk_widget_set_size_request(face, 115, 115);
         gtk_widget_set_halign(face, GTK_ALIGN_CENTER);
         gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(face), draw_face, (gpointer)c, NULL);
         gtk_box_append(GTK_BOX(b), face);
-        GtkWidget *n = mac_label(city_name(c), "ck-city", .5);
-        gtk_label_set_ellipsize(GTK_LABEL(n), PANGO_ELLIPSIZE_END);
-        gtk_label_set_max_width_chars(GTK_LABEL(n), 1);
-        gtk_box_append(GTK_BOX(b), n); gtk_box_append(GTK_BOX(b), tm); gtk_box_append(GTK_BOX(b), of);
+        char *up = sun_text(c, TRUE), *down = sun_text(c, FALSE);
+        gtk_label_set_ellipsize(GTK_LABEL(tm), PANGO_ELLIPSIZE_END);
+        gtk_box_append(GTK_BOX(b), tm); gtk_box_append(GTK_BOX(b), of);
+        gtk_box_append(GTK_BOX(b), mac_label(up, "ck-small", .5)); gtk_box_append(GTK_BOX(b), mac_label(down, "ck-small", .5));
+        g_free(up); g_free(down);
+        GtkDragSource *ds = gtk_drag_source_new();
+        g_signal_connect(ds, "prepare", G_CALLBACK(city_drag), (gpointer)c);
+        gtk_widget_add_controller(b, GTK_EVENT_CONTROLLER(ds));
+        GtkDropTarget *dt = gtk_drop_target_new(G_TYPE_STRING, GDK_ACTION_COPY);
+        g_signal_connect(dt, "drop", G_CALLBACK(city_drop), (gpointer)c);
+        gtk_widget_add_controller(b, GTK_EVENT_CONTROLLER(dt));
         gtk_overlay_set_child(GTK_OVERLAY(ov), b);
         GtkWidget *x = corner_x(G_CALLBACK(city_del), 0);
         g_object_set_data(G_OBJECT(x), "city", (gpointer)c->en);
         gtk_overlay_add_overlay(GTK_OVERLAY(ov), x);
+        gtk_widget_add_css_class(ov, "ck-hover");
         gtk_flow_box_append(GTK_FLOW_BOX(f), ov);
         live_add(c->en, 0, tm, of, face);
     }
@@ -767,6 +851,7 @@ static void row(GtkWidget *g, int r, const char *k, GtkWidget *v) {
     if (k) { GtkWidget *l = mac_label(k, NULL, 1); gtk_widget_set_size_request(l, 158, -1); if (!r) { gtk_widget_set_valign(l, GTK_ALIGN_START); gtk_widget_set_margin_top(l, 5); } gtk_grid_attach(GTK_GRID(g), l, 0, r, 1, 1); }
     gtk_grid_attach(GTK_GRID(g), v, 1, r, 1, 1);
 }
+static void alarm_sheet_del(GtkWidget *b, gpointer u);
 static void alarm_sheet(Alarm *a) {
     Edit *e = g_new0(Edit, 1);
     GDateTime *n = g_date_time_new_now_local();
@@ -805,7 +890,8 @@ static void alarm_sheet(Alarm *a) {
     row(g, 4, MT("Snooze Duration:", "Отложить на:", "Відкласти на:"), e->snooze);
     gtk_box_append(GTK_BOX(b), g);
     gtk_box_set_spacing(GTK_BOX(bt), 10);
-    gtk_widget_set_halign(bt, GTK_ALIGN_END);
+    if (a) gtk_box_append(GTK_BOX(bt), mac_button(MT("Delete", "Удалить", "Видалити"), NULL, G_CALLBACK(alarm_sheet_del), GINT_TO_POINTER(a->id)));
+    gtk_box_append(GTK_BOX(bt), mac_spacer());
     gtk_box_append(GTK_BOX(bt), mac_button(MT("Cancel", "Отменить", "Скасувати"), NULL, G_CALLBACK(sheet_cancel), NULL));
     gtk_box_append(GTK_BOX(bt), mac_button(MT("Save", "Сохранить", "Зберегти"), "ma-default", G_CALLBACK(alarm_save), e));
     gtk_widget_set_margin_top(bt, 30);
@@ -818,6 +904,7 @@ static void alarm_del(GtkWidget *b G_GNUC_UNUSED, gpointer u) {
     if (a) g_ptr_array_remove(S.all, a);
     save(); rebuild(); schedule();
 }
+static void alarm_sheet_del(GtkWidget *b, gpointer u) { mac_sheet_close(b); alarm_del(NULL, u); }
 static gboolean alarm_switch(GtkSwitch *s G_GNUC_UNUSED, gboolean on, gpointer u) {
     Alarm *a = alarm_by(GPOINTER_TO_INT(u));
     if (a && a->on != on) {
@@ -844,7 +931,7 @@ static void build_alarms(void) {
         Alarm *a = S.all->pdata[i];
         GtkWidget *ov = gtk_overlay_new(), *b = mac_vbox("ck-card"), *top = mac_vbox(NULL), *sw = gtk_switch_new();
         gtk_widget_add_css_class(b, "ck-alarm");
-        gtk_widget_set_size_request(b, 160, 160);
+        gtk_widget_set_size_request(b, 132, 172);
         char *t = hm(a->h, a->m), *d = days_text(a->days), *r = g_strdup_printf(MT("Repeat: %s", "Повтор: %s", "Повтор: %s"), d), *sn = g_strdup(sound_name(a->sound));
         char *par = strstr(sn, " (");
         if (par) *par = 0;
@@ -862,6 +949,7 @@ static void build_alarms(void) {
         gtk_box_append(GTK_BOX(b), top); gtk_box_append(GTK_BOX(b), sw);
         gtk_overlay_set_child(GTK_OVERLAY(ov), b);
         gtk_overlay_add_overlay(GTK_OVERLAY(ov), corner_x(G_CALLBACK(alarm_del), a->id));
+        gtk_widget_add_css_class(ov, "ck-hover");
         gtk_flow_box_append(GTK_FLOW_BOX(f), ov);
     }
     gtk_box_append(GTK_BOX(S.alarms), scroll(f));
@@ -873,7 +961,7 @@ static void lap_row(int r, const char *a, const char *b, const char *c, const ch
     const char *t[] = {a, b, c};
     for (int i = 0; i < 3; i++) {
         GtkWidget *l = mac_label(t[i], css, i / 2.0);
-        gtk_widget_set_size_request(l, 91, -1);
+        gtk_widget_set_size_request(l, 102, -1);
         gtk_grid_attach(GTK_GRID(S.laps), l, i, r, 1, 1);
     }
 }
@@ -881,13 +969,87 @@ static void build_laps(void) {
     GtkWidget *w;
     while ((w = gtk_widget_get_first_child(S.laps))) gtk_grid_remove(GTK_GRID(S.laps), w);
     lap_row(0, MT("Lap No.", "Круг", "Коло"), MT("Split", "Отрезок", "Відрізок"), MT("Total", "Всего", "Усього"), "ck-lap-head");
+    int best = -1, worst = -1;
+    gint64 lo = G_MAXINT64, hi = -1;
+    for (int k = 0; k < (int)S.lap->len && S.lap->len > 1; k++) {
+        gint64 d = g_array_index(S.lap, gint64, k) - (k ? g_array_index(S.lap, gint64, k - 1) : 0);
+        if (d < lo) { lo = d; best = k; }
+        if (d > hi) { hi = d; worst = k; }
+    }
     for (int i = 0; i < (int)S.lap->len; i++) {
         int k = S.lap->len - 1 - i;
         gint64 t = g_array_index(S.lap, gint64, k), p = k ? g_array_index(S.lap, gint64, k - 1) : 0;
         char *n = g_strdup_printf(MT("Lap %d", "Круг %d", "Коло %d"), k + 1), *a = watch(t - p), *b = watch(t);
-        lap_row(i + 1, n, a, b, "ck-lap");
+        lap_row(i + 1, n, a, b, k == best ? "ck-lap-best" : k == worst ? "ck-lap-worst" : "ck-lap");
         g_free(n); g_free(a); g_free(b);
     }
+}
+static void draw_dial(GtkDrawingArea *a, cairo_t *c, int w, int h, gpointer u G_GNUC_UNUSED) {
+    GdkRGBA k;
+    gtk_widget_get_color(GTK_WIDGET(a), &k);
+    double r = MIN(w, h) / 2.0 - 2, s = sw_now() / 1000.0;
+    struct { double x, y, r; int marks, step, big; double v; } d[] = {{0, 0, r, 240, 5, 20, s / 60}, {0, -r * .4, r * .26, 60, 5, 10, s / 1800}};
+    PangoLayout *l = gtk_widget_create_pango_layout(GTK_WIDGET(a), NULL);
+    cairo_translate(c, w / 2.0, h / 2.0);
+    for (int i = 0; i < 2; i++) {
+        cairo_save(c);
+        cairo_translate(c, d[i].x, d[i].y);
+        for (int m = 0; m < d[i].marks; m++) {
+            double an = m * 2 * G_PI / d[i].marks;
+            gboolean big = m % d[i].big == 0, mid = m % (d[i].big / 5 * (i ? 5 : 1)) == 0;
+            cairo_set_source_rgba(c, k.red, k.green, k.blue, big ? 1 : .4);
+            cairo_set_line_width(c, i ? 1 : 1.6);
+            double in = d[i].r * (big ? .92 : mid ? .93 : .96);
+            mg_line(c, sin(an) * d[i].r, -cos(an) * d[i].r, sin(an) * in, -cos(an) * in); cairo_stroke(c);
+        }
+        PangoFontDescription *f = pango_font_description_copy(pango_context_get_font_description(pango_layout_get_context(l)));
+        pango_font_description_set_absolute_size(f, d[i].r * (i ? .26 : .14) * PANGO_SCALE);
+        pango_layout_set_font_description(l, f);
+        pango_font_description_free(f);
+        cairo_set_source_rgb(c, k.red, k.green, k.blue);
+        for (int m = 1; m <= (i ? 6 : 12); m++) {
+            char t[4];
+            int lw, lh;
+            double an = m * 2 * G_PI / (i ? 6 : 12);
+            snprintf(t, sizeof t, "%d", m * 5);
+            pango_layout_set_text(l, t, -1);
+            pango_layout_get_pixel_size(l, &lw, &lh);
+            cairo_move_to(c, sin(an) * d[i].r * (i ? .68 : .79) - lw / 2.0, -cos(an) * d[i].r * (i ? .68 : .79) - lh / 2.0);
+            pango_cairo_show_layout(c, l);
+        }
+        cairo_restore(c);
+    }
+    char *t = watch(sw_now());
+    pango_layout_set_text(l, t, -1);
+    g_free(t);
+    int lw, lh;
+    pango_layout_get_pixel_size(l, &lw, &lh);
+    cairo_move_to(c, -lw / 2.0, r * .36);
+    pango_cairo_show_layout(c, l);
+    g_object_unref(l);
+    for (int i = 1; i >= 0; i--) {
+        double an = d[i].v * 2 * G_PI, tail = i ? 0 : r * .2;
+        cairo_set_source_rgb(c, 1, .58, 0);
+        cairo_set_line_cap(c, CAIRO_LINE_CAP_BUTT);
+        cairo_set_line_width(c, i ? 1.5 : 2);
+        mg_line(c, d[i].x - sin(an) * tail, d[i].y + cos(an) * tail, d[i].x + sin(an) * d[i].r, d[i].y - cos(an) * d[i].r); cairo_stroke(c);
+        cairo_arc(c, d[i].x, d[i].y, i ? 2 : 4, 0, 2 * G_PI);
+        cairo_fill(c);
+    }
+}
+static void set_analog(gboolean on) {
+    S.analog = on;
+    gtk_widget_set_visible(S.dial, on);
+    gtk_widget_set_visible(S.sw_label, !on);
+    save();
+}
+static void on_digital(GtkWidget *b G_GNUC_UNUSED, gpointer u) { set_analog(GPOINTER_TO_INT(u)); }
+static void sw_menu(GtkGestureClick *g, int n G_GNUC_UNUSED, double x, double y, gpointer u G_GNUC_UNUSED) {
+    GtkWidget *m = mac_menu(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g)));
+    mac_menu_add(m, MT("View Digital Stopwatch", "Просмотреть цифровой секундомер", "Показати цифровий секундомір"), !S.analog, G_CALLBACK(on_digital), GINT_TO_POINTER(0));
+    mac_menu_add(m, MT("View Analog Stopwatch", "Просмотреть аналоговый секундомер", "Показати аналоговий секундомір"), S.analog, G_CALLBACK(on_digital), GINT_TO_POINTER(1));
+    gtk_popover_set_pointing_to(GTK_POPOVER(m), &(GdkRectangle){x, y, 1, 1});
+    gtk_popover_popup(GTK_POPOVER(m));
 }
 static void sw_buttons(void) {
     gboolean run = S.sw_start != 0;
@@ -897,6 +1059,7 @@ static void sw_buttons(void) {
     gtk_widget_remove_css_class(S.go_btn, run ? "green" : "red");
     gtk_widget_add_css_class(S.go_btn, run ? "red" : "green");
     set_text(S.sw_label, watch(sw_now()));
+    gtk_widget_queue_draw(S.dial);
 }
 static void sw_go(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
     if (S.sw_start) { S.sw_before = sw_now(); S.sw_start = 0; }
@@ -927,6 +1090,7 @@ static void timer_start(int secs, const char *label, int sound) {
     remember(secs, l, sound);
     g_ptr_array_insert(S.timers, 0, t);
     S.sel = t->id;
+    S.edit = FALSE;
     save(); rebuild(); schedule();
 }
 static void on_start(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
@@ -944,7 +1108,6 @@ static void on_pause(GtkWidget *b G_GNUC_UNUSED, gpointer u) {
     if (!t) return;
     if (t->end) { t->left = MAX(1, t->end - now_ms()); t->end = 0; }
     else t->end = now_ms() + t->left;
-    S.sel = t->id;
     save(); rebuild(); schedule();
 }
 static void on_cancel(GtkWidget *b G_GNUC_UNUSED, gpointer u) {
@@ -953,7 +1116,8 @@ static void on_cancel(GtkWidget *b G_GNUC_UNUSED, gpointer u) {
     S.sel = 0;
     save(); rebuild(); schedule();
 }
-static void on_select(GtkGestureClick *g G_GNUC_UNUSED, int n G_GNUC_UNUSED, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, gpointer u) { S.sel = GPOINTER_TO_INT(u); rebuild(); }
+static void on_select(GtkGestureClick *g G_GNUC_UNUSED, int n G_GNUC_UNUSED, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, gpointer u) { S.sel = GPOINTER_TO_INT(u); S.edit = FALSE; rebuild(); }
+static void on_back(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) { S.sel = 0; S.edit = FALSE; rebuild(); }
 static gint64 left_of(Timer *t) { return t->end ? MAX(0, t->end - now_ms()) : t->left; }
 static void draw_ring(GtkDrawingArea *a, cairo_t *c, int w, int h, gpointer u) {
     Timer *t = timer_by(GPOINTER_TO_INT(u));
@@ -996,9 +1160,16 @@ static GtkWidget *label_entry(const char *text) {
     gtk_entry_set_placeholder_text(GTK_ENTRY(e), MT("Timer", "Таймер", "Таймер"));
     gtk_editable_set_text(GTK_EDITABLE(e), text);
     gtk_widget_add_css_class(e, "ck-entry");
-    gtk_widget_set_size_request(e, 168, -1);
+    gtk_widget_set_size_request(e, 191, -1);
     gtk_widget_set_halign(e, GTK_ALIGN_CENTER);
     return e;
+}
+/* The way from one timer back to all of them */
+static void show_back(void) {
+    gboolean on = S.page == P_TIMERS && (S.timers->len || S.hist->len) && (S.edit || timer_by(S.sel));
+    gtk_widget_set_opacity(S.back, on ? 1 : 0);
+    gtk_widget_set_can_target(S.back, on);
+    gtk_widget_set_sensitive(gtk_widget_get_first_child(S.back), on);
 }
 static void build_timers(void) {
     clear(S.recents);
@@ -1024,6 +1195,9 @@ static void build_timers(void) {
         gtk_box_append(GTK_BOX(S.recents), ov);
     }
 
+    gboolean many = S.timers->len || S.hist->len;
+    if (!many) S.edit = TRUE;
+    gtk_stack_set_visible_child_name(GTK_STACK(S.tpages), S.edit || timer_by(S.sel) ? "one" : "list");
     Timer *t = timer_by(S.sel);
     GtkWidget *b1, *b2, *mid;
     /* The numbers being typed survive a rebuild */
@@ -1039,7 +1213,7 @@ static void build_timers(void) {
     clear(S.right);
     GtkWidget *bt = mac_hbox("ck-bottom");
     if (t) {
-        GtkWidget *ov = gtk_overlay_new(), *in = mac_vbox(NULL), *e = mac_hbox("ck-end"), *lab = label_entry(t->label), *snd = picker(FALSE, t->sound, 168, set_t_sound);
+        GtkWidget *ov = gtk_overlay_new(), *in = mac_vbox(NULL), *e = mac_hbox("ck-end"), *lab = label_entry(t->label), *snd = picker(FALSE, t->sound, 191, set_t_sound);
         S.t_ring = gtk_drawing_area_new();
         gtk_widget_set_size_request(S.t_ring, 306, 306);
         gtk_widget_add_css_class(S.t_ring, "ck-ring");
@@ -1072,8 +1246,8 @@ static void build_timers(void) {
         gtk_box_append(GTK_BOX(mid), names);
         gtk_box_append(GTK_BOX(mid), S.f_time);
         gtk_box_append(GTK_BOX(mid), S.f_label = label_entry(kl));
-        gtk_widget_set_margin_top(S.f_label, 14);
-        gtk_box_append(GTK_BOX(mid), snd = picker(FALSE, S.f_sound, 168, set_f_sound));
+        gtk_widget_set_margin_top(S.f_label, 22);
+        gtk_box_append(GTK_BOX(mid), snd = picker(FALSE, S.f_sound, 191, set_f_sound));
         gtk_widget_set_halign(snd, GTK_ALIGN_CENTER);
         b1 = mac_button(MT("Cancel", "Отменить", "Скасувати"), "ck-pill", NULL, NULL);
         gtk_widget_set_sensitive(b1, FALSE);
@@ -1091,11 +1265,12 @@ static void build_timers(void) {
     gtk_widget_set_halign(bt, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(S.right), bt);
     if (t && S.page == P_TIMERS) gtk_widget_grab_focus(b2);
+    show_back();
 }
 
 /* ---- Window ---- */
 static void refresh(gboolean second) {
-    if (S.page == P_STOP && S.sw_start) set_text(S.sw_label, watch(sw_now()));
+    if (S.page == P_STOP && S.sw_start) { if (S.analog) gtk_widget_queue_draw(S.dial); else set_text(S.sw_label, watch(sw_now())); }
     if (S.page == P_TIMERS) {
         for (guint i = 0; i < S.live->len; i++) {
             Live *l = S.live->pdata[i];
@@ -1118,7 +1293,9 @@ static void refresh(gboolean second) {
         const City *c = l->key ? city_by(l->key) : NULL;
         if (!c) continue;
         GDateTime *d = city_now(c);
-        set_text(l->a, hm(g_date_time_get_hour(d), g_date_time_get_minute(d)));
+        char *tm = hm(g_date_time_get_hour(d), g_date_time_get_minute(d));
+        set_text(l->a, g_strdup_printf("%s, %s", city_name(c), tm));
+        g_free(tm);
         set_text(l->b, offset_text(c));
         g_date_time_unref(d);
         gtk_widget_queue_draw(l->w);
@@ -1158,20 +1335,34 @@ static void show_page(int p) {
     static const char *id[] = {"w", "a", "s", "t"};
     S.page = p;
     gtk_stack_set_visible_child_name(GTK_STACK(S.stack), id[p]);
-    gtk_widget_set_margin_start(S.seg, p == P_TIMERS ? 250 : 0);
-    gtk_widget_set_opacity(gtk_widget_get_parent(S.add), p == P_STOP ? 0 : 1);
+    show_back();
     gtk_widget_set_sensitive(S.add, p != P_STOP);
     pace();
     refresh(TRUE);
+    if (p == P_TIMERS && S.edit && S.f_time) gtk_widget_grab_focus(S.f_time);
 }
 static void on_page(GtkToggleButton *b, gpointer u G_GNUC_UNUSED) { if (gtk_toggle_button_get_active(b)) show_page(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "idx"))); }
-static void on_add(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
+static void timer_new(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
+    S.sel = 0;
+    S.edit = TRUE;
+    rebuild_now(NULL);
+    gtk_widget_grab_focus(S.f_time);
+}
+static void timer_preset(GtkWidget *b G_GNUC_UNUSED, gpointer u) { timer_start(GPOINTER_TO_INT(u) * 60, "", S.f_sound); }
+static void on_add(GtkWidget *b, gpointer u G_GNUC_UNUSED) {
     if (S.page == P_WORLD) city_sheet();
     if (S.page == P_ALARMS) alarm_sheet(NULL);
     if (S.page == P_TIMERS) {
-        S.sel = 0;
-        rebuild_now(NULL);
-        gtk_widget_grab_focus(S.f_time);
+        GtkWidget *m;
+        static const int pre[] = {1, 3, 5, 10, 15, 30, 45, 60, 120};
+        if (!b) { timer_new(NULL, NULL); return; }
+        m = mac_menu(S.add);
+        mac_menu_add(m, MT("Custom Timer", "Собственный таймер", "Власний таймер"), FALSE, G_CALLBACK(timer_new), NULL);
+        mac_menu_sep(m);
+        gtk_box_append(GTK_BOX(gtk_popover_get_child(GTK_POPOVER(m))), mac_label(MT("Presets", "Наборы настроек", "Набори параметрів"), "ck-menu-head", 0));
+        for (guint i = 0; i < G_N_ELEMENTS(pre); i++) { char *w = words(pre[i] * 60); mac_menu_add(m, w, FALSE, G_CALLBACK(timer_preset), GINT_TO_POINTER(pre[i])); g_free(w); }
+        gtk_popover_set_position(GTK_POPOVER(m), GTK_POS_BOTTOM);
+        gtk_popover_popup(GTK_POPOVER(m));
     }
 }
 static gboolean on_key(GtkEventControllerKey *k G_GNUC_UNUSED, guint key, guint code G_GNUC_UNUSED, GdkModifierType st, gpointer u G_GNUC_UNUSED) {
@@ -1182,6 +1373,7 @@ static gboolean on_key(GtkEventControllerKey *k G_GNUC_UNUSED, guint key, guint 
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(t), TRUE);
     } else if (cmd && key == GDK_KEY_n) on_add(NULL, NULL);
     else if (cmd && (key == GDK_KEY_w || key == GDK_KEY_q)) gtk_window_close(GTK_WINDOW(S.win));
+    else if ((key == GDK_KEY_Return || key == GDK_KEY_KP_Enter) && S.page == P_TIMERS && S.f_time && gtk_widget_is_sensitive(g_object_get_data(G_OBJECT(S.right), "start"))) on_start(NULL, NULL);
     else return FALSE;
     return TRUE;
 }
@@ -1194,48 +1386,50 @@ static void on_gone(GtkWidget *w G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
 static const char *CSS =
     "window.ck-win { font-feature-settings: 'tnum'; font-size: 11.5px; }\n"
     ".ck-win .ck-add { min-width: 32px; min-height: 32px; margin: 0; }\n"
-    ".ck-win .ck-map { margin: 6px 14px 4px; }\n"
-    ".ck-win .ck-flow { padding: 8px 12px 14px; }\n"
+    ".ck-win .ck-map { margin: 0; }\n"
+    ".ck-win .ck-flow { padding: 14px 14px 16px; }\n"
     ".ck-win flowboxchild { padding: 0; background: none; outline: none; }\n"
-    ".ck-win .ck-card { border-radius: 20px; background-color: alpha(@window_fg_color, .1); padding: 14px 12px 12px; margin: 4px 0 0 4px; }\n"
-    ".ck-win .ck-alarm { padding: 18px 16px 20px; }\n"
-    ".ck-win .ck-card-time { font-size: 24px; font-weight: 400; margin-bottom: 5px; }\n"
-    ".ck-win .ck-card-label { font-size: 10.5px; font-weight: 700; }\n"
-    ".ck-win .ck-small { font-size: 10.5px; color: alpha(@window_fg_color, .6); }\n"
-    ".ck-win .ck-city { font-size: 13px; font-weight: 600; margin-top: 9px; }\n"
-    ".ck-win .ck-city-time { font-size: 20px; font-weight: 300; }\n"
+    ".ck-win .ck-card { border-radius: 13px; background-color: alpha(@window_fg_color, .09); padding: 19px 10px 14px; margin: 0; }\n"
+    ".ck-win .ck-alarm { padding: 26px 16px 24px 23px; }\n"
+    ".ck-win .ck-card-time { font-size: 39px; font-weight: 300; margin: -4px 0 0; }\n"
+    ".ck-win .ck-card-label { font-size: 12.5px; font-weight: 500; }\n"
+    ".ck-win .ck-small { font-size: 12.5px; color: alpha(@window_fg_color, .6); }\n"
+    ".ck-win .ck-city { font-size: 12.5px; font-weight: 500; margin-top: 17px; }\n"
     ".ck-win button.ck-x { min-width: 15px; min-height: 15px; padding: 0; border: none; border-radius: 99px; box-shadow: 0 0 0 .5px alpha(@window_fg_color, .3); background-image: none;"
     " background-color: mix(@window_bg_color, @window_fg_color, .35); color: @window_bg_color; }\n"
     ".ck-win button.ck-x:hover { background-color: mix(@window_bg_color, @window_fg_color, .6); }\n"
     ".ck-win .ck-recent > button.ck-x { opacity: 0; margin: 6px 0 0 -2px; } .ck-win .ck-recent:hover > button.ck-x { opacity: 1; }\n"
+    ".ck-win .ck-hover > button.ck-x { opacity: 0; margin: 9px 0 0 9px; } .ck-win .ck-hover:hover > button.ck-x, .ck-win .ck-hover > button.ck-x:focus-visible { opacity: 1; }\n"
+    ".ck-win .ck-seg > button { min-width: 74px; padding: 0 9px; margin: 3px; font-size: 12.5px; box-shadow: -3.5px 0 0 -3px alpha(@window_fg_color, .16); }\n"
+    ".ck-win .ck-seg > button:first-child, .ck-win .ck-seg > button:checked, .ck-win .ck-seg > button:checked + button { box-shadow: none; }\n"
     ".ck-win .ck-empty { color: alpha(@window_fg_color, .45); } .ck-win .ck-empty-title { font-size: 20px; font-weight: 700; margin-top: 12px; }\n"
-    ".ck-win .ck-huge { font-size: 92px; font-weight: 200; }\n"
+    ".ck-win .ck-huge { font-size: 97px; font-weight: 200; margin: -4px 0 10px; }\n"
     ".ck-win .ck-run { font-size: 76px; font-weight: 200; margin: 4px 0; }\n"
     ".ck-win .ck-field { border-radius: 8px; outline: none; }\n"
-    ".ck-win .ck-big { padding: 0 14px; background-color: alpha(black, .14); }\n"
-    ".ck-win .ck-big label { font-size: 90px; font-weight: 200; margin: -8px 0; }\n"
+    ".ck-win .ck-big { padding: 0; }\n"
+    ".ck-win .ck-big label { font-size: 97px; font-weight: 200; margin: -18px 0; padding: 0 1px; }\n"
     ".ck-win .ck-mid label { font-size: 34px; font-weight: 300; padding: 0 3px; }\n"
     ".ck-win .ck-mid label.ck-colon { padding: 0; }\n"
     ".ck-win .ck-field label.act { background-color: alpha(@accent_bg_color, .85); color: @accent_fg_color; border-radius: 6px; }\n"
-    ".ck-win .ck-units { padding: 0 14px 12px; color: alpha(@window_fg_color, .6); }\n"
+    ".ck-win .ck-units { padding: 0 0 18px; font-size: 12.5px; color: alpha(@window_fg_color, .6); }\n"
     ".ck-win .ck-end { color: alpha(@window_fg_color, .6); font-size: 13px; } .ck-win .ck-end > label { margin-left: 4px; }\n"
     ".ck-win .ck-ring { color: @accent_bg_color; }\n"
-    ".ck-win .ck-lap-head { color: alpha(@window_fg_color, .35); padding-bottom: 7px; border-bottom: 1px solid alpha(@window_fg_color, .1); margin-bottom: 7px; }\n"
-    ".ck-win .ck-lap { font-size: 12px; font-weight: 500; padding: 3px 0; }\n"
-    ".ck-win .ck-bottom { padding: 14px 0 26px; }\n"
-    "window.ck-win button.ck-pill { min-width: 98px; min-height: 22px; border-radius: 99px; margin: 0 8.5px; }\n"
+    ".ck-win .ck-lap-head { font-size: 11px; color: alpha(@window_fg_color, .35); padding: 0 0 8px; border-bottom: 1px solid alpha(@window_fg_color, .12); }\n"
+    ".ck-win .ck-lap, .ck-win .ck-lap-best, .ck-win .ck-lap-worst { font-size: 12.5px; font-weight: 500; padding: 7px 0; border-bottom: 1px solid alpha(@window_fg_color, .12); } .ck-win .ck-lap-best { color: #30d158; } .ck-win .ck-lap-worst { color: #ff453a; }\n"
+    ".ck-win .ck-bottom { padding: 14px 0 25px; }\n"
+    "window.ck-win button.ck-pill { min-width: 116px; min-height: 24px; border-radius: 99px; margin: 0 9.5px; }\n"
     "window.ck-win button.ck-pill.green { background-color: #30d158; color: white; } window.ck-win button.ck-pill.red { background-color: #ff3b30; color: white; }\n"
     "window.ck-win button.ck-pill:disabled { background-color: alpha(@window_fg_color, .05); color: alpha(@window_fg_color, .3); }\n"
-    ".ck-win .ck-head { font-size: 11px; font-weight: 600; color: alpha(@window_fg_color, .6); padding: 10px 14px 6px; border-bottom: 1px solid alpha(@window_fg_color, .08); }\n"
-    ".ck-win .ck-trow { min-height: 62px; padding: 0 13px 0 14px; } .ck-win .ck-recent { border-bottom: 1px solid alpha(@window_fg_color, .08); margin: 0 12px 0 0; }\n"
-    ".ck-win .ck-trow.running { min-height: 72px; border-radius: 22px; margin-bottom: 2px; } .ck-win .ck-trow.running.sel { background-color: alpha(@window_fg_color, .17); }\n"
-    ".ck-win .ck-t-time { font-size: 33px; font-weight: 200; color: alpha(@window_fg_color, .7); margin: -4px 0 -3px; } .ck-win .running .ck-t-time { color: @window_fg_color; }\n"
-    ".ck-win .ck-t-sub { font-size: 10px; color: alpha(@window_fg_color, .75); }\n"
+    ".ck-win .ck-head { font-size: 13px; font-weight: 700; padding: 18px 0 6px; border-bottom: 1px solid alpha(@window_fg_color, .1); } .ck-win .ck-list { padding: 6px 22px 20px; } .ck-menu-head { font-size: 11px; font-weight: 600; opacity: .55; padding: 3px 12px 3px 24px; }\n"
+    ".ck-win .ck-trow { min-height: 62px; padding: 0; } .ck-win .ck-recent { border-bottom: 1px solid alpha(@window_fg_color, .1); }\n"
+    ".ck-win .ck-trow.running { min-height: 78px; border-bottom: 1px solid alpha(@window_fg_color, .1); }\n"
+    ".ck-win .ck-t-time { font-size: 40px; font-weight: 200; color: alpha(@window_fg_color, .7); margin: -4px 0 -3px; } .ck-win .running .ck-t-time { color: @window_fg_color; }\n"
+    ".ck-win .ck-t-sub { font-size: 12.5px; color: alpha(@window_fg_color, .6); }\n"
     ".ck-win button.ck-round { min-width: 46px; min-height: 46px; padding: 0; border: none; border-radius: 99px; background-image: none; box-shadow: none; }\n"
     ".ck-win button.ck-round.start { background-color: alpha(#30d158, .2); color: #30d158; } .ck-win button.ck-round.start:hover { background-color: alpha(#30d158, .32); }\n"
     ".ck-win button.ck-round.run { background: none; color: @accent_bg_color; box-shadow: inset 0 0 0 2px @accent_bg_color; }\n"
-    ".ck-win button.ck-pick { min-height: 20px; padding: 0 5px 0 9px; margin: 2px 0; border: none; border-radius: 6px; font-size: 12px; font-weight: 400; background-image: none; background-color: alpha(@window_fg_color, .1); box-shadow: none; }\n"
-    ".ck-win entry.ck-entry { min-height: 20px; padding: 0 8px; border: none; border-radius: 5px; font-size: 12px; background-color: alpha(black, .16); outline: none; box-shadow: inset 0 0 0 .5px alpha(@window_fg_color, .1); }\n"
+    ".ck-win button.ck-pick { min-height: 23px; padding: 0 5px 0 11px; margin: 3px 0; border: none; border-radius: 6px; font-size: 12px; font-weight: 400; background-image: none; background-color: alpha(@window_fg_color, .1); box-shadow: none; }\n"
+    ".ck-win entry.ck-entry { min-height: 22px; padding: 0 10px; border: none; border-radius: 5px; font-size: 12px; background-color: alpha(black, .16); outline: none; box-shadow: inset 0 0 0 .5px alpha(@window_fg_color, .1); }\n"
     ".ck-win entry.ck-entry:focus-within { box-shadow: 0 0 0 3px alpha(@accent_bg_color, .55); }\n"
     ".ck-win .ck-edit { padding: 26px 16px 16px; min-width: 404px; font-size: 12px; } .ck-win .ck-edit > grid { margin-top: 38px; }\n"
     ".ck-win button.ck-day { min-width: 23px; min-height: 23px; padding: 0; border: none; border-radius: 99px; font-size: 11px; font-weight: 600; background-image: none; background-color: alpha(@window_fg_color, .07); box-shadow: none; }\n"
@@ -1247,10 +1441,10 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     if (S.background) { S.background = FALSE; return; }
     if (S.win) { gtk_window_present(GTK_WINDOW(S.win)); return; }
     static gboolean css;
-    S.win = mac_window(app, MT("Clock", "Часы", "Годинник"), 878, 660, "ck-win");
+    S.win = mac_window(app, MT("Clock", "Часы", "Годинник"), 980, 784, "ck-win");
     if (!css) mac_css(CSS);
     css = TRUE;
-    gtk_widget_set_size_request(S.win, 740, 520);
+    gtk_widget_set_size_request(S.win, 800, 560);
     g_signal_connect(S.win, "destroy", G_CALLBACK(on_gone), NULL);
     GtkWidget *box = mac_vbox("ma-content"), *bar = gtk_center_box_new();
     gtk_widget_add_css_class(bar, "ma-bar");
@@ -1258,7 +1452,14 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     S.seg = mac_segments(tabs, 4, S.page, G_CALLBACK(on_page), NULL);
     S.add = mac_tool(G_PLUS, MT("Add", "Добавить", "Додати"), G_CALLBACK(on_add), NULL);
     gtk_widget_add_css_class(S.add, "ck-add");
-    gtk_center_box_set_start_widget(GTK_CENTER_BOX(bar), mac_traffic());
+    GtkWidget *start = mac_hbox(NULL), *bk = mac_tool(G_CHEVLEFT, MT("Back", "Назад", "Назад"), G_CALLBACK(on_back), NULL);
+    gtk_widget_add_css_class(bk, "ck-add");
+    S.back = mac_capsule(bk, NULL);
+    gtk_widget_set_margin_start(S.back, 12);
+    gtk_box_append(GTK_BOX(start), mac_traffic()); gtk_box_append(GTK_BOX(start), S.back);
+    gtk_center_box_set_start_widget(GTK_CENTER_BOX(bar), start);
+    gtk_box_set_homogeneous(GTK_BOX(S.seg), TRUE);
+    gtk_widget_add_css_class(S.seg, "ck-seg");
     gtk_center_box_set_center_widget(GTK_CENTER_BOX(bar), S.seg);
     gtk_center_box_set_end_widget(GTK_CENTER_BOX(bar), mac_capsule(S.add, NULL));
     gtk_box_append(GTK_BOX(box), mac_drag(bar));
@@ -1267,6 +1468,19 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     S.world = mac_vbox(NULL); S.alarms = mac_vbox(NULL);
     GtkWidget *sw = mac_vbox(NULL), *tm = mac_hbox(NULL), *bt = mac_hbox("ck-bottom"), *sc;
     gtk_box_append(GTK_BOX(sw), S.sw_label = mac_label("00:00,00", "ck-huge", .5));
+    S.dial = gtk_drawing_area_new();
+    gtk_widget_set_size_request(S.dial, 330, 330);
+    gtk_widget_set_halign(S.dial, GTK_ALIGN_CENTER);
+    gtk_widget_set_margin_top(S.dial, 14);
+    gtk_widget_set_margin_bottom(S.dial, 18);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(S.dial), draw_dial, NULL, NULL);
+    gtk_box_append(GTK_BOX(sw), S.dial);
+    gtk_widget_set_visible(S.dial, S.analog);
+    gtk_widget_set_visible(S.sw_label, !S.analog);
+    GtkGesture *rc = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(rc), GDK_BUTTON_SECONDARY);
+    g_signal_connect(rc, "pressed", G_CALLBACK(sw_menu), NULL);
+    gtk_widget_add_controller(sw, GTK_EVENT_CONTROLLER(rc));
     S.laps = gtk_grid_new();
     gtk_widget_set_halign(S.laps, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(sw), scroll(S.laps));
@@ -1276,12 +1490,12 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     gtk_box_append(GTK_BOX(bt), S.lap_btn); gtk_box_append(GTK_BOX(bt), S.go_btn);
     gtk_box_append(GTK_BOX(sw), bt);
     S.recents = mac_vbox(NULL); S.right = mac_vbox(NULL);
-    gtk_widget_set_margin_start(S.recents, 10);
-    gtk_box_append(GTK_BOX(tm), sc = scroll(S.recents));
-    gtk_widget_set_size_request(sc, 262, -1);
-    gtk_widget_set_hexpand(sc, FALSE);
-    gtk_widget_set_hexpand(S.right, TRUE);
-    gtk_box_append(GTK_BOX(tm), S.right);
+    S.tpages = gtk_stack_new();
+    gtk_widget_set_hexpand(S.tpages, TRUE);
+    gtk_widget_add_css_class(S.recents, "ck-list");
+    gtk_stack_add_named(GTK_STACK(S.tpages), sc = scroll(S.recents), "list");
+    gtk_stack_add_named(GTK_STACK(S.tpages), S.right, "one");
+    gtk_box_append(GTK_BOX(tm), S.tpages);
     gtk_stack_add_named(GTK_STACK(S.stack), S.world, "w"); gtk_stack_add_named(GTK_STACK(S.stack), S.alarms, "a");
     gtk_stack_add_named(GTK_STACK(S.stack), sw, "s"); gtk_stack_add_named(GTK_STACK(S.stack), tm, "t");
     gtk_box_append(GTK_BOX(box), S.stack);
@@ -1289,7 +1503,8 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     GtkEventController *k = gtk_event_controller_key_new();
     g_signal_connect(k, "key-pressed", G_CALLBACK(on_key), NULL);
     gtk_widget_add_controller(S.win, k);
-    if (S.timers->len && !S.sel) S.sel = ((Timer *)S.timers->pdata[0])->id;
+    S.sel = S.timers->len == 1 ? ((Timer *)S.timers->pdata[0])->id : 0;
+    S.edit = !S.timers->len;
     rebuild_now(NULL);
     show_page(S.page);
     gtk_window_present(GTK_WINDOW(S.win));

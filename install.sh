@@ -731,13 +731,24 @@ compare_semver() {
 hide_replaced_apps() {
     local APP_DIR="$1"
     local old_df
-    for old_df in org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop org.gnome.clocks.desktop; do
+    for old_df in org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop org.gnome.clocks.desktop org.gnome.Calculator.desktop; do
         if [ -f "/usr/share/applications/$old_df" ]; then
             printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "${old_df%.desktop}" > "$APP_DIR/$old_df"
         else
             rm -f "$APP_DIR/$old_df"
         fi
     done
+
+    # A program that stood in the Dock is followed there by its replacement
+    local favs new_favs
+    favs="$(run_as_user gsettings get org.gnome.shell favorite-apps 2>/dev/null || true)"
+    new_favs="$(printf '%s' "$favs" | sed \
+        -e "s/'org\.gnome\.SystemMonitor\.desktop'/'org.macw1y.ActivityMonitor.desktop'/" \
+        -e "s/'org\.gnome\.clocks\.desktop'/'org.macw1y.Clock.desktop'/" \
+        -e "s/'org\.gnome\.Calculator\.desktop'/'org.macw1y.Calculator.desktop'/")"
+    if [ -n "$favs" ] && [ "$favs" != "$new_favs" ]; then
+        run_as_user gsettings set org.gnome.shell favorite-apps "$new_favs" 2>/dev/null || true
+    fi
 }
 
 sync_or_update_file() {
@@ -2194,7 +2205,7 @@ install_mac_cli_and_overlays() {
         mac-clipboard mac-widget-picker mac-login-sound
         mac-sound-play mac-sound-daemon mac-force-quit
         mac-archive-utility mac-preview mac-time-machine
-        mac-activity-monitor mac-clock mac-notes
+        mac-activity-monitor mac-clock mac-notes mac-calculator
         mac-generate-slider-glass.py update-mac-styling-css update-bms-menubar-blur
         mac-ensure-extensions.sh mac-sanitize-favorites.sh mac-generate-bookmarks.sh
         macW1Y mac_i18n.py mac_info.py mac-update-checker
@@ -2276,7 +2287,7 @@ install_settings_overlay() {
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
         org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
-        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop; do
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             cp -f "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/"
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
@@ -3752,7 +3763,7 @@ EOF_CUR_THEME_UP
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
         org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
-        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop; do
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             sync_or_update_file "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/$core_df" false
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
