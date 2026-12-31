@@ -2181,6 +2181,7 @@ install_mac_cli_and_overlays() {
         mac-clipboard mac-widget-picker mac-login-sound
         mac-sound-play mac-sound-daemon mac-force-quit
         mac-archive-utility mac-preview mac-time-machine
+        mac-activity-monitor mac-clock mac-notes
         mac-generate-slider-glass.py update-mac-styling-css update-bms-menubar-blur
         mac-ensure-extensions.sh mac-sanitize-favorites.sh mac-generate-bookmarks.sh
         macW1Y mac_i18n.py mac_info.py mac-update-checker
@@ -2261,11 +2262,22 @@ install_settings_overlay() {
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
-        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             cp -f "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/"
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
             chmod +x "$APP_DIR/$core_df" 2>/dev/null || true
+        fi
+    done
+
+    # The programs of GNOME that macW1Y has its own version of leave the menu
+    local old_df
+    for old_df in org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop org.gnome.clocks.desktop; do
+        if [ -f "/usr/share/applications/$old_df" ]; then
+            printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "${old_df%.desktop}" > "$APP_DIR/$old_df"
+        else
+            rm -f "$APP_DIR/$old_df"
         fi
     done
 
@@ -3734,7 +3746,8 @@ EOF_CUR_THEME_UP
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
-        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             sync_or_update_file "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/$core_df" false
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true

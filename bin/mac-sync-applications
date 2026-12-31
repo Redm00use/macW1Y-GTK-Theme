@@ -10,6 +10,8 @@ SYSTEM_DESKTOP_EXCLUDES = {
     'org.gnome.tweaks.desktop',
     'gnome-control-center.desktop',
     'gnome-system-monitor.desktop',
+    'org.gnome.SystemMonitor.desktop',
+    'org.gnome.clocks.desktop',
     'org.gnome.Extensions.desktop',
     'session-properties.desktop',
     'org.gnome.Nautilus.desktop',
