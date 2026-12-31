@@ -5,6 +5,7 @@
 
 
 import cairo from 'cairo';
+import Cogl from 'gi://Cogl';
 
 import {
     Clutter,
@@ -2370,8 +2371,13 @@ function _ensureLabelTail(label, position) {
         }
 
         try {
-            const shader = new Clutter.ShaderEffect();
-            shader.set_shader_source(ARROW_MASK_SHADER);
+            // GNOME 51 takes the shader as a snippet and has no set_shader_source()
+            const [declarations, body] = ARROW_MASK_SHADER.split(/void main\(\) \{/);
+            const shader = Clutter.ShaderEffect.new_with_snippet
+                ? Clutter.ShaderEffect.new_with_snippet(Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT,
+                    declarations, body.slice(0, body.lastIndexOf('}'))))
+                : new Clutter.ShaderEffect();
+            shader.set_shader_source?.(ARROW_MASK_SHADER);
             shader.set_uniform_value('pos_side', _posToFloat(position));
             arrowBlur._maskShader = shader;
             arrowBlur.add_effect(shader);

@@ -619,7 +619,7 @@
         "50",
         "51"
       ],
-      "sha256": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad",
+      "sha256": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -706,9 +706,9 @@
         "dependencies/shell/ui.js": "9f9ac9e6c20842d68c7aedfdabc2adf5a1e49bea641f299ce53a7c1667b5e6da",
         "dependencies/shell/extensions/extension.js": "158d35274cd8a4fe9631e378f14a60daa42c2e021a2a72da3e1a32694bb0be17"
       },
-      "pinned_sha256": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad",
-      "dir_hash": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad",
-      "hash": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad"
+      "pinned_sha256": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319",
+      "dir_hash": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319",
+      "hash": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319"
     },
     "eval-helper@mactheme": {
       "uuid": "eval-helper@mactheme",
