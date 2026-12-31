@@ -2418,6 +2418,12 @@ export const LiquidEffect = _registerLiquidEffect(class LiquidEffect extends Clu
         }
         if (!(x1 > x0) || !(y1 > y0))
             return null;
+        for (const [x, y, r] of this._lensRects ?? []) {
+            x0 = Math.min(x0, x - r);
+            y0 = Math.min(y0, y - r);
+            x1 = Math.max(x1, x + r);
+            y1 = Math.max(y1, y + r);
+        }
         const arrowSide = this._pendingUniforms.get('arrow_side') ?? 0;
         const arrowRise = this._pendingUniforms.get('arrow_rise') ?? 0;
         if (arrowSide === 1 && arrowRise > 0) {
@@ -3395,6 +3401,19 @@ export const LiquidEffect = _registerLiquidEffect(class LiquidEffect extends Clu
 
 
 
+    // [x, y, half size] of the icons of the Dock that are glass
+    setLenses(lenses) {
+        const max = 48, shown = lenses.slice(0, max);
+        const part = k => Array.from({length: max}, (_, i) => shown[i]?.[k] ?? 0);
+        this._lensRects = shown;
+        this._setFloat('lens_count', shown.length);
+        if (shown.length) {
+            this._setFloatArray('lens_x', part(0));
+            this._setFloatArray('lens_y', part(1));
+            this._setFloatArray('lens_r', part(2));
+        }
+        this._queueRepaintIfDirty();
+    }
     setGlassRegions(regions) {
         const clamped = regions.slice(0, LiquidEffect.MAX_GLASS_REGIONS);
         const rx = new Array(LiquidEffect.MAX_GLASS_REGIONS).fill(0.0);

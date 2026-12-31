@@ -619,7 +619,7 @@
         "50",
         "51"
       ],
-      "sha256": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319",
+      "sha256": "69498303203caaa3b28223bc4b028c9190c0c555d11b0c5f7f18f12ba8002315",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -706,9 +706,9 @@
         "dependencies/shell/ui.js": "9f9ac9e6c20842d68c7aedfdabc2adf5a1e49bea641f299ce53a7c1667b5e6da",
         "dependencies/shell/extensions/extension.js": "158d35274cd8a4fe9631e378f14a60daa42c2e021a2a72da3e1a32694bb0be17"
       },
-      "pinned_sha256": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319",
-      "dir_hash": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319",
-      "hash": "36b5f787d536ae1f38afe695056e74193553a01bd562769622a25ac32cfaf319"
+      "pinned_sha256": "69498303203caaa3b28223bc4b028c9190c0c555d11b0c5f7f18f12ba8002315",
+      "dir_hash": "69498303203caaa3b28223bc4b028c9190c0c555d11b0c5f7f18f12ba8002315",
+      "hash": "69498303203caaa3b28223bc4b028c9190c0c555d11b0c5f7f18f12ba8002315"
     },
     "eval-helper@mactheme": {
       "uuid": "eval-helper@mactheme",
@@ -1238,7 +1238,7 @@
         "50",
         "51"
       ],
-      "sha256": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261",
+      "sha256": "7a3694598ba5e3d656b35ac3fd6f7bf94223a390bb5006df79fc5fcec60240bf",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -1305,9 +1305,9 @@
         "dist/windowListService.js": "d3269524445c9faf0f5688d3188885c792fd18ff691219fd48eda9531c8bb2a5",
         "dist/rendering/backdropGlass.js": "0ea3e4304d810634924b6432a9b0e76158fb0e1685dc07c56e7ea7bdf2de4a2a"
       },
-      "pinned_sha256": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261",
-      "dir_hash": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261",
-      "hash": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261"
+      "pinned_sha256": "7a3694598ba5e3d656b35ac3fd6f7bf94223a390bb5006df79fc5fcec60240bf",
+      "dir_hash": "7a3694598ba5e3d656b35ac3fd6f7bf94223a390bb5006df79fc5fcec60240bf",
+      "hash": "7a3694598ba5e3d656b35ac3fd6f7bf94223a390bb5006df79fc5fcec60240bf"
     },
     "macw1y-touchpad-gestures@mactheme": {
       "uuid": "macw1y-touchpad-gestures@mactheme",

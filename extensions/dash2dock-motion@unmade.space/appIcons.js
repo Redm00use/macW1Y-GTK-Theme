@@ -2250,7 +2250,7 @@ function _updateTailPosition(label, position) {
         }
         if (blurArrowActor._maskShader) {
             try {
-                blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position));
+                blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position) + 0.0001);
             } catch (_) {}
         }
     } else if (blurArrowActor && (blurArrowActor._macDestroyed || blurArrowActor.is_finalized?.())) {
@@ -2378,7 +2378,7 @@ function _ensureLabelTail(label, position) {
                     declarations, body.slice(0, body.lastIndexOf('}'))))
                 : new Clutter.ShaderEffect();
             shader.set_shader_source?.(ARROW_MASK_SHADER);
-            shader.set_uniform_value('pos_side', _posToFloat(position));
+            shader.set_uniform_value('pos_side', _posToFloat(position) + 0.0001);
             arrowBlur._maskShader = shader;
             arrowBlur.add_effect(shader);
         } catch (e) {
@@ -2394,7 +2394,7 @@ function _ensureLabelTail(label, position) {
         label._blurArrowActor._blurEff.radius = radius;
         if (label._blurArrowActor._maskShader) {
             try {
-                label._blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position));
+                label._blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position) + 0.0001);
             } catch (_) {}
         }
     }
