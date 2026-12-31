@@ -14,3 +14,10 @@ Keywords=note;text;заметка;нотатка;
 StartupNotify=true
 StartupWMClass=org.macw1y.Notes
 X-GNOME-UsesNotifications=true
+Actions=math-note;
+
+[Desktop Action math-note]
+Name=New Math Note
+Name[ru]=Новая математическая заметка
+Name[uk]=Нова математична нотатка
+Exec=/usr/local/bin/mac-notes --math-note

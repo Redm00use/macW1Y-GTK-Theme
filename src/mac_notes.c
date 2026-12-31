@@ -2,7 +2,10 @@
 /* mac-notes — Notes of macOS Tahoe: folders, rich text, checklists, tables, attachments, drawing */
 #include <json-glib/json-glib.h>
 #include <stdlib.h>
+#include <langinfo.h>
 #include "mac_app.h"
+#include "mac_math.h"
+#include "mac_ink.h"
 
 /* ---- Notes ---- */
 enum { T_PEN, T_MONO, T_MARKER, T_PENCIL, T_CRAYON, T_FOUNTAIN, T_REED, T_BRUSH, T_ERASER, T_SHAPE, T_TEXT, T_LASSO };
@@ -29,14 +32,18 @@ static struct {
     Stroke *draw;
     double lx, ly, ox, oy;
     GPtrArray *sign;
+    int math;                /* how answers come: MR_… */
+    gboolean want_math;
 } S;
 #define TRASH "\1"
+#define MATH "\2" /* the folder Calculator opens */
 
-enum { B_BOLD, B_ITALIC, B_UNDER, B_STRIKE, P_TITLE, P_HEAD, P_SUB, P_MONO, P_QUOTE, X_LINK, X_DONE, X_FIND, N_TAGS };
-static const char *TAGS[N_TAGS] = {"bold", "italic", "underline", "strike", "title", "heading", "subheading", "mono", "quote", "link", "done", "find"};
+enum { B_BOLD, B_ITALIC, B_UNDER, B_STRIKE, P_TITLE, P_HEAD, P_SUB, P_MONO, P_QUOTE, X_LINK, X_DONE, X_ANS, X_FIND, N_TAGS };
+static const char *TAGS[N_TAGS] = {"bold", "italic", "underline", "strike", "title", "heading", "subheading", "mono", "quote", "link", "done", "answer", "find"};
 #define IS_PARA(i) ((i) >= P_TITLE && (i) <= P_QUOTE)
 
 static const char *main_dir(void) { return MT("Notes", "Заметки", "Нотатки"); }
+static const char *dir_name(const char *d) { return !*d ? main_dir() : !strcmp(d, MATH) ? MT("Math Notes", "Математические заметки", "Математичні нотатки") : d; }
 static void fill_list(void);
 static void fill_folders(void);
 static void open_note(Note *n);
@@ -149,6 +156,7 @@ static void store_all(void) {
         json_array_add_object_element(notes, o);
     }
     json_object_set_int_member(root, "version", 1);
+    json_object_set_int_member(root, "mathResults", S.math);
     json_object_set_array_member(root, "folders", dirs);
     json_object_set_array_member(root, "notes", notes);
     if (S.sign->len) json_object_set_member(root, "signature", strokes_json(S.sign));
@@ -179,6 +187,7 @@ static void load_all(void) {
     }
     if (ok) {
         JsonObject *o = json_node_get_object(json_parser_get_root(ps));
+        S.math = CLAMP(json_object_get_int_member_with_default(o, "mathResults", 1), 0, 2);
         JsonArray *a = arr(o, "folders");
         for (guint i = 0; a && i < json_array_get_length(a); i++) g_ptr_array_add(S.dirs, g_strdup(json_array_get_string_element(a, i)));
         a = arr(o, "notes");
@@ -207,6 +216,10 @@ static void load_all(void) {
 
 /* ---- Objects inside the text ---- */
 static GtkWidget *obj_widget(JsonObject *o);
+static GtkWidget *graph_widget(JsonObject *o);
+static void math_soon(void);
+static void math_place(void);
+static void math_run(gboolean edit);
 static void insert_obj(GtkTextIter *it, JsonObject *o) {
     GtkTextChildAnchor *a = gtk_text_buffer_create_child_anchor(S.buf, it);
     GtkWidget *w = obj_widget(o);
@@ -333,6 +346,7 @@ static GtkWidget *obj_widget(JsonObject *o) {
         table_fill(w, o);
         return w;
     }
+    if (!strcmp(t, "graph")) return graph_widget(o);
     char *p = data_path(json_object_get_string_member_with_default(o, "file", ""));
     GdkTexture *tx = !strcmp(t, "image") ? gdk_texture_new_from_filename(p, NULL) : NULL;
     if (tx) {
@@ -489,7 +503,7 @@ static void open_note(Note *n) {
         }
         for (guint i = 0; i < json_array_get_length(n->spans); i++) {
             JsonObject *o = json_array_get_object_element(n->spans, i);
-            for (int t = 0; t < X_LINK + 2; t++) {
+            for (int t = 0; t < X_FIND; t++) {
                 GtkTextIter a, b;
                 if (strcmp(TAGS[t], json_object_get_string_member_with_default(o, "tag", ""))) continue;
                 gtk_text_buffer_get_iter_at_offset(S.buf, &a, json_object_get_int_member(o, "from"));
@@ -512,6 +526,7 @@ static void open_note(Note *n) {
     S.dirty = FALSE;
     update_state();
     layer_size();
+    math_run(FALSE);
 }
 
 /* ---- Typing ---- */
@@ -523,6 +538,7 @@ static int line_para(GtkTextIter *it) {
 }
 static void on_mark(GtkTextBuffer *b, GtkTextIter *it, GtkTextMark *m, gpointer u G_GNUC_UNUSED) {
     if (S.loading || m != gtk_text_buffer_get_insert(b)) return;
+    math_place();
     GtkTextIter p = *it, a, e;
     line_bounds(it, &a, &e);
     if (!gtk_text_iter_equal(&a, &e)) S.para = line_para(it);
@@ -539,14 +555,18 @@ static void on_insert(GtkTextBuffer *b, GtkTextIter *end, const char *t G_GNUC_U
         if (S.para == k ? k > 0 : k <= B_STRIKE && S.fmt >> k & 1) gtk_text_buffer_apply_tag(b, S.tag[k], &a, end);
         else gtk_text_buffer_remove_tag(b, S.tag[k], &a, end);
     }
+    gtk_text_buffer_remove_tag(b, S.tag[X_ANS], &a, end);
 }
 static void on_changed(GtkTextBuffer *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
     if (S.loading) return;
     S.loading = TRUE;
     find_links();
     S.loading = FALSE;
+    math_soon();
     changed();
 }
+#include "mac_notes_math.h"
+
 static JsonObject *check_obj(void) { JsonObject *o = json_object_new(); json_object_set_string_member(o, "type", "check"); json_object_set_boolean_member(o, "on", FALSE); return o; }
 static gboolean is_check(GtkTextIter *it) {
     GtkTextChildAnchor *a = gtk_text_iter_get_child_anchor(it);
@@ -609,7 +629,9 @@ static gboolean on_key(GtkEventControllerKey *k G_GNUC_UNUSED, guint key, guint 
         }
         return FALSE;
     }
-    if (key != GDK_KEY_Return && key != GDK_KEY_KP_Enter) return FALSE;
+    if (key != GDK_KEY_Return && key != GDK_KEY_KP_Enter && key != GDK_KEY_BackSpace) return FALSE;
+    if (!(st & GDK_SHIFT_MASK) && math_key(key)) return TRUE;
+    if (key == GDK_KEY_BackSpace) return FALSE;
     gtk_text_buffer_get_iter_at_mark(S.buf, &it, gtk_text_buffer_get_insert(S.buf));
     line_bounds(&it, &a, &e);
     int n = 0;
@@ -643,6 +665,7 @@ static gboolean on_key(GtkEventControllerKey *k G_GNUC_UNUSED, guint key, guint 
 static void on_click_text(GtkGestureClick *g, int n, double x, double y, gpointer u G_GNUC_UNUSED) {
     int bx, by;
     GtkTextIter it, a, b;
+    if (n == 2 && math_number()) return;
     if (n != 1 || gtk_text_buffer_get_has_selection(S.buf)) return;
     gtk_text_view_window_to_buffer_coords(GTK_TEXT_VIEW(S.view), GTK_TEXT_WINDOW_WIDGET, x, y, &bx, &by);
     if (!gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(S.view), &it, bx, by) || !gtk_text_iter_has_tag(&it, S.tag[X_LINK])) return;
@@ -905,6 +928,7 @@ static void draw_layer(GtkDrawingArea *a G_GNUC_UNUSED, cairo_t *c, int w G_GNUC
     if (S.draw && S.draw->tool != T_LASSO) paint(c, S.draw);
     cairo_pop_group_to_source(c);
     cairo_paint(c);
+    math_draw(c);
     double b[4];
     const double dash[] = {5, 4};
     cairo_set_dash(c, dash, 2, 0);
@@ -947,7 +971,7 @@ static void d_begin(GtkGestureDrag *g, double x, double y, gpointer u G_GNUC_UNU
     gtk_widget_grab_focus(S.layer);
     S.ox = S.lx = x; S.oy = S.ly = y;
     S.lasso_move = FALSE;
-    if (S.tool == T_ERASER) { erase(x, y); layer_size(); return; }
+    if (S.tool == T_ERASER) { erase(x, y); layer_size(); math_soon(); return; }
     if (S.tool == T_TEXT) {
         GtkWidget *p = gtk_popover_new(), *e = gtk_entry_new();
         GdkRectangle r = {x, y, 1, 1};
@@ -981,7 +1005,7 @@ static void d_begin(GtkGestureDrag *g, double x, double y, gpointer u G_GNUC_UNU
 static void d_update(GtkGestureDrag *g, double dx, double dy, gpointer u G_GNUC_UNUSED) {
     double x = S.ox + dx, y = S.oy + dy, pr = .5;
     if (!S.cur) return;
-    if (S.tool == T_ERASER) { erase(x, y); gtk_widget_queue_draw(S.layer); return; }
+    if (S.tool == T_ERASER) { erase(x, y); gtk_widget_queue_draw(S.layer); math_soon(); return; }
     if (!S.draw) return;
     if (S.lasso_move) {
         for (guint i = 0; i < S.cur->strokes->len; i++) {
@@ -1017,6 +1041,7 @@ static void d_end(GtkGestureDrag *g G_GNUC_UNUSED, double dx, double dy, gpointe
     else { g_ptr_array_add(S.cur->strokes, d); changed(); }
     S.lasso_move = FALSE;
     layer_size();
+    math_soon();
 }
 static gboolean layer_key(GtkEventControllerKey *k G_GNUC_UNUSED, guint key, guint code G_GNUC_UNUSED, GdkModifierType st, gpointer u G_GNUC_UNUSED) {
     if (!S.markup || !S.cur) return FALSE;
@@ -1024,7 +1049,7 @@ static gboolean layer_key(GtkEventControllerKey *k G_GNUC_UNUSED, guint key, gui
         for (guint i = 0; i < S.cur->strokes->len; i++) if (((Stroke *)S.cur->strokes->pdata[i])->sel) g_ptr_array_remove_index(S.cur->strokes, i--);
     } else if ((st & (GDK_CONTROL_MASK | GDK_SUPER_MASK)) && key == GDK_KEY_z) { if (S.cur->strokes->len) g_ptr_array_set_size(S.cur->strokes, S.cur->strokes->len - 1); }
     else return FALSE;
-    changed(); layer_size();
+    changed(); layer_size(); math_soon();
     return TRUE;
 }
 static void show_tool(void) {
@@ -1241,6 +1266,7 @@ static void on_markup(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
     unselect();
     update_state();
     layer_size();
+    math_place();
     gtk_widget_grab_focus(S.markup ? S.layer : S.view);
 }
 
@@ -1257,7 +1283,10 @@ static char *markdown(Note *n) {
             if (k >= json_array_get_length(n->objs)) continue;
             JsonObject *e = json_array_get_object_element(n->objs, k++);
             const char *t = json_object_get_string_member(e, "type");
-            if (!strcmp(t, "check")) g_string_append(o, json_object_get_boolean_member(e, "on") ? "- [x] " : "- [ ] ");
+            if (!strcmp(t, "graph")) {
+                JsonArray *a = arr(e, "eqs");
+                for (guint c = 0; a && c < json_array_get_length(a); c++) { JsonObject *q = json_array_get_object_element(a, c); g_string_append_printf(o, "%s`%s = %s`", c ? ", " : "", json_object_get_string_member_with_default(q, "name", "y"), json_object_get_string_member_with_default(q, "expr", "")); }
+            } else if (!strcmp(t, "check")) g_string_append(o, json_object_get_boolean_member(e, "on") ? "- [x] " : "- [ ] ");
             else if (!strcmp(t, "table")) {
                 JsonArray *rows = cells(e);
                 for (guint r = 0; r < json_array_get_length(rows); r++) {
@@ -1414,7 +1443,7 @@ static void note_menu(GtkWidget *m, Note *n) {
             for (int i = -1; i < (int)S.dirs->len; i++) {
                 const char *d = i < 0 ? "" : S.dirs->pdata[i];
                 if (!strcmp(d, n->folder)) continue;
-                char *t = g_strdup_printf(MT("Move to “%s”", "Переместить в «%s»", "Перемістити в «%s»"), *d ? d : main_dir());
+                char *t = g_strdup_printf(MT("Move to “%s”", "Переместить в «%s»", "Перемістити в «%s»"), dir_name(d));
                 ADD(t, n_move);
                 g_object_set_data_full(G_OBJECT(b), "dir", g_strdup(d), g_free);
                 g_free(t);
@@ -1423,7 +1452,14 @@ static void note_menu(GtkWidget *m, Note *n) {
     }
     gtk_popover_popup(GTK_POPOVER(m));
 }
-static void on_note_more(GtkWidget *b, gpointer u G_GNUC_UNUSED) { if (S.cur) note_menu(mac_menu(b), S.cur); }
+static void on_note_more(GtkWidget *b, gpointer u G_GNUC_UNUSED) {
+    if (!S.cur) return;
+    GtkWidget *m = mac_menu(b);
+    const char *t[] = {MT("Insert Math Results", "Вставлять результаты вычислений", "Вставляти результати обчислень"), MT("Suggest Math Results", "Предлагать результаты вычислений", "Пропонувати результати обчислень"), MT("Math Results Off", "Без результатов вычислений", "Без результатів обчислень")};
+    note_menu(m, S.cur);
+    mac_menu_sep(m);
+    for (int i = 0; i < 3; i++) mac_menu_add(m, t[i], S.math == i, G_CALLBACK(set_results), GINT_TO_POINTER(i));
+}
 static void on_row_menu(GtkGestureClick *g, int k G_GNUC_UNUSED, double x, double y, gpointer n) {
     note_menu(row_menu(gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g)), x, y), n);
 }
@@ -1435,6 +1471,20 @@ static void on_new(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
     open_note(n);
     fill_list();
     gtk_widget_grab_focus(S.view);
+}
+/* What «Math Notes» in Calculator opens: a new note in their own folder */
+static void new_math(void) {
+    gboolean have = FALSE;
+    for (guint i = 0; i < S.dirs->len; i++) have |= !strcmp(S.dirs->pdata[i], MATH);
+    if (!have) g_ptr_array_insert(S.dirs, 0, g_strdup(MATH));
+    if (S.markup) on_markup(NULL, NULL);
+    flush();
+    if (drop_empty()) open_note(NULL);
+    g_free(S.folder);
+    S.folder = g_strdup(MATH);
+    fill_folders();
+    on_new(NULL, NULL);
+    S.para = 0;
 }
 static void set_sort(GtkWidget *b G_GNUC_UNUSED, gpointer u) { S.sort = GPOINTER_TO_INT(u); fill_list(); }
 static void on_list_more(GtkWidget *b, gpointer u G_GNUC_UNUSED) {
@@ -1523,7 +1573,7 @@ static void fill_list(void) {
         if (n == S.cur) gtk_list_box_select_row(GTK_LIST_BOX(S.list), GTK_LIST_BOX_ROW(row));
         g_free(t); g_free(r); g_free(d);
     }
-    gtk_label_set_text(GTK_LABEL(S.lt_title), S.query && *S.query ? MT("Search", "Поиск", "Пошук") : !S.folder ? MT("Shared", "Общие", "Поширені") : !strcmp(S.folder, TRASH) ? MT("Recently Deleted", "Недавно удалённые", "Недавно видалені") : *S.folder ? S.folder : main_dir());
+    gtk_label_set_text(GTK_LABEL(S.lt_title), S.query && *S.query ? MT("Search", "Поиск", "Пошук") : !S.folder ? MT("Shared", "Общие", "Поширені") : !strcmp(S.folder, TRASH) ? MT("Recently Deleted", "Недавно удалённые", "Недавно видалені") : dir_name(S.folder));
     char *c = g_strdup_printf("%u %s", l->len, mac_plural(l->len, MT("note", "заметка", "нотатка"), MT("notes", "заметки", "нотатки"), MT("notes", "заметок", "нотаток")));
     gtk_label_set_text(GTK_LABEL(S.lt_sub), c);
     g_free(c);
@@ -1556,7 +1606,7 @@ static void on_folder(GtkListBox *l G_GNUC_UNUSED, GtkListBoxRow *r, gpointer u 
 static void name_done(GtkWidget *e, gpointer u) {
     GtkWidget *en = GTK_IS_ENTRY(e) ? e : g_object_get_data(G_OBJECT(e), "entry");
     char *n = g_strstrip(g_strdup(gtk_editable_get_text(GTK_EDITABLE(en)))), *old = u;
-    gboolean ok = *n && strcmp(n, main_dir()) && *n != 1;
+    gboolean ok = *n && strcmp(n, main_dir()) && strcmp(n, dir_name(MATH)) && *n != 1 && *n != 2;
     for (guint i = 0; i < S.dirs->len; i++) ok &= !!strcmp(S.dirs->pdata[i], n);
     if (!ok) { gtk_widget_error_bell(en); g_free(n); return; }
     if (old) {
@@ -1603,6 +1653,7 @@ static void folder_menu(GtkGestureClick *g, int k G_GNUC_UNUSED, double x, doubl
     GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g)), *m = row_menu(w, x, y), *a = mac_menu_add(m, MT("Rename Folder…", "Переименовать папку…", "Перейменувати теку…"), FALSE, G_CALLBACK(f_rename), NULL),
         *b = mac_menu_add(m, MT("Delete Folder", "Удалить папку", "Видалити теку"), FALSE, G_CALLBACK(f_delete), NULL);
     char *d = g_object_get_data(G_OBJECT(w), "dir");
+    gtk_widget_set_visible(a, strcmp(d, MATH) != 0);
     g_object_set_data_full(G_OBJECT(a), "dir", g_strdup(d), g_free); g_object_set_data_full(G_OBJECT(b), "dir", g_strdup(d), g_free);
     gtk_popover_popup(GTK_POPOVER(m));
 }
@@ -1651,7 +1702,7 @@ static void fill_folders(void) {
     for (guint i = 0; i < S.dirs->len; i++) {
         guint c = 0;
         for (guint k = 0; k < S.notes->len; k++) { Note *n = S.notes->pdata[k]; c += !n->deleted && !strcmp(n->folder, S.dirs->pdata[i]); }
-        folder_row(S.dirs->pdata[i], S.dirs->pdata[i], G_FOLDER, c);
+        folder_row(S.dirs->pdata[i], dir_name(S.dirs->pdata[i]), strcmp(S.dirs->pdata[i], MATH) ? G_FOLDER : G_MATHNOTE, c);
     }
     if (tr) folder_row(TRASH, MT("Recently Deleted", "Недавно удалённые", "Недавно видалені"), G_TRASH, tr);
     S.filling = FALSE;
@@ -1770,7 +1821,11 @@ static const char *CSS =
     ".nt-win .nt-cell:focus-within, .nt-win .nt-cell:focus { box-shadow: inset 0 0 0 2px #f5b800; }\n"
     ".nt-win .nt-image { border-radius: 8px; margin: 6px 0; } .nt-win .nt-file { padding: 8px 14px 8px 10px; margin: 6px 0; border-radius: 10px; background-color: alpha(@window_fg_color, .07); }\n"
     ".nt-win .nt-sign, .nt-win .nt-name { padding: 18px; } .nt-win .nt-sign > *, .nt-win .nt-name > * { margin-top: 12px; } .nt-win .nt-pad { border-radius: 10px; background-color: alpha(@window_fg_color, .05); }\n"
-    ".nt-win entry.nt-entry { min-width: 260px; }\n";
+    ".nt-win entry.nt-entry { min-width: 260px; }\n"
+    ".nt-win .nt-graph { margin: 8px 0; border-radius: 12px; font-size: 11px; color: @window_fg_color; background-color: alpha(@window_fg_color, .035); box-shadow: inset 0 0 0 1px alpha(@window_fg_color, .12); }\n"
+    ".nt-win .ma-capsule.nt-gpop { min-height: 30px; } .nt-win .nt-gpop > button { min-height: 24px; margin: 3px; padding: 0 11px; border: none; border-radius: 99px; background: none; box-shadow: none; font-weight: 500; font-size: 13px; color: @window_fg_color; } .nt-win .nt-gpop > button:hover { background-color: alpha(@window_fg_color, .08); }\n"
+    "popover.nt-arrows > contents { min-width: 0; padding: 3px; }\n"
+    ".nt-win .nt-step button.ma-tool { min-width: 26px; min-height: 24px; padding: 0; margin: 0 1px; }\n";
 
 static GtkTextTag *mk_tag(int i, const char *prop, ...) {
     va_list ap;
@@ -1784,6 +1839,8 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     if (S.win) { gtk_window_present(GTK_WINDOW(S.win)); return; }
     S.folder = g_strdup("");
     S.tool = T_MONO; S.width = WIDTHS[0];
+    S.math = MR_SUGGEST;
+    math_init();
     load_all();
     S.win = mac_window(app, main_dir(), 1000, 660, "nt-win");
     mac_css(CSS);
@@ -1853,7 +1910,7 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     mk_tag(B_BOLD, "weight", 700, NULL); mk_tag(B_ITALIC, "style", PANGO_STYLE_ITALIC, NULL); mk_tag(B_UNDER, "underline", PANGO_UNDERLINE_SINGLE, NULL); mk_tag(B_STRIKE, "strikethrough", TRUE, NULL);
     mk_tag(P_TITLE, "weight", 700, "scale", 1.75, "pixels-below-lines", 5, NULL); mk_tag(P_HEAD, "weight", 700, "scale", 1.32, "pixels-above-lines", 6, "pixels-below-lines", 3, NULL);
     mk_tag(P_SUB, "weight", 700, "scale", 1.08, "pixels-above-lines", 3, NULL); mk_tag(P_MONO, "family", "monospace", "scale", .95, NULL); mk_tag(P_QUOTE, "left-margin", 40, "foreground", "#8e8e93", NULL);
-    mk_tag(X_LINK, "foreground", "#8aa4dc", "underline", PANGO_UNDERLINE_SINGLE, NULL); mk_tag(X_DONE, "foreground", "#8e8e93", NULL); mk_tag(X_FIND, "background", "#ffd60a", "foreground", "black", NULL);
+    mk_tag(X_LINK, "foreground", "#8aa4dc", "underline", PANGO_UNDERLINE_SINGLE, NULL); mk_tag(X_DONE, "foreground", "#8e8e93", NULL); mk_tag(X_ANS, "foreground", "#ff9500", NULL); mk_tag(X_FIND, "background", "#ffd60a", "foreground", "black", NULL);
     gtk_widget_set_vexpand(S.view, TRUE);
     gtk_overlay_set_child(GTK_OVERLAY(page), S.view);
     S.stamp = mac_label("", "nt-stamp", .5);
@@ -1864,7 +1921,10 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     S.layer = gtk_drawing_area_new();
     gtk_widget_set_focusable(S.layer, TRUE);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(S.layer), draw_layer, NULL, NULL);
+    gtk_widget_set_has_tooltip(S.layer, TRUE);
+    g_signal_connect(S.layer, "query-tooltip", G_CALLBACK(ink_tip), NULL);
     gtk_overlay_add_overlay(GTK_OVERLAY(page), S.layer);
+    gtk_overlay_add_overlay(GTK_OVERLAY(page), graph_pop());
     GtkWidget *sc = gtk_scrolled_window_new();
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(sc), page);
@@ -1943,6 +2003,9 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     g_signal_connect_after(S.buf, "insert-text", G_CALLBACK(on_insert), NULL);
     g_signal_connect(S.buf, "changed", G_CALLBACK(on_changed), NULL);
     g_signal_connect(S.buf, "mark-set", G_CALLBACK(on_mark), NULL);
+    g_signal_connect(S.buf, "end-user-action", G_CALLBACK(math_end), NULL);
+    g_signal_connect(S.buf, "undo", G_CALLBACK(math_undo0), NULL); g_signal_connect(S.buf, "redo", G_CALLBACK(math_undo0), NULL);
+    g_signal_connect_after(S.buf, "undo", G_CALLBACK(math_undo1), NULL); g_signal_connect_after(S.buf, "redo", G_CALLBACK(math_undo1), NULL);
     GtkEventController *k = gtk_event_controller_key_new();
     gtk_event_controller_set_propagation_phase(k, GTK_PHASE_CAPTURE);
     g_signal_connect(k, "key-pressed", G_CALLBACK(on_key), NULL);
@@ -1972,14 +2035,46 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     fill_folders();
     fill_list();
     GtkListBoxRow *f = gtk_list_box_get_row_at_index(GTK_LIST_BOX(S.list), 0);
-    if (f) gtk_list_box_select_row(GTK_LIST_BOX(S.list), f);
+    if (f && !S.want_math) gtk_list_box_select_row(GTK_LIST_BOX(S.list), f);
+    if (S.want_math) new_math();
+    S.want_math = FALSE;
     gtk_window_present(GTK_WINDOW(S.win));
 }
 
+static void act_math(GSimpleAction *a G_GNUC_UNUSED, GVariant *v G_GNUC_UNUSED, gpointer app) {
+    on_activate(app, NULL);
+    new_math();
+}
+
 int main(int argc, char **argv) {
-    if (argc > 1 && (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h"))) { puts("Usage: mac-notes"); return 0; }
+    if (argc > 1 && (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h"))) { puts("Usage: mac-notes [--math-note]"); return 0; }
+    if (argc == 3 && !strcmp(argv[1], "--solve")) { /* the tests */
+        GHashTable *v = math_vars();
+        char **l = g_strsplit(argv[2], "\n", -1);
+        for (int i = 0; l[i]; i++) {
+            MathLine m = math_line(l[i], v);
+            char *t = m.kind == MATH_ANSWER ? math_text(m.v, ".") : m.kind == MATH_CURVE ? g_strdup_printf("%s(%s): %s", m.name, m.var, m.expr) : g_strdup(m.bad ? "?" : "");
+            puts(t);
+            g_free(t);
+            math_clear(&m);
+        }
+        g_strfreev(l); g_hash_table_unref(v);
+        return 0;
+    }
     AdwApplication *app = adw_application_new("org.macw1y.Notes", G_APPLICATION_DEFAULT_FLAGS);
+    const GActionEntry act[] = {{.name = "math-note", .activate = act_math}};
+    g_action_map_add_action_entries(G_ACTION_MAP(app), act, 1, app);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), NULL);
+    if (argc > 1 && !strcmp(argv[1], "--math-note")) {
+        argc = 1;
+        if (!g_application_register(G_APPLICATION(app), NULL, NULL)) return 1;
+        if (g_application_get_is_remote(G_APPLICATION(app))) { /* the open window makes the note */
+            g_action_group_activate_action(G_ACTION_GROUP(app), "math-note", NULL);
+            g_dbus_connection_flush_sync(g_application_get_dbus_connection(G_APPLICATION(app)), NULL, NULL);
+            return 0;
+        }
+        S.want_math = TRUE;
+    }
     int rc = g_application_run(G_APPLICATION(app), argc, argv);
     g_object_unref(app);
     return rc;

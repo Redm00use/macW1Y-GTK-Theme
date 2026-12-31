@@ -19,7 +19,7 @@ build libmac_nautilus src/mac_nautilus.c 'gtk4 libadwaita-1 gio-2.0'
 build libmac_textedit src/mac_textedit.c 'gtk4 libadwaita-1 gio-2.0 cairo'
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-diskutility" "$root/src/mac_diskutility.c" $(pkg-config --cflags --libs gtk4 libadwaita-1 gio-2.0 json-glib-1.0 cairo) -lm
 build libmac_nautilus_menu src/mac_nautilus_menu.c 'gtk4 libnautilus-extension-4 gio-2.0'
-build libmac_settings gnome-control-center-overlay/libmac_settings.c 'glib-2.0 gio-2.0 json-glib-1.0 gtk4 libadwaita-1'
+build libmac_settings gnome-control-center-overlay/libmac_settings.c 'glib-2.0 gio-2.0 gio-unix-2.0 json-glib-1.0 gtk4 libadwaita-1'
 build libmac_extension_manager extension-manager/libmac_extension_manager.c 'glib-2.0 gio-2.0 gtk4 libadwaita-1'
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-liquid-benchmark" "$root/src/mac_liquid_benchmark.c" $(pkg-config --cflags --libs cairo) -lm
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-sound-play" "$root/src/mac_sound_play.c" $(pkg-config --cflags --libs gio-2.0 glib-2.0)

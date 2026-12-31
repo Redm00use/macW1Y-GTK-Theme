@@ -1164,7 +1164,11 @@ static void rpn_pick(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
 }
 static void notes_pick(GtkWidget *b G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
     GDesktopAppInfo *a = g_desktop_app_info_new("org.macw1y.Notes.desktop");
-    if (a) { g_app_info_launch(G_APP_INFO(a), NULL, NULL, NULL); g_object_unref(a); }
+    if (!a) return;
+    gboolean math = g_strv_contains(g_desktop_app_info_list_actions(a), "math-note");
+    if (math) g_desktop_app_info_launch_action(a, "math-note", NULL);
+    else g_app_info_launch(G_APP_INFO(a), NULL, NULL, NULL);
+    g_object_unref(a);
 }
 static GtkWidget *mode_row(GtkWidget *m, GtkWidget *icon, const char *text, gboolean on, GCallback cb, gpointer d) {
     GtkWidget *b = mac_menu_add(m, text, on, cb, d), *row = gtk_button_get_child(GTK_BUTTON(b));
@@ -1257,7 +1261,14 @@ static void pasted(GObject *o, GAsyncResult *r, gpointer u G_GNUC_UNUSED) {
 static gboolean flash_off(gpointer b) { gtk_widget_remove_css_class(b, "down"); return G_SOURCE_REMOVE; }
 static gboolean on_key(GtkEventControllerKey *c G_GNUC_UNUSED, guint key, guint code G_GNUC_UNUSED, GdkModifierType st, gpointer d G_GNUC_UNUSED) {
     if (st & (GDK_CONTROL_MASK | GDK_SUPER_MASK)) {
-        switch (gdk_keyval_to_lower(key)) {
+        guint low = gdk_keyval_to_lower(key);
+        if (st & GDK_ALT_MASK) {
+            if (low == GDK_KEY_m || low == GDK_KEY_Cyrillic_softsign) notes_pick(NULL, NULL);
+            else if ((low == GDK_KEY_c || low == GDK_KEY_Cyrillic_es) && S.mode != M_PROG) conv_pick(NULL, NULL);
+            else return FALSE;
+            return TRUE;
+        }
+        switch (low) {
         case GDK_KEY_1: case GDK_KEY_2: case GDK_KEY_3: set_mode((int)key - GDK_KEY_1); return TRUE;
         case GDK_KEY_c: case GDK_KEY_Cyrillic_es: copy(); return TRUE;
         case GDK_KEY_v: case GDK_KEY_Cyrillic_em: gdk_clipboard_read_text_async(gtk_widget_get_clipboard(S.win), NULL, pasted, NULL); return TRUE;
@@ -1292,14 +1303,15 @@ static gboolean on_key(GtkEventControllerKey *c G_GNUC_UNUSED, guint key, guint 
         else if (sci && ch == '^') id = K_POW;
         else if (sci && ch == '!') id = K_FACT;
         else if (sci && ch == 'p') id = K_PI;
-        else if (sci && ch == 'e') id = K_EUL;
+        else if (sci && ch == 'e') id = K_FN + F_LN; /* as in macOS */
         else if (sci && ch == 'E') id = K_EE;
         else if (sci && ch == 's') id = K_FN + F_SIN;
-        else if (sci && ch == 'c') id = K_FN + F_COS;
         else if (sci && ch == 't') id = K_FN + F_TAN;
         else if (sci && ch == 'l') id = K_FN + F_LN;
         else if (sci && ch == 'r') id = K_FN + F_SQRT;
     }
+    if (st & GDK_ALT_MASK) id = key == GDK_KEY_minus && !prog ? K_SIGN : key == GDK_KEY_Escape ? K_CLEAR : sci && (key == GDK_KEY_v || key == GDK_KEY_Cyrillic_em) ? K_FN + F_SQRT : 0;
+    else if (!id && !prog && (ch == 'c' || ch == 0x441)) id = K_CLEAR;
     if (!id) return FALSE;
     GtkWidget *b = g_hash_table_lookup(S.btn, GINT_TO_POINTER(id));
     if (b && !gtk_widget_is_sensitive(b)) return TRUE;
