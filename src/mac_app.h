@@ -443,18 +443,28 @@ static const char *MAC_APP_CSS =
 
 /* mac-tahoe-look writes the accent of the system to macw1y-user.css. GTK reads that file
  * only at start, so an open window watches it to change colour at once. */
+static GdkRGBA mac_accent = {.208, .475, .969, 1}; /* the same colour for what is drawn by hand */
+static void (*mac_accent_changed)(void);
 static void accent_read(GtkCssProvider *p) {
     char *f = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-user.css", NULL), *t = NULL;
     if (g_file_get_contents(f, &t, NULL, NULL)) {
         GString *def = g_string_new(NULL), *var = g_string_new(":root {\n");
         char **l = g_strsplit(t, "\n", -1);
         for (int i = 0; l[i]; i++) {
+            if (g_str_has_prefix(l[i], "@define-color accent_bg_color ")) {
+                char *c = g_strdup(l[i] + strlen("@define-color accent_bg_color "));
+                GdkRGBA got;
+                c[strcspn(c, ";")] = 0;
+                if (gdk_rgba_parse(&got, g_strstrip(c))) mac_accent = got;
+                g_free(c);
+            }
             if (g_str_has_prefix(l[i], "@define-color accent_")) g_string_append_printf(def, "%s\n", l[i]);
             else if (g_str_has_prefix(l[i], "  --accent-")) g_string_append_printf(var, "%s\n", l[i]);
         }
         if (def->len) {
             g_string_append_printf(def, "%s}\n", var->str);
             gtk_css_provider_load_from_string(p, def->str);
+            if (mac_accent_changed) mac_accent_changed();
         }
         g_strfreev(l); g_string_free(def, TRUE); g_string_free(var, TRUE);
     }

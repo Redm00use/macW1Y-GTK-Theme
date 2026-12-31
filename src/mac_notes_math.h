@@ -2,8 +2,18 @@
 /* mac_notes_math.h — part of mac_notes.c: answers, variables and graphs inside a note.
  * As in macOS a name works below the line that gives it a value, an answer is offered after «=» and Return puts it in. */
 enum { MR_INSERT, MR_SUGGEST, MR_OFF };
-static const GdkRGBA ORANGE = {1, .58, 0, 1};
 static const GdkRGBA GCOL[] = {{1, .58, 0, 1}, {.04, .52, 1, 1}, {.2, .78, .35, 1}, {.75, .35, .95, 1}, {1, .27, .23, 1}, {.39, .82, 1, 1}};
+/* The first curve has the accent of the system, the others the rest of the set without the colour closest to it */
+static const GdkRGBA *curve_colour(gint64 i) {
+    int near = 0;
+    double best = 9;
+    for (int k = 0; k < (int)G_N_ELEMENTS(GCOL); k++) {
+        double r = GCOL[k].red - mac_accent.red, g = GCOL[k].green - mac_accent.green, b = GCOL[k].blue - mac_accent.blue, d = r * r + g * g + b * b;
+        if (d < best) { best = d; near = k; }
+    }
+    i = (i < 0 ? 0 : i) % (gint64)G_N_ELEMENTS(GCOL);
+    return i == 0 ? &mac_accent : &GCOL[i - 1 < near ? i - 1 : i];
+}
 typedef struct { int line; char *text; } Hint;                       /* an answer that is not in the text yet */
 typedef struct { int line, ink; double x, y; char *expr, *name, *var; GHashTable *vars; } Curve; /* ink: which drawn one, -1 when typed */
 typedef struct { InkRow r; char *ans; int curve; gboolean bad; } InkA;
@@ -130,7 +140,7 @@ static void graph_draw(GtkDrawingArea *a, cairo_t *c, int w, int h, gpointer u) 
     for (guint i = 0; i < json_array_get_length(q); i++) {
         JsonObject *e = json_array_get_object_element(q, i);
         if (json_object_get_boolean_member_with_default(e, "hide", FALSE)) continue;
-        gdk_cairo_set_source_rgba(c, &GCOL[json_object_get_int_member_with_default(e, "color", i) % G_N_ELEMENTS(GCOL)]);
+        gdk_cairo_set_source_rgba(c, curve_colour(json_object_get_int_member_with_default(e, "color", i)));
         cairo_set_line_width(c, 2.4);
         double last = NAN;
         for (double x = 0; x <= w; x += .5) {
@@ -150,7 +160,7 @@ static void graph_draw(GtkDrawingArea *a, cairo_t *c, int w, int h, gpointer u) 
     if (bi >= 0) {
         char *X = math_text(round((cx + (bx - w / 2.0) * sx) / (gx / 100)) * (gx / 100), dec_sep()), *Y = math_text(round((cy - (by - h / 2.0) * sy) / (gy / 100)) * (gy / 100), dec_sep()), *t = g_strdup_printf("%s; %s", X, Y);
         cairo_arc(c, bx, by, 4.5, 0, 2 * G_PI);
-        gdk_cairo_set_source_rgba(c, &GCOL[json_object_get_int_member_with_default(json_array_get_object_element(q, bi), "color", bi) % G_N_ELEMENTS(GCOL)]);
+        gdk_cairo_set_source_rgba(c, curve_colour(json_object_get_int_member_with_default(json_array_get_object_element(q, bi), "color", bi)));
         cairo_fill(c);
         cairo_set_source_rgba(c, k.red, k.green, k.blue, .95);
         g_text(c, me, t, CLAMP(bx, 50, w - 50), by > 34 ? by - 26 : by + 10, .5);
@@ -472,7 +482,7 @@ static void math_draw(cairo_t *c) {
         pango_layout_set_attributes(l, al);
         pango_attr_list_unref(al);
         pango_layout_get_pixel_size(l, NULL, &th);
-        cairo_set_source_rgba(c, ORANGE.red, ORANGE.green, ORANGE.blue, .62);
+        cairo_set_source_rgba(c, mac_accent.red, mac_accent.green, mac_accent.blue, .62);
         cairo_move_to(c, r.x + 1, r.y + (r.height - th) / 2.0);
         pango_cairo_show_layout(c, l);
         g_object_unref(l);
@@ -483,7 +493,7 @@ static void math_draw(cairo_t *c) {
             Stroke *s = a->r.who;
             cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
             cairo_set_line_width(c, MAX(2, s->w));
-            gdk_cairo_set_source_rgba(c, &ORANGE);
+            gdk_cairo_set_source_rgba(c, &mac_accent);
             ink_write(c, a->ans, a->r.eq + a->r.h * .36, a->r.y1 - a->r.h, a->r.h);
         } else if (a->bad) {
             const double dots[] = {0, 5};
@@ -653,4 +663,13 @@ static void math_init(void) {
     M.hints = g_ptr_array_new_with_free_func(hint_free); M.curves = g_ptr_array_new_with_free_func(curve_free);
     M.ink = g_ptr_array_new_with_free_func(inka_free); M.graphs = g_ptr_array_new();
     M.at = -1;
+}
+/* Another accent in System Settings: the answers and the graphs of the open note take it at once */
+static void redraw_all(GtkWidget *w) {
+    gtk_widget_queue_draw(w);
+    for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c)) redraw_all(c);
+}
+static void math_accent(void) {
+    if (S.tag[X_ANS]) g_object_set(S.tag[X_ANS], "foreground-rgba", &mac_accent, NULL);
+    if (S.win) redraw_all(S.win);
 }

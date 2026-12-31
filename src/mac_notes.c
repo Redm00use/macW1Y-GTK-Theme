@@ -1910,7 +1910,7 @@ static void on_activate(GtkApplication *app, gpointer u G_GNUC_UNUSED) {
     mk_tag(B_BOLD, "weight", 700, NULL); mk_tag(B_ITALIC, "style", PANGO_STYLE_ITALIC, NULL); mk_tag(B_UNDER, "underline", PANGO_UNDERLINE_SINGLE, NULL); mk_tag(B_STRIKE, "strikethrough", TRUE, NULL);
     mk_tag(P_TITLE, "weight", 700, "scale", 1.75, "pixels-below-lines", 5, NULL); mk_tag(P_HEAD, "weight", 700, "scale", 1.32, "pixels-above-lines", 6, "pixels-below-lines", 3, NULL);
     mk_tag(P_SUB, "weight", 700, "scale", 1.08, "pixels-above-lines", 3, NULL); mk_tag(P_MONO, "family", "monospace", "scale", .95, NULL); mk_tag(P_QUOTE, "left-margin", 40, "foreground", "#8e8e93", NULL);
-    mk_tag(X_LINK, "foreground", "#8aa4dc", "underline", PANGO_UNDERLINE_SINGLE, NULL); mk_tag(X_DONE, "foreground", "#8e8e93", NULL); mk_tag(X_ANS, "foreground", "#ff9500", NULL); mk_tag(X_FIND, "background", "#ffd60a", "foreground", "black", NULL);
+    mk_tag(X_LINK, "foreground", "#8aa4dc", "underline", PANGO_UNDERLINE_SINGLE, NULL); mk_tag(X_DONE, "foreground", "#8e8e93", NULL); mk_tag(X_ANS, "foreground-rgba", &mac_accent, NULL); mac_accent_changed = math_accent; mk_tag(X_FIND, "background", "#ffd60a", "foreground", "black", NULL);
     gtk_widget_set_vexpand(S.view, TRUE);
     gtk_overlay_set_child(GTK_OVERLAY(page), S.view);
     S.stamp = mac_label("", "nt-stamp", .5);
