@@ -441,7 +441,40 @@ static const char *MAC_APP_CSS =
     "popover.ma-menu separator { margin: 5px 10px; min-height: 1px; background-color: alpha(currentColor, .14); }\n"
     "window.ma-win .mac-du-sidebar { background: none; }\n";
 
+/* mac-tahoe-look writes the accent of the system to macw1y-user.css. GTK reads that file
+ * only at start, so an open window watches it to change colour at once. */
+static void accent_read(GtkCssProvider *p) {
+    char *f = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-user.css", NULL), *t = NULL;
+    if (g_file_get_contents(f, &t, NULL, NULL)) {
+        GString *def = g_string_new(NULL), *var = g_string_new(":root {\n");
+        char **l = g_strsplit(t, "\n", -1);
+        for (int i = 0; l[i]; i++) {
+            if (g_str_has_prefix(l[i], "@define-color accent_")) g_string_append_printf(def, "%s\n", l[i]);
+            else if (g_str_has_prefix(l[i], "  --accent-")) g_string_append_printf(var, "%s\n", l[i]);
+        }
+        if (def->len) {
+            g_string_append_printf(def, "%s}\n", var->str);
+            gtk_css_provider_load_from_string(p, def->str);
+        }
+        g_strfreev(l); g_string_free(def, TRUE); g_string_free(var, TRUE);
+    }
+    g_free(t); g_free(f);
+}
+static void accent_changed(GFileMonitor *m G_GNUC_UNUSED, GFile *a G_GNUC_UNUSED, GFile *b G_GNUC_UNUSED, GFileMonitorEvent e, gpointer p) {
+    if (e != G_FILE_MONITOR_EVENT_DELETED && e != G_FILE_MONITOR_EVENT_CHANGED) accent_read(p);
+}
+static void accent_follow(void) {
+    GtkCssProvider *p = gtk_css_provider_new();
+    char *path = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-user.css", NULL);
+    GFile *f = g_file_new_for_path(path);
+    GFileMonitor *m = g_file_monitor_file(f, G_FILE_MONITOR_WATCH_MOVES, NULL, NULL); /* lives as long as the program */
+    if (m) g_signal_connect(m, "changed", G_CALLBACK(accent_changed), p);
+    accent_read(p);
+    gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
+    g_object_unref(f); g_free(path);
+}
 static inline void mac_css(const char *css) {
+    accent_follow();
     GtkCssProvider *p = gtk_css_provider_new();
     gtk_css_provider_load_from_string(p, css);
     gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_USER + 3);
