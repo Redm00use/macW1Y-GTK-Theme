@@ -411,6 +411,7 @@ static const char *MAC_APP_CSS =
     "window.ma-win .ma-alert-text { font-size: 13px; margin: 0 6px 12px; }\n"
     "popover.ma-menu > contents { padding: 5px; border-radius: 12px; }\n"
     "popover.ma-menu button.ma-item { min-height: 22px; padding: 0 12px 0 6px; border: none; border-radius: 6px; background: none; box-shadow: none; font-size: 13px; font-weight: 400; }\n"
+    "popover.ma-menu button.ma-item:focus-visible { outline: none; background-color: alpha(currentColor, .1); }\n"
     "popover.ma-menu button.ma-item:hover { background-color: @accent_bg_color; color: @accent_fg_color; }\n"
     "popover.ma-menu separator { margin: 5px 10px; min-height: 1px; background-color: alpha(currentColor, .14); }\n"
     "window.ma-win .mac-du-sidebar { background: none; }\n";

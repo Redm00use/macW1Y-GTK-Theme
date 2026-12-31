@@ -11640,3 +11640,22 @@ Task #938:
    - `extensions/airpods-native@local.fedora` (змінених файлів: 40): розширення AirPods Native: заряд, режими прослуховування, звук і стан перемикання між iPhone та Fedora. Служби беруться з https://github.com/Redm00use/airpods-native.
    - `install.sh` (рядки 1492, 1922-1924, 2087-2094, 2861-2885, 2887, 2888, 2889, 3588-3590): AirPods Native вмикається лише тоді, коли встановлено його служби; без них працює вбудоване меню AirPods. Повторне встановлення більше не вимикає розширення.
    - `dependencies/check-platform.py` (рядки 11-14, 24): AirPods Native необов'язкове (лише GNOME 51), тому не зупиняє встановлення на GNOME 46–50.
+
+1436. 2026-12-31 — Огляд без розмитого фону:
+   - `extensions/eval-helper@mactheme/missionControl.js` (новий файл), `extensions/eval-helper@mactheme/extension.js`, `extensions/eval-helper@mactheme/stylesheet.css`: робочий стіл не розмивається і не зменшується, одразу видно вікна. Якщо програм немає, посередині напис «Немає відкритих програм».
+   - `extensions/appmenu@ChathurangaBW.github.io/workspaceIndicator.js`: смуга столів угорі відповідає новому вигляду.
+
+1437. 2026-12-31 — Скло лівої панелі:
+   - `extensions/kiwi@kemma/apps/macWindowManagement.js`, `extensions/eval-helper@mactheme/extension.js`: розмиття не зникає під час і після анімації відкриття, гасне рівномірно під час закриття; у згорнутого вікна в огляді немає зайвого заокруглення.
+
+1438. 2026-12-31 — Монітор активності:
+   - `src/mac_activity_monitor.c`, `src/mac_app.h`, `applications/org.macw1y.ActivityMonitor.desktop` (нові файли): програма на C у вигляді Tahoe. ЦП, пам'ять, енергія, диск, мережа, пошук, відомості про процес, завершення.
+   - `install.sh`: старий «Системний монітор» приховано з меню програм.
+
+1439. 2026-12-31 — Годинник:
+   - `src/mac_clock.c`, `src/mac_clock_data.h`, `applications/org.macw1y.Clock.desktop` (нові файли): світовий час із картою, будильники, секундомір і таймери. Будильник дзвонить і тоді, коли вікно закрите.
+   - `extensions/dash2dock-motion@unmade.space/tahoeClockIcon.js`, віджети годинника: живий значок і віджети відкривають нову програму.
+
+1440. 2026-12-31 — Нотатки:
+   - `src/mac_notes.c`, `applications/org.macw1y.Notes.desktop` (нові файли): програма на C. Прозора ліва панель з папками, «Поширені» з'являється після першої поширеної нотатки, список нотаток, пошук, стилі тексту, списки з позначками, таблиці, вкладення, малювання дев'ятьма інструментами, підпис. Нотатки зберігаються на комп'ютері, синхронізації з iCloud немає.
+   - `config/extensions.lock.json`: контрольні суми перераховано.

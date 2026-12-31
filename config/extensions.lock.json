@@ -20,7 +20,7 @@
         "50",
         "51"
       ],
-      "sha256": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
+      "sha256": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -32,9 +32,9 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Monterey style spotlight, main menu, finder naming, wine exclusions; clipboard dialog copy-and-close & click-to-paste injection",
       "last_verified": "2026-12-22",
-      "pinned_sha256": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
-      "dir_hash": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
-      "hash": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
+      "pinned_sha256": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
+      "dir_hash": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
+      "hash": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
       "files": {
         "applications_menu.js": "6376ec6a9923a1bd7e21b96422cd20bffc4e915a808d9e0c84d6d6d702768aa3",
         "applications_menu_v5.js": "6376ec6a9923a1bd7e21b96422cd20bffc4e915a808d9e0c84d6d6d702768aa3",
@@ -619,7 +619,7 @@
         "50",
         "51"
       ],
-      "sha256": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05",
+      "sha256": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -706,9 +706,9 @@
         "dependencies/shell/ui.js": "9f9ac9e6c20842d68c7aedfdabc2adf5a1e49bea641f299ce53a7c1667b5e6da",
         "dependencies/shell/extensions/extension.js": "158d35274cd8a4fe9631e378f14a60daa42c2e021a2a72da3e1a32694bb0be17"
       },
-      "pinned_sha256": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05",
-      "dir_hash": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05",
-      "hash": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05"
+      "pinned_sha256": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad",
+      "dir_hash": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad",
+      "hash": "832eb7a75bc0835d2a4f0d39ad184f0632f9cf6bfd2ccf821f618723865a6aad"
     },
     "eval-helper@mactheme": {
       "uuid": "eval-helper@mactheme",
@@ -722,7 +722,7 @@
         "50",
         "51"
       ],
-      "sha256": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
+      "sha256": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -733,10 +733,10 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
+      "pinned_sha256": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7",
-      "dir_hash": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
-      "hash": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
+      "dir_hash": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
+      "hash": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
       "files": {
         "airpods-spatial-profile.json": "bfd13a7a7c7131bdb4962451fef393ee5df7ee7363457a35b499056852b71346",
         "airpods_backend.py": "80f7817e6d17d4beaf29372a78d46fcbdbdfce00f19b758d6cd5685496406620",
@@ -848,7 +848,7 @@
         "50",
         "51"
       ],
-      "sha256": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "sha256": "d5ef90972537cf743148a9eb6f624776b825b46097bde3ccf7b45c3bcfab3003",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -861,11 +861,11 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Control Center submenus (Wi-Fi, Bluetooth, Sound, Power Mode, Display) backed by hardware-accelerated BackdropGlass liquid glass shader with transparent background and no dark border; macW1Y Screen Recording and Screen Sharing menubar indicator (circular disc with square cutout) with live timer, details card, and stop controls; macW1Y Tahoe/Sequoia OSD segmented slider UI in Control Center for Volume and Brightness; TahoeSlider dragging repaint fix for volume/brightness; macW1Y horizontal Cairo battery indicator; fullscreen drag-to-top menubar reveal with 100% solid dark background and window shrink; authentic unfullscreen window shrink animation and menubar slide-down with solid dark dimming backdrop; fullscreen window controls on revealed panel and LMB headerbar/tabbar unfullscreen drag; authentic 22px OSD and CC slider rounded rectangle corner radius",
       "last_verified": "2026-12-22",
-      "pinned_sha256": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "pinned_sha256": "d5ef90972537cf743148a9eb6f624776b825b46097bde3ccf7b45c3bcfab3003",
       "expected_hash": "d7d391f17d291fe98b899ee1af85d1bb9c11017ff2e7be5f6b5ab4a555211bcf",
-      "dir_hash": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "dir_hash": "d5ef90972537cf743148a9eb6f624776b825b46097bde3ccf7b45c3bcfab3003",
       "integrity": "ec7c44ad7fa2c4fd48b21576722dd4c6bee2391fa0884ec33a6288af17545501",
-      "hash": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "hash": "d5ef90972537cf743148a9eb6f624776b825b46097bde3ccf7b45c3bcfab3003",
       "files": {
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
         "extension.js": "5c30574b1d637f3fe03c4bb2eebc175cef285ed6732fb96a0a4466cafe7ece39",
@@ -1962,7 +1962,7 @@
         "50",
         "51"
       ],
-      "sha256": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
+      "sha256": "65604679f038cb20616f0b82f9e3ff8585b925a8196a384bf37db9ccba57fa52",
       "status": "locked",
       "source": "github",
       "macw1y_components": [
@@ -1973,9 +1973,9 @@
       "has_custom_patches": true,
       "patch_description": "Liquid Glass GLSL shader scalar uniform binding fix, frosted card styling, and safe snippet support for GNOME 50",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
-      "dir_hash": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
-      "hash": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
+      "pinned_sha256": "65604679f038cb20616f0b82f9e3ff8585b925a8196a384bf37db9ccba57fa52",
+      "dir_hash": "65604679f038cb20616f0b82f9e3ff8585b925a8196a384bf37db9ccba57fa52",
+      "hash": "65604679f038cb20616f0b82f9e3ff8585b925a8196a384bf37db9ccba57fa52",
       "files": {
         ".gitignore": "a1e4e53124f0ac9f2f5004429bade3789b4d3fde57926913e52932c5a7b0a4cf",
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
