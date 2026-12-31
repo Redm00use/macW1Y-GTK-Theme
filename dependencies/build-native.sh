@@ -30,6 +30,7 @@ gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-clock" "$root/sr
 gcc -O3 -flto -Werror=implicit-function-declaration -o "$root/bin/mac-icon-style" "$root/control-center/mac-icon-style.c" $(pkg-config --cflags --libs gdk-pixbuf-2.0) -lm
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-notes" "$root/src/mac_notes.c" $(pkg-config --cflags --libs gtk4 libadwaita-1 gio-2.0 gio-unix-2.0 cairo json-glib-1.0) -lm
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-calculator" "$root/src/mac_calculator.c" $(pkg-config --cflags --libs gtk4 libadwaita-1 gio-2.0 gio-unix-2.0 cairo json-glib-1.0) -lm
+gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-mail" "$root/src/mac_mail.c" $(pkg-config --cflags --libs gtk4 libadwaita-1 gmodule-2.0 gio-unix-2.0 json-glib-1.0 sqlite3) -lm
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-archive-utility" "$root/src/mac_archive_utility.c" $(pkg-config --cflags --libs gtk4 libadwaita-1 gio-2.0 libarchive)
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-preview" "$root/src/mac_preview.c" $(pkg-config --cflags --libs gtk4 libadwaita-1 gio-2.0 gdk-pixbuf-2.0 cairo) -ldl -lm
 gcc -O3 -Werror=implicit-function-declaration -o "$root/bin/mac-time-machine" "$root/src/mac_time_machine.c" $(pkg-config --cflags --libs gtk4 libadwaita-1 gio-2.0 json-glib-1.0 cairo) -lm

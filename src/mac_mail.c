@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* mac-mail — Mail of macOS Tahoe: mailboxes, conversations, categories, rules, smart mailboxes, VIP, reminders */
 #include "mac_mail_compose.h"
+#include <gio/gdesktopappinfo.h>
 
-typedef struct { GtkWidget *web, *win, *empty; GArray *ids; GHashTable *allowed, *details; gboolean shown; } Reader;
+typedef struct { GtkWidget *web, *win, *empty; GArray *ids; GHashTable *allowed, *details; gboolean shown; double x, y; } Reader;
 /* ---- One row of the list ---- */
 typedef struct { GObject o; gint64 id, thread; int count, unread, child; guint sig; char *head; } MlRow; /* id<0: outbox; head: a title between rows */
 typedef struct { GObjectClass c; } MlRowClass;
@@ -35,6 +36,12 @@ static void prefs_open(const char *page);
 static void account_sheet(void);
 
 /* ---- Chosen letters ---- */
+static gint64 ONE; /* the letter whose menu was opened on the page */
+static Reader *own_window(void) { /* the letter in a window of its own that the person works with now */
+    GtkWindow *w = gtk_application_get_active_window(GTK_APPLICATION(APP));
+    return w && GTK_WIDGET(w) != S.win ? g_object_get_data(G_OBJECT(w), "reader") : NULL;
+}
+static Reader *reader_cur(void) { Reader *r = own_window(); return r ? r : &S.rd; }
 static GArray *chosen_rows(void) {
     GArray *a = g_array_new(FALSE, FALSE, sizeof(guint));
     GtkBitset *b = gtk_selection_model_get_selection(GTK_SELECTION_MODEL(S.sel));
@@ -54,7 +61,11 @@ static void conv_ids(MlRow *r, GArray *out) { /* the letters behind a row */
     if (!out->len || r->count <= 1 || r->child) g_array_append_val(out, r->id);
 }
 static GArray *chosen(void) {
-    GArray *a = chosen_rows(), *o = g_array_new(FALSE, FALSE, sizeof(gint64));
+    GArray *o = g_array_new(FALSE, FALSE, sizeof(gint64));
+    Reader *own = own_window();
+    if (ONE) { g_array_append_val(o, ONE); return o; }
+    if (own) { g_array_append_vals(o, own->ids->data, own->ids->len); return o; }
+    GArray *a = chosen_rows();
     for (guint i = 0; i < a->len; i++) {
         MlRow *r = g_list_model_get_item(G_LIST_MODEL(S.rows), g_array_index(a, guint, i));
         if (r->id > 0) { GArray *t = g_array_new(FALSE, FALSE, sizeof(gint64)); conv_ids(r, t); g_array_append_vals(o, t->data, t->len); g_array_unref(t); }
@@ -64,12 +75,14 @@ static GArray *chosen(void) {
     return o;
 }
 static gint64 chosen_one(void) { /* the letter that is answered: the newest of the chosen conversation that is not mine */
-    if (S.rd.ids->len) {
+    GArray *ids = reader_cur()->ids;
+    if (ONE) return ONE;
+    if (ids->len) {
         gint64 best = 0, when = -1;
-        for (guint i = 0; i < S.rd.ids->len; i++) {
-            gint64 id = g_array_index(S.rd.ids, gint64, i), d = db_int("SELECT date FROM msgs WHERE id=?", "i", id);
+        for (guint i = 0; i < ids->len; i++) {
+            gint64 id = g_array_index(ids, gint64, i), d = db_int("SELECT date FROM msgs WHERE id=?", "i", id);
             char *a = db_text("SELECT faddr FROM msgs WHERE id=?", "i", id);
-            if (S.rd.ids->len > 1 && a && is_me(a)) d /= 2;
+            if (ids->len > 1 && a && is_me(a)) d /= 2;
             if (d > when) { when = d; best = id; }
             g_free(a);
         }
@@ -81,6 +94,7 @@ static gint64 chosen_one(void) { /* the letter that is answered: the newest of t
     return r;
 }
 static gint64 chosen_later(void) {
+    if (own_window()) return 0;
     GArray *a = chosen_rows();
     gint64 v = 0;
     if (a->len == 1) { MlRow *r = g_list_model_get_item(G_LIST_MODEL(S.rows), g_array_index(a, guint, 0)); if (r->id < 0) v = -r->id; g_object_unref(r); }
@@ -90,10 +104,12 @@ static gint64 chosen_later(void) {
 static void remember_next(void) { GArray *a = chosen_rows(); S.next = a->len ? (int)g_array_index(a, guint, 0) : -1; g_array_unref(a); }
 
 /* ---- Menus ---- */
+static GtkWidget *menu_home(GtkWidget *w) { GtkRoot *t = gtk_widget_get_root(w); GtkWidget *b = t ? g_object_get_data(G_OBJECT(t), "home") : NULL; return b ? b : S.box; }
 static GtkWidget *menu_at(GtkWidget *w, double x, double y) { /* the parent stays although rows come and go */
     graphene_point_t p, in = GRAPHENE_POINT_INIT((float)x, (float)y);
-    if (!gtk_widget_compute_point(w, S.box, &in, &p)) p = GRAPHENE_POINT_INIT(100, 100);
-    GtkWidget *m = mac_menu(S.box);
+    GtkWidget *home = menu_home(w);
+    if (!gtk_widget_compute_point(w, home, &in, &p)) p = GRAPHENE_POINT_INIT(100, 100);
+    GtkWidget *m = mac_menu(home);
     GdkRectangle r = {(int)p.x, (int)p.y, 1, 1};
     gtk_popover_set_pointing_to(GTK_POPOVER(m), &r);
     gtk_popover_set_position(GTK_POPOVER(m), GTK_POS_BOTTOM);
@@ -118,16 +134,6 @@ static void menu_scroll(GtkWidget *m) { /* a long list of mailboxes */
 }
 
 /* ---- Sidebar ---- */
-static const char *role_name(const char *r, const char *name) {
-    if (!strcmp(r, "inbox")) return MT("Inbox", "Входящие", "Вхідні");
-    if (!strcmp(r, "drafts")) return MT("Drafts", "Черновики", "Чернетки");
-    if (!strcmp(r, "sent")) return MT("Sent", "Отправленные", "Надіслані");
-    if (!strcmp(r, "junk")) return MT("Junk", "Спам", "Спам");
-    if (!strcmp(r, "trash")) return MT("Trash", "Корзина", "Смітник");
-    if (!strcmp(r, "archive")) return MT("Archive", "Архив", "Архів");
-    if (!strcmp(r, "all")) return MT("All Mail", "Вся почта", "Уся пошта");
-    return name;
-}
 static Glyph role_glyph(const char *r) { return !strcmp(r, "inbox") ? K_TRAY : !strcmp(r, "drafts") ? K_DOC : !strcmp(r, "sent") ? K_PLANE : !strcmp(r, "junk") ? K_JUNK : !strcmp(r, "trash") ? K_TRASH : !strcmp(r, "archive") || !strcmp(r, "all") ? K_ARCHIVE : K_FOLDER; }
 static const char *const FLAG_EN[] = {"Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"}, *const FLAG_RU[] = {"Красный", "Оранжевый", "Жёлтый", "Зелёный", "Синий", "Лиловый", "Серый"}, *const FLAG_UK[] = {"Червоний", "Помаранчевий", "Жовтий", "Зелений", "Синій", "Бузковий", "Сірий"};
 static const char *flag_name(int i) { char k[16]; g_snprintf(k, sizeof k, "flag-%d", i); return opts(k, MT(FLAG_EN[i], FLAG_RU[i], FLAG_UK[i])); }
@@ -206,6 +212,7 @@ static GtkWidget *side_row(Glyph g, const char *name, gint64 count, int indent, 
     gtk_widget_set_margin_start(a, indent);
     gtk_box_append(GTK_BOX(b), a);
     gtk_widget_add_css_class(i, "ml-bi");
+    gtk_widget_set_margin_start(i, 5); gtk_widget_set_margin_end(i, 8);
     if (css) { if (*css == '#') { char *k = g_strdup_printf("f%c", css[1]); gtk_widget_add_css_class(i, k); g_free(k); } else gtk_widget_add_css_class(i, css); }
     gtk_box_append(GTK_BOX(b), i);
     gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END);
@@ -232,7 +239,7 @@ static void side_head(const char *t, const char *key, const char *err) {
     gtk_widget_add_css_class(r, "ml-hrow");
     gtk_label_set_ellipsize(GTK_LABEL(l), PANGO_ELLIPSIZE_END);
     gtk_box_append(GTK_BOX(b), l);
-    if (err) { GtkWidget *w = glyph(K_WARN, 14); gtk_widget_add_css_class(w, "ml-warn"); gtk_widget_set_tooltip_text(w, err); gtk_box_append(GTK_BOX(b), w); }
+    if (err) { GtkWidget *w = glyph(K_WARN, 14); gtk_widget_add_css_class(w, "ml-warn"); gtk_widget_set_margin_start(w, 6); gtk_widget_set_tooltip_text(w, err); gtk_box_append(GTK_BOX(b), w); }
     if (key) {
         GtkWidget *a = mac_glyph(opt(key, 0) ? G_CHEVRIGHT : G_CHEVDOWN, 11);
         gtk_widget_add_css_class(a, "ml-fold");
@@ -383,7 +390,7 @@ static void put_rows(GPtrArray *n) { /* only what differs is replaced, so nothin
     GArray *keep = chosen_rows();
     GHashTable *ids = g_hash_table_new(g_int64_hash, g_int64_equal);
     GPtrArray *held = g_ptr_array_new_with_free_func(g_object_unref);
-    for (guint i = 0; i < keep->len; i++) { MlRow *r = g_list_model_get_item(G_LIST_MODEL(S.rows), g_array_index(keep, guint, i)); g_ptr_array_add(held, r); g_hash_table_add(ids, &r->id); }
+    for (guint i = 0; i < keep->len; i++) { MlRow *r = g_list_model_get_item(G_LIST_MODEL(S.rows), g_array_index(keep, guint, i)); g_ptr_array_add(held, r); g_hash_table_insert(ids, &r->id, r); }
 #define SAME(i, j) ({ MlRow *x = g_list_model_get_item(G_LIST_MODEL(S.rows), i), *y = n->pdata[j]; gboolean e = x->id == y->id && x->sig == y->sig && x->child == y->child; g_object_unref(x); e; })
     while (a < old && a < n->len && SAME(a, a)) a++;
     while (b < old - a && b < n->len - a && SAME(old - 1 - b, n->len - 1 - b)) b++;
@@ -392,7 +399,7 @@ static void put_rows(GPtrArray *n) { /* only what differs is replaced, so nothin
     if (old - a - b || n->len - a - b) g_list_store_splice(S.rows, a, old - a - b, n->pdata + a, n->len - a - b);
     guint left = 0;
     if (old - a - b || n->len - a - b)
-        for (guint i = a; i < n->len - b; i++) { MlRow *r = n->pdata[i]; if (g_hash_table_contains(ids, &r->id)) gtk_selection_model_select_item(GTK_SELECTION_MODEL(S.sel), i, FALSE); }
+        for (guint i = a; i < n->len - b; i++) { MlRow *r = n->pdata[i], *h = g_hash_table_lookup(ids, &r->id); if (h && h->child == r->child) gtk_selection_model_select_item(GTK_SELECTION_MODEL(S.sel), i, FALSE); }
     GtkBitset *bs = gtk_selection_model_get_selection(GTK_SELECTION_MODEL(S.sel));
     left = (guint)gtk_bitset_get_size(bs);
     gtk_bitset_unref(bs);
@@ -605,7 +612,7 @@ static void cell_setup(GtkListItemFactory *f G_GNUC_UNUSED, GtkListItem *it, gpo
     c->dot = mac_vbox("ml-dot");
     gtk_widget_set_halign(c->dot, GTK_ALIGN_CENTER); gtk_widget_set_valign(c->dot, GTK_ALIGN_START);
     c->arrow = glyph(K_REPLY, 13);
-    gtk_widget_add_css_class(c->arrow, "ml-dim");
+    gtk_widget_add_css_class(c->arrow, "ml-gdim");
     gtk_box_append(GTK_BOX(edge), c->dot); gtk_box_append(GTK_BOX(edge), c->arrow);
     c->name = mac_label("", "ml-from", 0); c->count = mac_label("", "ml-count", .5); c->where = mac_label("", "ml-dim", 1); c->date = mac_label("", "ml-dim", 1);
     gtk_label_set_ellipsize(GTK_LABEL(c->name), PANGO_ELLIPSIZE_END); gtk_label_set_ellipsize(GTK_LABEL(c->where), PANGO_ELLIPSIZE_END);
@@ -616,7 +623,8 @@ static void cell_setup(GtkListItemFactory *f G_GNUC_UNUSED, GtkListItem *it, gpo
     gtk_label_set_ellipsize(GTK_LABEL(c->subj), PANGO_ELLIPSIZE_END);
     gtk_widget_set_hexpand(c->subj, TRUE);
     c->clock = glyph(K_CLOCK, 13); c->clip = glyph(K_CLIP, 13); c->flag = glyph(K_FLAGF, 13);
-    gtk_widget_add_css_class(c->clip, "ml-dim"); gtk_widget_add_css_class(c->clock, "ml-dim");
+    gtk_widget_add_css_class(c->clip, "ml-gdim"); gtk_widget_add_css_class(c->clock, "ml-gdim");
+    gtk_widget_set_margin_start(c->clip, 7); gtk_widget_set_margin_start(c->clock, 7); gtk_widget_set_margin_start(c->flag, 7);
     gtk_box_append(GTK_BOX(l2), c->subj); gtk_box_append(GTK_BOX(l2), c->clock); gtk_box_append(GTK_BOX(l2), c->clip); gtk_box_append(GTK_BOX(l2), c->flag);
     c->prev = mac_label("", "ml-prev", 0);
     gtk_label_set_wrap(GTK_LABEL(c->prev), TRUE); gtk_label_set_wrap_mode(GTK_LABEL(c->prev), PANGO_WRAP_WORD_CHAR);
@@ -756,11 +764,47 @@ static void reader_empty(Reader *r, const char *text) {
     r->shown = FALSE;
 }
 static void reader_said(gpointer m, gpointer v, gpointer u);
+static void reader_motion(GtkEventControllerMotion *c G_GNUC_UNUSED, double x, double y, gpointer u) { Reader *r = u; r->x = x; r->y = y; }
+static gboolean reader_key(GtkEventControllerKey *k G_GNUC_UNUSED, guint key, guint c G_GNUC_UNUSED, GdkModifierType st, gpointer u) { /* the text of a letter runs no scripts, so keys are caught here */
+    Reader *r = u;
+    if (st & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SHIFT_MASK)) return FALSE;
+    if (key == GDK_KEY_Delete || key == GDK_KEY_BackSpace) { ONE = 0; run_action("delete"); return TRUE; }
+    if ((key == GDK_KEY_Up || key == GDK_KEY_Down) && !r->win) { gtk_widget_grab_focus(S.list); return TRUE; }
+    return FALSE;
+}
+static char *LINK; static Reader *LINKR;
+static void link_do(GtkWidget *b G_GNUC_UNUSED, gpointer n) {
+    int i = GPOINTER_TO_INT(n);
+    if (i == 0) { if (g_str_has_prefix(LINK, "mailto:")) mail_mailto(LINK); else if (g_str_has_prefix(LINK, "http")) open_uri(LINK); }
+    else if (i == 1) gdk_clipboard_set_text(gtk_widget_get_clipboard(S.win), g_str_has_prefix(LINK, "mailto:") ? LINK + 7 : LINK);
+    else WK.edit(LINKR->web, "Copy");
+}
+static gboolean reader_menu(gpointer w, gpointer menu G_GNUC_UNUSED, gpointer hit, gpointer u) { /* not the menu of a browser */
+    Reader *r = u;
+    const char *l = WK.hit_link(hit);
+    if (l || WK.hit_selected(hit)) {
+        GtkWidget *k = menu_at(w, r->x, r->y);
+        LINKR = r;
+        if (l) {
+            g_free(LINK); LINK = g_strdup(l);
+            mac_menu_add(k, MT("Open Link", "Открыть ссылку", "Відкрити посилання"), FALSE, G_CALLBACK(link_do), GINT_TO_POINTER(0));
+            mac_menu_add(k, MT("Copy Link", "Скопировать ссылку", "Скопіювати посилання"), FALSE, G_CALLBACK(link_do), GINT_TO_POINTER(1));
+        }
+        if (WK.hit_selected(hit)) mac_menu_add(k, MT("Copy", "Скопировать", "Скопіювати"), FALSE, G_CALLBACK(link_do), GINT_TO_POINTER(2));
+        gtk_popover_popup(GTK_POPOVER(k));
+    } else web_js(w, "{const e=document.elementFromPoint(%d,%d),h=e&&e.closest('.who'),l=e&&e.closest('.l');if(h)say('who '+h.dataset.a);else if(l)say('menu '+l.dataset.id)}", (int)r->x, (int)r->y);
+    return TRUE;
+}
 static void reader_load(Reader *r) {
     if (!r->ids->len) return;
     if (!r->web) {
         r->web = web_view(G_CALLBACK(reader_said), r, TRUE);
         if (!r->web) { reader_empty(r, MT("WebKitGTK 6.0 is needed to read messages.", "Для чтения писем нужен пакет webkitgtk6.0.", "Для читання листів потрібен пакет webkitgtk6.0.")); return; }
+        g_signal_connect(r->web, "context-menu", G_CALLBACK(reader_menu), r);
+        GtkEventController *k = gtk_event_controller_key_new(), *mo = gtk_event_controller_motion_new();
+        gtk_event_controller_set_propagation_phase(k, GTK_PHASE_CAPTURE); gtk_event_controller_set_propagation_phase(mo, GTK_PHASE_CAPTURE);
+        g_signal_connect(k, "key-pressed", G_CALLBACK(reader_key), r); g_signal_connect(mo, "motion", G_CALLBACK(reader_motion), r);
+        gtk_widget_add_controller(r->web, k); gtk_widget_add_controller(r->web, mo);
         gtk_widget_set_vexpand(r->web, TRUE);
         gtk_box_append(GTK_BOX(gtk_widget_get_parent(r->empty)), r->web);
     }
@@ -812,6 +856,7 @@ static gboolean reader_now(gpointer u G_GNUC_UNUSED) {
     return G_SOURCE_REMOVE;
 }
 static void on_chosen(GtkSelectionModel *m G_GNUC_UNUSED, guint p G_GNUC_UNUSED, guint n G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
+    ONE = 0;
     if (S.quiet) return;
     if (S.t_reader) g_source_remove(S.t_reader);
     S.t_reader = g_timeout_add(45, reader_now, NULL);
@@ -892,6 +937,7 @@ static void flag_rows(GtkWidget *m, gboolean names) { /* seven coloured flags */
     if (!names) gtk_box_append(GTK_BOX(box), r); else g_object_ref_sink(r), g_object_unref(r);
 }
 static void on_flag_menu(GtkWidget *w, gpointer u G_GNUC_UNUSED) {
+    ONE = 0;
     GtkWidget *m = menu_under(w);
     flag_rows(m, TRUE);
     mac_menu_sep(m);
@@ -916,6 +962,7 @@ static void on_box_pick(GtkWidget *b, gpointer u G_GNUC_UNUSED) {
         if (a->len) { char *f = db_text("SELECT faddr FROM msgs WHERE id=?", "i", g_array_index(a, gint64, 0)), *k = g_strdup_printf("to-%s", f); opt_set(k, box); g_free(f); g_free(k); }
         do_move(a, NULL, box, MT("Move", "Перемещение", "Переміщення"));
         opt_set("last-box", box);
+        if (own_window() && !ONE) gtk_window_close(GTK_WINDOW(own_window()->win));
     }
     g_array_unref(a);
     refresh();
@@ -937,9 +984,10 @@ static void boxes_menu(GtkWidget *m, GCallback cb, gboolean all) {
     menu_scroll(m);
 }
 static void move_menu(GtkWidget *w, gboolean copy) { MOVE_COPY = copy; GtkWidget *m = menu_under(w); boxes_menu(m, G_CALLBACK(on_box_pick), FALSE); gtk_popover_popup(GTK_POPOVER(m)); }
-static void on_move(GtkWidget *w, gpointer u G_GNUC_UNUSED) { move_menu(w, FALSE); }
-static void act_move(void) { move_menu(S.grp[2], FALSE); }
-static void act_copy(void) { move_menu(S.grp[2], TRUE); }
+static void on_move(GtkWidget *w, gpointer u G_GNUC_UNUSED) { ONE = 0; move_menu(w, FALSE); }
+static GtkWidget *move_button(void) { Reader *r = own_window(); return r ? g_object_get_data(G_OBJECT(r->win), "move") : S.grp[2]; }
+static void act_move(void) { move_menu(move_button(), FALSE); }
+static void act_copy(void) { move_menu(move_button(), TRUE); }
 static void act_move_again(void) { /* where letters of this person went the last time */
     GArray *a = chosen();
     if (a->len) {
@@ -1102,13 +1150,13 @@ static void act_source(void) {
     }
     g_free(f); g_free(d);
 }
-static void act_print(void) { if (S.rd.shown) { gpointer p = WK.print_new(S.rd.web); WK.print_run(p, GTK_WINDOW(S.win)); g_object_unref(p); } }
-static void act_zoom_in(void) { opt_set("font-size", MIN(opt("font-size", 13) + 1, 30)); if (S.rd.shown) reader_load(&S.rd); }
-static void act_zoom_out(void) { opt_set("font-size", MAX(opt("font-size", 13) - 1, 9)); if (S.rd.shown) reader_load(&S.rd); }
-static void act_details(void) { for (guint i = 0; i < S.rd.ids->len; i++) { gpointer k = GINT_TO_POINTER((int)g_array_index(S.rd.ids, gint64, i)); if (!g_hash_table_remove(S.rd.details, k)) g_hash_table_add(S.rd.details, k); } if (S.rd.shown) reader_load(&S.rd); }
-static void act_remote(void) { for (guint i = 0; i < S.rd.ids->len; i++) g_hash_table_add(S.rd.allowed, GINT_TO_POINTER((int)g_array_index(S.rd.ids, gint64, i))); if (S.rd.shown) reader_load(&S.rd); }
-static void act_next(void) { if (S.rd.shown) web_js(S.rd.web, "step(1)"); }
-static void act_prev(void) { if (S.rd.shown) web_js(S.rd.web, "step(-1)"); }
+static void act_print(void) { Reader *r = reader_cur(); if (r->shown) { gpointer p = WK.print_new(r->web); WK.print_run(p, GTK_WINDOW(r->win ? r->win : S.win)); g_object_unref(p); } }
+static void act_zoom_in(void) { Reader *r = reader_cur(); opt_set("font-size", MIN(opt("font-size", 13) + 1, 30)); if (r->shown) reader_load(r); }
+static void act_zoom_out(void) { Reader *r = reader_cur(); opt_set("font-size", MAX(opt("font-size", 13) - 1, 9)); if (r->shown) reader_load(r); }
+static void act_details(void) { Reader *r = reader_cur(); for (guint i = 0; i < r->ids->len; i++) { gpointer k = GINT_TO_POINTER((int)g_array_index(r->ids, gint64, i)); if (!g_hash_table_remove(r->details, k)) g_hash_table_add(r->details, k); } if (r->shown) reader_load(r); }
+static void act_remote(void) { Reader *r = reader_cur(); for (guint i = 0; i < r->ids->len; i++) g_hash_table_add(r->allowed, GINT_TO_POINTER((int)g_array_index(r->ids, gint64, i))); if (r->shown) reader_load(r); }
+static void act_next(void) { Reader *r = reader_cur(); if (r->shown) web_js(r->web, "step(1)"); }
+static void act_prev(void) { Reader *r = reader_cur(); if (r->shown) web_js(r->web, "step(-1)"); }
 
 /* unsubscribing: the page of the list or a letter to it. The letter is shown first, it goes only when it is sent by hand */
 static char *UNSUB;
@@ -1141,6 +1189,8 @@ static void who_do(GtkWidget *w G_GNUC_UNUSED, gpointer k) {
     else if (a == 4) { S.own_search = TRUE; gtk_editable_set_text(GTK_EDITABLE(S.search), WHO); }
     g_free(n);
 }
+static GtkWidget *ANCHOR; static double AX, AY;
+static void letter_menu(GtkWidget *m, gint64 id, gint64 thread, gboolean unread, gboolean open);
 static void reader_said(gpointer m G_GNUC_UNUSED, gpointer v, gpointer u) {
     Reader *r = u;
     char *t = WK.text_of(v), *sp = strchr(t, ' ');
@@ -1154,12 +1204,7 @@ static void reader_said(gpointer m G_GNUC_UNUSED, gpointer v, gpointer u) {
     else if (!strcmp(t, "who") && mm_addr_ok(arg)) {
         g_free(WHO);
         WHO = g_strdup(arg);
-        GdkDevice *d = gdk_seat_get_pointer(gdk_display_get_default_seat(gdk_display_get_default()));
-        double x = 40, y = 100;
-        if (!r->win) gdk_surface_get_device_position(gtk_native_get_surface(GTK_NATIVE(S.win)), d, &x, &y, NULL);
-        double nx = 0, ny = 0;
-        gtk_native_get_surface_transform(GTK_NATIVE(S.win), &nx, &ny);
-        GtkWidget *k = menu_at(S.win, x - nx, y - ny);
+        GtkWidget *k = menu_at(r->web, r->x, r->y);
         menu_head(k, WHO);
         mac_menu_sep(k);
         mac_menu_add(k, MT("Copy Address", "Скопировать адрес", "Скопіювати адресу"), FALSE, G_CALLBACK(who_do), GINT_TO_POINTER(0));
@@ -1168,8 +1213,15 @@ static void reader_said(gpointer m G_GNUC_UNUSED, gpointer v, gpointer u) {
         mac_menu_add(k, MT("New Email", "Новое письмо", "Новий лист"), FALSE, G_CALLBACK(who_do), GINT_TO_POINTER(3));
         mac_menu_add(k, MT("Search for Messages", "Найти письма", "Знайти листи"), FALSE, G_CALLBACK(who_do), GINT_TO_POINTER(4));
         gtk_popover_popup(GTK_POPOVER(k));
+    } else if (!strcmp(t, "menu") && ours) {
+        ANCHOR = menu_home(r->web); AX = r->x; AY = r->y;
+        graphene_point_t p, in = GRAPHENE_POINT_INIT((float)r->x, (float)r->y);
+        if (gtk_widget_compute_point(r->web, ANCHOR, &in, &p)) { AX = p.x; AY = p.y; }
+        GtkWidget *k = menu_at(r->web, r->x, r->y);
+        letter_menu(k, id, db_int("SELECT thread FROM msgs WHERE id=?", "i", id), db_int("SELECT NOT flags & 1 FROM msgs WHERE id=?", "i", id), FALSE);
+        ONE = id;
     } else if (!strcmp(t, "key")) {
-        if (!strcmp(arg, "Delete") || !strcmp(arg, "Backspace")) { if (!r->win) act_delete(); }
+        if (!strcmp(arg, "Delete") || !strcmp(arg, "Backspace")) { ONE = 0; run_action("delete"); }
         else if ((!strcmp(arg, "ArrowUp") || !strcmp(arg, "ArrowDown")) && !r->win) gtk_widget_grab_focus(S.list);
     } else if (ours) {
         gpointer k = GINT_TO_POINTER((int)id);
@@ -1189,6 +1241,19 @@ static void reader_said(gpointer m G_GNUC_UNUSED, gpointer v, gpointer u) {
 }
 /* A letter in a window of its own */
 static void reader_gone(GtkWidget *w G_GNUC_UNUSED, gpointer u) { Reader *r = u; g_array_unref(r->ids); g_hash_table_unref(r->allowed); g_hash_table_unref(r->details); g_free(r); }
+static GtkWidget *circle(GtkWidget *b) { GtkWidget *c = mac_capsule(b, NULL); gtk_widget_add_css_class(c, "ml-circle"); return c; }
+static void on_click_action(GtkWidget *w G_GNUC_UNUSED, gpointer n) { ONE = 0; run_action(n); }
+#define TOOL(g, tip, name) tool(g, tip, G_CALLBACK(on_click_action), (gpointer)name)
+static GtkWidget *vline(void) { return gtk_separator_new(GTK_ORIENTATION_VERTICAL); }
+static void letter_tools(GtkWidget *box, GtkWidget *grp[4], GtkWidget **junk, GtkWidget **flag) { /* the same buttons in both windows */
+    grp[0] = mac_capsule(TOOL(K_REPLY, MT("Reply", "Ответить", "Відповісти"), "reply"), vline(), TOOL(K_REPLYALL, MT("Reply All", "Ответить всем", "Відповісти всім"), "reply-all"), vline(), TOOL(K_FORWARD, MT("Forward", "Переслать", "Переслати"), "forward"), NULL);
+    *junk = TOOL(K_JUNK, MT("Junk", "В спам", "У спам"), "junk");
+    grp[1] = mac_capsule(TOOL(K_ARCHIVE, MT("Archive", "В архив", "До архіву"), "archive"), vline(), TOOL(K_TRASH, MT("Delete", "Удалить", "Видалити"), "delete"), vline(), *junk, NULL);
+    grp[2] = cap(tool_menu(K_FOLDER, MT("Move", "Переместить", "Перемістити"), G_CALLBACK(on_move), NULL), NULL, NULL, NULL);
+    *flag = TOOL(K_FLAG, MT("Flag", "Флажок", "Прапорець"), "flag");
+    grp[3] = mac_capsule(*flag, vline(), tool(K_DOWN, MT("Choose Flag", "Выбрать флажок", "Вибрати прапорець"), G_CALLBACK(on_flag_menu), NULL), NULL);
+    for (int i = 0; i < 4; i++) { gtk_widget_add_css_class(grp[i], "ml-cap"); gtk_box_append(GTK_BOX(box), grp[i]); }
+}
 static void window_for(MlRow *row) {
     Reader *r = g_new0(Reader, 1);
     r->ids = g_array_new(FALSE, FALSE, sizeof(gint64));
@@ -1196,11 +1261,16 @@ static void window_for(MlRow *row) {
     reader_ids(r, row);
     char *t = db_text("SELECT subject FROM msgs WHERE id=?", "i", row->id);
     r->win = mac_window(APP, t && *t ? t : MT("No Subject", "Без темы", "Без теми"), 760, 620, "ml-win");
-    GtkWidget *ov = gtk_overlay_new(), *b = mac_vbox("ml-comp"), *top = mac_hbox("ml-ctop"), *h;
+    GtkWidget *ov = gtk_overlay_new(), *b = mac_vbox("ml-comp"), *top = mac_hbox("ml-top"), *h, *tr = mac_traffic(), *tools = mac_hbox("ml-tools"), *grp[4], *jb, *fb;
+    g_object_set_data(G_OBJECT(r->win), "reader", r); g_object_set_data(G_OBJECT(r->win), "home", b);
     r->empty = mac_label("", "ml-none", .5);
     gtk_box_append(GTK_BOX(b), r->empty);
     gtk_overlay_set_child(GTK_OVERLAY(ov), b);
-    gtk_box_append(GTK_BOX(top), mac_traffic());
+    gtk_widget_set_margin_start(tr, 8);
+    gtk_box_append(GTK_BOX(top), tr); gtk_box_append(GTK_BOX(top), mac_spacer());
+    letter_tools(tools, grp, &jb, &fb);
+    g_object_set_data(G_OBJECT(r->win), "move", grp[2]);
+    gtk_box_append(GTK_BOX(top), tools); gtk_box_append(GTK_BOX(top), mac_spacer());
     h = mac_drag(top);
     gtk_widget_set_valign(h, GTK_ALIGN_START);
     gtk_overlay_add_overlay(GTK_OVERLAY(ov), h);
@@ -1223,7 +1293,6 @@ static void on_activate_row(GtkListView *l G_GNUC_UNUSED, guint pos, gpointer u 
 static void act_open(void) { GArray *a = chosen_rows(); if (a->len) open_row(g_array_index(a, guint, 0)); g_array_unref(a); }
 
 /* ---- Menus of a row and of a mailbox ---- */
-static GtkWidget *ANCHOR; static double AX, AY;
 static gboolean sub_remind(gpointer u G_GNUC_UNUSED) {
     GtkWidget *m = menu_at(ANCHOR, AX, AY);
     gint64 id = chosen_one();
@@ -1244,37 +1313,23 @@ static gboolean sub_cat(gpointer u G_GNUC_UNUSED) {
     gtk_popover_popup(GTK_POPOVER(m));
     return G_SOURCE_REMOVE;
 }
-static void open_sub(GtkWidget *w G_GNUC_UNUSED, gpointer f) { if (f == (gpointer)sub_cat || f == (gpointer)sub_remind) g_timeout_add(120, (GSourceFunc)f, NULL); else g_timeout_add(120, sub_move, GINT_TO_POINTER(f == (gpointer)1)); }
-static void row_menu(GtkGestureClick *g, int n G_GNUC_UNUSED, double x, double y, gpointer u) {
-    Cell *c = u;
-    MlRow *r = gtk_list_item_get_item(c->item);
-    guint pos = gtk_list_item_get_position(c->item);
-    if (!r || r->head) return;
-    gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);
-    if (!gtk_selection_model_is_selected(GTK_SELECTION_MODEL(S.sel), pos)) gtk_selection_model_select_item(GTK_SELECTION_MODEL(S.sel), pos, TRUE);
-    GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g)), *m = menu_at(w, x, y);
-    graphene_point_t p, in = GRAPHENE_POINT_INIT((float)x, (float)y);
-    ANCHOR = S.box; AX = x; AY = y;
-    if (gtk_widget_compute_point(w, S.box, &in, &p)) { AX = p.x; AY = p.y; }
-    if (r->id < 0) {
-        menu_act(m, MT("Edit", "Править", "Редагувати"), FALSE, "open-message");
-        menu_act(m, MT("Send Now", "Отправить сейчас", "Надіслати зараз"), FALSE, "send-queued");
-        mac_menu_sep(m);
-        menu_act(m, MT("Delete", "Удалить", "Видалити"), FALSE, "delete");
-        gtk_popover_popup(GTK_POPOVER(m));
-        return;
-    }
-    int f = (int)db_int("SELECT flags FROM msgs WHERE id=?", "i", r->id);
-    char *a = db_text("SELECT faddr FROM msgs WHERE id=?", "i", r->id);
-    gboolean junk = f & MF_JUNK || in_role(r->id, "junk");
-    menu_act(m, MT("Open Message", "Открыть", "Відкрити"), FALSE, "open-message");
-    mac_menu_sep(m);
+static void sub_gone(GtkWidget *m, gpointer f) { /* one menu after the other: Wayland gives the grab to the topmost only */
+    g_signal_handlers_disconnect_by_func(m, sub_gone, f);
+    if (f == (gpointer)sub_cat || f == (gpointer)sub_remind) g_timeout_add(30, (GSourceFunc)f, NULL);
+    else g_timeout_add(30, sub_move, GINT_TO_POINTER(f == (gpointer)1));
+}
+static void open_sub(GtkWidget *w, gpointer f) { GtkWidget *m = gtk_widget_get_ancestor(w, GTK_TYPE_POPOVER); if (m) g_signal_connect_after(m, "unmap", G_CALLBACK(sub_gone), f); }
+static void letter_menu(GtkWidget *m, gint64 id, gint64 thread, gboolean unread, gboolean open) {
+    int f = (int)db_int("SELECT flags FROM msgs WHERE id=?", "i", id);
+    char *a = db_text("SELECT faddr FROM msgs WHERE id=?", "i", id);
+    gboolean junk = f & MF_JUNK || in_role(id, "junk");
+    if (open) { menu_act(m, MT("Open Message", "Открыть", "Відкрити"), FALSE, "open-message"); mac_menu_sep(m); }
     menu_act(m, MT("Reply", "Ответить", "Відповісти"), FALSE, "reply"); menu_act(m, MT("Reply All", "Ответить всем", "Відповісти всім"), FALSE, "reply-all"); menu_act(m, MT("Forward", "Переслать", "Переслати"), FALSE, "forward");
     menu_act(m, MT("Forward as Attachment", "Переслать как вложение", "Переслати як вкладення"), FALSE, "forward-as-attachment"); menu_act(m, MT("Redirect", "Перенаправить", "Переспрямувати"), FALSE, "redirect");
     mac_menu_sep(m);
-    menu_act(m, f & MF_SEEN && !r->unread ? MT("Mark as Unread", "Отметить как непрочитанное", "Позначити як непрочитане") : MT("Mark as Read", "Отметить как прочитанное", "Позначити як прочитане"), FALSE, "toggle-read");
+    menu_act(m, f & MF_SEEN && !unread ? MT("Mark as Unread", "Отметить как непрочитанное", "Позначити як непрочитане") : MT("Mark as Read", "Отметить как прочитанное", "Позначити як прочитане"), FALSE, "toggle-read");
     menu_act(m, junk ? MT("Mark as Not Junk", "Это не спам", "Це не спам") : MT("Move to Junk", "В спам", "У спам"), FALSE, "junk");
-    menu_act(m, db_int("SELECT 1 FROM muted WHERE thread=?", "i", r->thread) ? MT("Unmute", "Включить уведомления", "Увімкнути сповіщення") : MT("Mute", "Без уведомлений", "Без сповіщень"), FALSE, "mute");
+    menu_act(m, db_int("SELECT 1 FROM muted WHERE thread=?", "i", thread) ? MT("Unmute", "Включить уведомления", "Увімкнути сповіщення") : MT("Mute", "Без уведомлений", "Без сповіщень"), FALSE, "mute");
     menu_act(m, db_int("SELECT 1 FROM vips WHERE addr=?", "s", a) ? MT("Remove from VIPs", "Убрать из VIP", "Прибрати з VIP") : MT("Add to VIPs", "Добавить в VIP", "Додати до VIP"), FALSE, "vip");
     menu_act(m, db_int("SELECT 1 FROM blocked WHERE addr=?", "s", a) ? MT("Unblock Contact", "Разблокировать", "Розблокувати") : MT("Block Contact", "Заблокировать", "Заблокувати"), FALSE, "block-sender");
     flag_rows(m, FALSE);
@@ -1292,6 +1347,28 @@ static void row_menu(GtkGestureClick *g, int n G_GNUC_UNUSED, double x, double y
     menu_act(m, MT("Raw Source", "Исходный текст", "Вихідний текст"), FALSE, "raw-source");
     g_free(a);
     gtk_popover_popup(GTK_POPOVER(m));
+}
+static void row_menu(GtkGestureClick *g, int n G_GNUC_UNUSED, double x, double y, gpointer u) {
+    Cell *c = u;
+    MlRow *r = gtk_list_item_get_item(c->item);
+    guint pos = gtk_list_item_get_position(c->item);
+    if (!r || r->head) return;
+    ONE = 0;
+    gtk_gesture_set_state(GTK_GESTURE(g), GTK_EVENT_SEQUENCE_CLAIMED);
+    if (!gtk_selection_model_is_selected(GTK_SELECTION_MODEL(S.sel), pos)) gtk_selection_model_select_item(GTK_SELECTION_MODEL(S.sel), pos, TRUE);
+    GtkWidget *w = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(g)), *m = menu_at(w, x, y);
+    graphene_point_t p, in = GRAPHENE_POINT_INIT((float)x, (float)y);
+    ANCHOR = S.box; AX = x; AY = y;
+    if (gtk_widget_compute_point(w, S.box, &in, &p)) { AX = p.x; AY = p.y; }
+    if (r->id < 0) {
+        menu_act(m, MT("Edit", "Править", "Редагувати"), FALSE, "open-message");
+        menu_act(m, MT("Send Now", "Отправить сейчас", "Надіслати зараз"), FALSE, "send-queued");
+        mac_menu_sep(m);
+        menu_act(m, MT("Delete", "Удалить", "Видалити"), FALSE, "delete");
+        gtk_popover_popup(GTK_POPOVER(m));
+        return;
+    }
+    letter_menu(m, r->id, r->thread, r->unread, TRUE);
 }
 static void act_send_queued(void) { gint64 l = chosen_later(); if (l && db_int("SELECT state FROM outbox WHERE id=?", "i", l) != 1) { db_run("UPDATE outbox SET state=0, due=0, later=0 WHERE id=?", "i", l); plan(); refresh(); } }
 
@@ -1428,7 +1505,7 @@ typedef struct { GtkWidget *conds, *acts, *name, *all, *trash, *sent, *stop, *ok
 static void val_fill(GtkWidget *row, int kind, const char *v) { /* the field for the value of this kind */
     GtkWidget *old = g_object_get_data(G_OBJECT(row), "val"), *w = NULL;
     if (old) gtk_box_remove(GTK_BOX(row), old);
-    if (kind == 1 || kind == 2 || kind == 3) { w = gtk_entry_new(); gtk_editable_set_text(GTK_EDITABLE(w), v); gtk_editable_set_width_chars(GTK_EDITABLE(w), kind == 3 ? 5 : 16); if (kind != 3) gtk_widget_set_hexpand(w, TRUE); }
+    if (kind == 1 || kind == 2 || kind == 3) { w = gtk_entry_new(); gtk_editable_set_text(GTK_EDITABLE(w), v); gtk_editable_set_width_chars(GTK_EDITABLE(w), kind == 3 ? 5 : 16); gtk_widget_set_valign(w, GTK_ALIGN_CENTER); if (kind != 3) gtk_widget_set_hexpand(w, TRUE); }
     else if (kind >= 4) {
         GtkStringList *l = gtk_string_list_new(NULL);
         GPtrArray *vals = g_ptr_array_new_with_free_func(g_free);
@@ -1459,6 +1536,7 @@ static GtkWidget *act_line(const char *a, const char *v);
 static void line_plus(GtkWidget *b, gpointer row) { (void)b; gtk_box_insert_child_after(GTK_BOX(gtk_widget_get_parent(row)), g_object_get_data(row, "op") ? cond_line("from", 0, "") : act_line("move", ""), row); }
 static void line_ends(GtkWidget *r) {
     GtkWidget *m = mac_button("−", "ml-pm", G_CALLBACK(line_minus), r), *p = mac_button("+", "ml-pm", G_CALLBACK(line_plus), r);
+    gtk_widget_set_valign(m, GTK_ALIGN_CENTER); gtk_widget_set_valign(p, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(r), m); gtk_box_append(GTK_BOX(r), p);
 }
 static GtkWidget *cond_line(const char *f, int op, const char *v) {
@@ -1598,6 +1676,7 @@ static void search_end(void) {
 static gboolean search_server(gpointer u G_GNUC_UNUSED) { S.t_search = 0; if (S.query && g_utf8_strlen(S.query, -1) > 2) for (guint i = 0; ACC && i < ACC->len; i++) if (((Account *)ACC->pdata[i])->thread) job_push(ACC->pdata[i], J_SEARCH, 0, S.query, TRUE); return G_SOURCE_REMOVE; }
 static void sug_add(Glyph g, const char *a, const char *b, char *sql, const char *text) { /* sql: a condition; text: what becomes of the field */
     GtkWidget *r = gtk_list_box_row_new(), *h = mac_hbox("ml-sug");
+    gtk_box_set_spacing(GTK_BOX(h), 6);
     gtk_box_append(GTK_BOX(h), glyph(g, 14));
     if (*a) gtk_box_append(GTK_BOX(h), mac_label(a, "d", 0));
     GtkWidget *l = mac_label(b, "b", 0);
@@ -1861,15 +1940,20 @@ static void act_activity(void) {
     trouble(MT("Activity", "Активность", "Активність"), s->str);
     g_string_free(s, TRUE);
 }
+static void act_close_window(void) { GtkWindow *w = gtk_application_get_active_window(GTK_APPLICATION(APP)); if (w) gtk_window_close(w); }
 static const struct { const char *name, *accel; void (*f)(void); } ACTS[] = {
     {"new-message", "<Control>n", act_new}, {"get-mail", "<Control><Shift>n", act_check}, {"reply", "<Control>r", act_reply}, {"reply-all", "<Control><Shift>r", act_reply_all}, {"forward", "<Control><Shift>f", act_forward}, {"redirect", "<Control><Shift>e", act_redirect}, {"forward-as-attachment", NULL, act_forward_file},
     {"open-message", "<Control>o", act_open}, {"toggle-read", "<Control><Shift>u", act_read}, {"junk", "<Control><Shift>j", act_junk}, {"flag", "<Control><Shift>l", act_flag}, {"clear-flag", NULL, act_clear_flag}, {"archive", "<Control><Alt>a", act_archive}, {"delete", NULL, act_delete}, {"undo", "<Control>z", act_undo}, {"undo-send", "<Control><Alt>z", act_undo_send}, {"mute", NULL, act_mute}, {"vip", NULL, act_vip}, {"block-sender", NULL, act_block},
     {"move-to", NULL, act_move}, {"copy-to", NULL, act_copy}, {"move-again", "<Control><Alt>m", act_move_again}, {"apply-rules", "<Control><Alt>l", act_rules}, {"remind-me", NULL, act_remind}, {"remind-hour", NULL, act_remind_hour}, {"remind-tonight", NULL, act_remind_tonight}, {"remind-tomorrow", NULL, act_remind_tomorrow}, {"remind-later", NULL, act_remind_later}, {"remind-clear", NULL, act_remind_clear},
     {"send-queued", NULL, act_send_queued}, {"save-message", "<Control><Shift>s", act_save}, {"save-attachments", NULL, act_save_files}, {"raw-source", "<Control><Alt>u", act_source}, {"print", "<Control>p", act_print}, {"zoom-in", "<Control>plus", act_zoom_in}, {"zoom-out", "<Control>minus", act_zoom_out}, {"message-details", "<Control><Shift>h", act_details}, {"load-remote-content", NULL, act_remote}, {"next-in-conversation", "<Alt>Down", act_next}, {"previous-in-conversation", "<Alt>Up", act_prev},
     {"find", "<Control>f", act_find}, {"search-mailboxes", "<Control><Alt>f", act_search}, {"filter", "<Control>l", act_filter}, {"toggle-sidebar", "<Control><Alt>s", act_sidebar}, {"expand-conversations", NULL, act_conv_open}, {"collapse-conversations", NULL, act_conv_close}, {"new-mailbox", NULL, act_box_new}, {"new-smart-mailbox", NULL, act_smart}, {"erase-junk", "<Control><Alt>j", act_erase_junk}, {"erase-deleted", "<Control><Shift>BackSpace", act_erase_trash},
-    {"message-viewer", "<Control>0", act_viewer}, {"activity", "<Control><Alt>0", act_activity}, {"add-account", NULL, act_add_account}, {"preferences", "<Control>comma", act_prefs}, {"quit", "<Control>q", act_quit}};
-static void run_action(const char *name) { for (gsize i = 0; i < G_N_ELEMENTS(ACTS); i++) if (!strcmp(ACTS[i].name, name)) ACTS[i].f(); }
-static void on_action(GSimpleAction *a, GVariant *v G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) { run_action(g_action_get_name(G_ACTION(a))); }
+    {"message-viewer", "<Control>0", act_viewer}, {"activity", "<Control><Alt>0", act_activity}, {"add-account", NULL, act_add_account}, {"preferences", "<Control>comma", act_prefs}, {"close-window", "<Control>w", act_close_window}, {"quit", "<Control>q", act_quit}};
+static void run_action(const char *name) {
+    Reader *r = own_window();
+    for (gsize i = 0; i < G_N_ELEMENTS(ACTS); i++) if (!strcmp(ACTS[i].name, name)) ACTS[i].f();
+    if (r && !ONE && (!strcmp(name, "delete") || !strcmp(name, "archive") || !strcmp(name, "junk"))) gtk_window_close(GTK_WINDOW(r->win));
+}
+static void on_action(GSimpleAction *a, GVariant *v G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) { ONE = 0; run_action(g_action_get_name(G_ACTION(a))); }
 static void show_window(void);
 static void on_action_id(GSimpleAction *a, GVariant *v, gpointer u G_GNUC_UNUSED) { /* pressed in a notification */
     gint64 id = g_variant_get_int64(v);
@@ -1923,11 +2007,12 @@ static const char *CSS =
     ".ml-win .ml-side row { min-height: 31px; padding: 0 10px 0 8px; margin: 0; border-radius: 8px; background: none; color: @window_fg_color; outline: none; box-shadow: none; }\n"
     ".ml-win .ml-side row.ml-hrow { min-height: 24px; margin-top: 10px; padding: 0 8px; } .ml-win .ml-side row.ml-hrow:first-child { margin-top: 2px; }\n"
     ".ml-win .ml-side row:selected { background-color: alpha(@window_fg_color, .08); } .ml-win .ml-side row:selected .ml-bn { font-weight: 600; } .ml-win .ml-side row:drop(active) { background-color: alpha(@accent_bg_color, .3); }\n"
-    ".ml-win .ml-sec { font-size: 11px; font-weight: 700; color: alpha(@window_fg_color, .5); } .ml-win .ml-fold { color: alpha(@window_fg_color, .45); opacity: 0; } .ml-win row.ml-hrow:hover .ml-fold { opacity: 1; } .ml-win .ml-warn { color: #ff9f0a; margin-left: 6px; }\n"
-    ".ml-win .ml-arrow { color: alpha(@window_fg_color, .45); } .ml-win .ml-bi { color: @accent_bg_color; margin: 0 8px 0 5px; } .ml-win .ml-bi.star { color: #f5b800; } .ml-win .ml-bi.gray { color: alpha(@window_fg_color, .55); }\n"
+    ".ml-win .ml-sec { font-size: 11px; font-weight: 700; color: alpha(@window_fg_color, .5); } .ml-win .ml-fold { color: alpha(@window_fg_color, .45); opacity: 0; } .ml-win row.ml-hrow:hover .ml-fold { opacity: 1; } .ml-win .ml-warn { color: #ff9f0a; }\n"
+    ".ml-win .ml-arrow { color: alpha(@window_fg_color, .45); } .ml-win .ml-bi { color: @accent_bg_color; } .ml-win .ml-bi.star { color: #f5b800; } .ml-win .ml-bi.gray { color: alpha(@window_fg_color, .55); }\n"
     ".ml-win .ml-bn { font-weight: 500; } .ml-win .ml-bc { font-size: 12px; color: alpha(@window_fg_color, .5); margin-left: 6px; }\n"
     ".ml-win .f0, .ml-flags .f0, .ma-item .f0 { color: #ff3b30; } .ml-win .f1, .ml-flags .f1, .ma-item .f1 { color: #ff9500; } .ml-win .f2, .ml-flags .f2, .ma-item .f2 { color: #ffcc00; } .ml-win .f3, .ml-flags .f3, .ma-item .f3 { color: #34c759; } .ml-win .f4, .ml-flags .f4, .ma-item .f4 { color: #0a84ff; } .ml-win .f5, .ml-flags .f5, .ma-item .f5 { color: #af52de; } .ml-win .f6, .ml-flags .f6, .ma-item .f6 { color: #8e8e93; }\n"
     ".ml-flags { padding: 3px 14px; } .ml-flags button { min-width: 22px; min-height: 24px; padding: 0 2px; border: none; background: none; box-shadow: none; border-radius: 6px; } .ml-flags button:hover { background-color: alpha(currentColor, .12); }\n"
+    ".ml-win .ml-side undershoot, .ml-win .ml-side overshoot { background: none; box-shadow: none; }\n"
     ".ml-win .ml-stat { font-size: 11px; color: alpha(@window_fg_color, .5); padding: 6px 14px 10px; } .ml-win button.ml-undo { margin: 4px 12px; min-height: 28px; border: none; border-radius: 99px; font-size: 13px; font-weight: 600; background: @accent_bg_color; color: @accent_fg_color; box-shadow: none; }\n"
     ".ml-win .ml-mid { background-color: white; }\n"
     ".ml-win .ml-ltop { padding: 8px 9px 0 20px; min-height: 36px; }\n"
@@ -1941,19 +2026,19 @@ static const char *CSS =
     ".ml-win .ml-body { padding: 8px 10px 8px 0; border-bottom: 1px solid alpha(@window_fg_color, .11); } .ml-win row:selected .ml-body { border-color: transparent; }\n"
     ".ml-win .ml-row.ml-child .ml-edge { min-width: 42px; }\n"
     ".ml-win .ml-row .ml-from { font-size: 13px; font-weight: 700; } .ml-win .ml-row .ml-subj { font-size: 12px; margin: 1px 0 1px; } .ml-win .ml-row .ml-prev { font-size: 12px; line-height: 14px; color: alpha(currentColor, .55); } .ml-win .ml-row .ml-dim { font-size: 11.5px; color: alpha(currentColor, .55); margin-left: 8px; }\n"
-    ".ml-win .ml-row .ml-edge .ml-dim { margin: 0; }\n"
-    ".ml-win:not(:backdrop) row:selected .ml-prev, .ml-win:not(:backdrop) row:selected .ml-dim { color: alpha(@accent_fg_color, .85); } .ml-win .ml-row .f0, .ml-win .ml-row .f1, .ml-win .ml-row .f2, .ml-win .ml-row .f3, .ml-win .ml-row .f4, .ml-win .ml-row .f5, .ml-win .ml-row .f6 { margin-left: 7px; } .ml-win:not(:backdrop) row:selected .ml-row [class] { }\n"
+    ".ml-win .ml-row .ml-gdim { color: alpha(currentColor, .55); }\n"
+    ".ml-win:not(:backdrop) row:selected .ml-prev, .ml-win:not(:backdrop) row:selected .ml-dim, .ml-win:not(:backdrop) row:selected .ml-gdim { color: alpha(@accent_fg_color, .85); }\n"
     ".ml-win .ml-count { font-size: 11px; font-weight: 600; padding: 0 6px; margin-left: 7px; border-radius: 99px; background-color: alpha(currentColor, .13); }\n"
     ".ml-win .ml-row.ml-junk .ml-from, .ml-win .ml-row.ml-junk .ml-subj { color: #a2845e; }\n"
     ".ml-win .ml-row.t0 { background-color: alpha(#ff3b30, .16); border-radius: 9px; } .ml-win .ml-row.t1 { background-color: alpha(#ff9500, .16); border-radius: 9px; } .ml-win .ml-row.t2 { background-color: alpha(#ffcc00, .2); border-radius: 9px; } .ml-win .ml-row.t3 { background-color: alpha(#34c759, .16); border-radius: 9px; } .ml-win .ml-row.t4 { background-color: alpha(#0a84ff, .16); border-radius: 9px; } .ml-win .ml-row.t5 { background-color: alpha(#af52de, .16); border-radius: 9px; } .ml-win .ml-row.t6 { background-color: alpha(#8e8e93, .2); border-radius: 9px; }\n"
     ".ml-win .ml-lhead { font-size: 11px; font-weight: 700; color: alpha(@window_fg_color, .5); padding: 12px 27px 6px; }\n"
     ".ml-win button.ml-swipe { padding: 0 4px; border: none; background: none; box-shadow: none; min-width: 58px; } .ml-win .ml-pill { min-width: 54px; min-height: 30px; border-radius: 99px; color: white; } .ml-win .ml-pill.blue { background-color: #0a84ff; } .ml-win .ml-pill.violet { background-color: #5e5ce6; } .ml-win .ml-pill.orange { background-color: #ff9500; } .ml-win .ml-pill.red { background-color: #ff3b30; } .ml-win .ml-pt { font-size: 10px; margin-top: 3px; color: alpha(@window_fg_color, .6); }\n"
-    ".ml-win .ml-read { background-color: white; } .ml-win paned > separator { min-width: 1px; background-color: alpha(@window_fg_color, .12); background-image: none; }\n"
+    ".ml-win .ml-read { background-color: white; } .ml-win paned > separator { min-width: 1px; background-color: mix(@window_bg_color, @window_fg_color, .12); background-image: none; }\n"
     ".ml-win .ml-top { padding: 8px 8px 14px; background-image: linear-gradient(to bottom, white 58%, alpha(white, 0)); } .ml-win .ml-tools > .ma-capsule, .ml-win .ml-top > .ma-capsule { margin-right: 8px; }\n"
     ".ml-win.ml-dark .ml-mid, .ml-win.ml-dark .ml-read, .ml-win .ml-comp, .ml-win.ml-dark .ml-comp { background-color: @window_bg_color; } .ml-win:not(.ml-dark) .ml-comp { background-color: white; } .ml-win.ml-dark .ml-top { background-image: linear-gradient(to bottom, @window_bg_color 58%, alpha(@window_bg_color, 0)); }\n"
     ".ml-win .ml-none { font-size: 20px; font-weight: 600; color: alpha(@window_fg_color, .35); }\n"
     ".ml-win .ml-sbox { min-height: 36px; padding: 0 11px; } .ml-win .ml-sbox text { font-size: 13px; margin-left: 7px; } .ml-win button.ml-token, .ml-win button.ml-chip { min-height: 19px; padding: 0 5px; margin: 0 0 0 6px; border: none; border-radius: 5px; background: alpha(@accent_bg_color, .28); color: @window_fg_color; box-shadow: none; font-size: 12px; font-weight: 400; }\n"
-    "popover.ml-sugs > contents { padding: 5px; border-radius: 12px; min-width: 250px; } popover.ml-sugs list { background: none; } popover.ml-sugs row { min-height: 24px; padding: 0 8px; border-radius: 6px; } popover.ml-sugs row:hover { background-color: alpha(currentColor, .08); } popover.ml-sugs row:selected { background-color: @accent_bg_color; color: @accent_fg_color; } .ml-sug > * { margin-right: 6px; } .ml-sug .d { opacity: .6; font-size: 12px; } .ml-sug .b { font-size: 13px; }\n"
+    "popover.ml-sugs > contents { padding: 5px; border-radius: 12px; min-width: 250px; } popover.ml-sugs list { background: none; } popover.ml-sugs row { min-height: 24px; padding: 0 8px; border-radius: 6px; } popover.ml-sugs row:hover { background-color: alpha(currentColor, .08); } popover.ml-sugs row:selected { background-color: @accent_bg_color; color: @accent_fg_color; } .ml-sug .d { opacity: .6; font-size: 12px; } .ml-sug .b { font-size: 13px; }\n"
     ".ml-mhead { font-size: 11px; font-weight: 700; opacity: .55; padding: 4px 14px 3px; }\n"
     ".ml-win .ml-find { margin: 58px 14px 0; padding: 4px 6px 4px 12px; min-height: 30px; }\n"
     /* a new letter */
@@ -1962,18 +2047,14 @@ static const char *CSS =
     ".ml-win button.ml-chip { min-height: 20px; margin: 0; font-size: 13px; } .ml-win button.ml-chip:hover, .ml-win button.ml-chip:focus { background: @accent_bg_color; color: @accent_fg_color; } .ml-win button.ml-chip.bad { background: alpha(#ff3b30, .3); }\n"
     ".ml-win dropdown { margin-top: 7px; margin-bottom: 7px; } .ml-win dropdown > button { min-height: 22px; padding: 0 8px 0 10px; border: none; border-radius: 7px; background: alpha(@window_fg_color, .08); box-shadow: none; font-size: 13px; font-weight: 400; } .ml-win dropdown.ml-from > button { background: none; padding: 0 4px 0 0; } .ml-win dropdown.ml-from.one > button arrow { opacity: 0; }\n"
     ".ml-win .ml-fmt { padding: 4px 24px; border-top: 1px solid alpha(@window_fg_color, .11); } .ml-win .ml-fmt > * { margin-right: 7px; } .ml-win .ml-grp { background: alpha(@window_fg_color, .08); border-radius: 7px; margin-top: 7px; margin-bottom: 7px; } .ml-win .ml-grp > button { min-width: 26px; min-height: 22px; padding: 0; border: none; border-radius: 6px; background: none; box-shadow: none; font-size: 13px; font-weight: 400; } .ml-win .ml-grp > button:hover { background: alpha(@window_fg_color, .08); } .ml-win .ml-grp > button.on { background: @accent_bg_color; color: @accent_fg_color; } .ml-win .ml-grp > button.fb { font-weight: 800; } .ml-win .ml-grp > button.fi { font-style: italic; font-family: serif; } .ml-win .ml-grp > button.fu { text-decoration: underline; } .ml-win .ml-grp > button.fs { text-decoration: line-through; }\n"
-    ".ml-win .ml-fmt colorbutton > button { min-width: 22px; min-height: 22px; padding: 0; border: none; border-radius: 6px; box-shadow: none; } .ml-win .ml-fmt colorswatch { border-radius: 6px; min-width: 22px; min-height: 22px; }\n"
-    ".ml-win .ml-form { padding: 20px; } .ml-win .ml-form > * { margin-bottom: 12px; } .ml-win .ml-form > *:last-child { margin-bottom: 0; } .ml-win .ml-form entry { min-height: 26px; border-radius: 7px; } .ml-win .ml-conds { padding: 6px; border-radius: 9px; background: alpha(@window_fg_color, .05); } .ml-win .ml-cond > * { margin-right: 7px; } .ml-win .ml-conds .ml-cond { min-height: 34px; } .ml-win button.ma-btn.ml-pm { padding: 0; min-width: 22px; border-radius: 99px; margin-top: 6px; margin-bottom: 6px; }\n"
+    ".ml-win .ml-fmt colorbutton > button.color { min-width: 22px; min-height: 22px; padding: 0; margin: 0; border: none; border-radius: 6px; box-shadow: none; } .ml-win .ml-fmt colorswatch { border-radius: 5px; min-width: 18px; min-height: 18px; margin: 2px; } .ml-win .ml-fmt colordialogbutton > button, .ml-win .ml-fmt colordialogbutton { min-width: 22px; min-height: 22px; padding: 0; border-radius: 6px; } .ml-win .ml-fmt colordialogbutton { margin-top: 7px; margin-bottom: 7px; } .ml-win .ml-fmt colordialogbutton colorswatch { min-width: 18px; min-height: 18px; }\n"
+    ".ml-win .ml-form { padding: 20px; } .ml-win .ml-form > * { margin-bottom: 12px; } .ml-win .ml-form > *:last-child { margin-bottom: 0; } .ml-win .ml-form entry { min-height: 26px; border-radius: 7px; } .ml-win .ml-conds { padding: 6px; border-radius: 9px; background: alpha(@window_fg_color, .05); } .ml-win .ml-cond > * { margin-right: 7px; } .ml-win .ml-conds .ml-cond { min-height: 34px; } .ml-win button.ma-btn.ml-pm { padding: 0; min-width: 22px; min-height: 22px; border-radius: 99px; }\n"
     ".ml-win textview.ml-src { font-size: 12px; padding: 0 16px; background: none; }\n"
     /* settings */
     ".ml-win .ml-tabs { padding: 6px 14px 8px; border-bottom: 1px solid alpha(@window_fg_color, .12); } .ml-win .ml-tabs button { padding: 5px 9px; border: none; border-radius: 9px; background: none; box-shadow: none; color: alpha(@window_fg_color, .6); font-size: 11px; font-weight: 400; outline: none; } .ml-win .ml-tabs button.on { background: alpha(@window_fg_color, .07); color: @accent_color; } .ml-win .ml-tabs button label { margin-top: 3px; }\n"
-    ".ml-win .ml-page { padding: 18px 26px 24px; } .ml-win .ml-page > * { margin-bottom: 9px; } .ml-win .ml-pl { min-width: 210px; } .ml-win .ml-hint { font-size: 11px; color: alpha(@window_fg_color, .55); } .ml-win .ml-table { border-radius: 9px; background: alpha(@window_fg_color, .04); box-shadow: inset 0 0 0 1px alpha(@window_fg_color, .1); } .ml-win .ml-table list { background: none; padding: 5px; } .ml-win .ml-table row { min-height: 28px; padding: 3px 9px; border-radius: 7px; } .ml-win .ml-table row:selected { background-color: @accent_bg_color; color: @accent_fg_color; }\n"
+    ".ml-win .ml-page { padding: 18px 26px 24px; } .ml-win .ml-page > * { margin-bottom: 9px; } .ml-win .ml-page dropdown { margin-top: 0; margin-bottom: 0; } .ml-win .ml-pl { min-width: 210px; } .ml-win .ml-hint { font-size: 11px; color: alpha(@window_fg_color, .55); } .ml-win .ml-table { border-radius: 9px; background: alpha(@window_fg_color, .04); box-shadow: inset 0 0 0 1px alpha(@window_fg_color, .1); } .ml-win .ml-table list { background: none; padding: 5px; } .ml-win .ml-table row { min-height: 28px; padding: 3px 9px; border-radius: 7px; } .ml-win .ml-table row:selected { background-color: @accent_bg_color; color: @accent_fg_color; }\n"
     ".ml-win .ml-add { min-width: 380px; min-height: 250px; } .ml-win .ml-err { color: #ff3b30; font-size: 12px; } .ml-win button.ml-link { padding: 0; min-height: 0; border: none; background: none; box-shadow: none; color: @accent_color; font-size: 12px; font-weight: 400; }\n";
 
-static GtkWidget *circle(GtkWidget *b) { GtkWidget *c = mac_capsule(b, NULL); gtk_widget_add_css_class(c, "ml-circle"); return c; }
-static void on_click_action(GtkWidget *w G_GNUC_UNUSED, gpointer n) { run_action(n); }
-#define TOOL(g, tip, name) tool(g, tip, G_CALLBACK(on_click_action), (gpointer)name)
-static GtkWidget *vline(void) { return gtk_separator_new(GTK_ORIENTATION_VERTICAL); }
 static gboolean on_close(GtkWindow *w, gpointer u G_GNUC_UNUSED) {
     int ww, hh;
     gtk_window_get_default_size(w, &ww, &hh);
@@ -2079,7 +2160,7 @@ static void build(void) {
     g_signal_connect(split, "notify::position", G_CALLBACK(split_moved), NULL);
 
     /* the letter */
-    GtkWidget *bin = adw_breakpoint_bin_new(), *read = gtk_overlay_new(), *col = mac_vbox(NULL), *cp;
+    GtkWidget *bin = adw_breakpoint_bin_new(), *read = gtk_overlay_new(), *col = mac_vbox(NULL);
     gtk_widget_set_size_request(bin, 440, 300);
     gtk_widget_add_css_class(read, "ml-read");
     S.rd.empty = mac_label("", "ml-none", .5);
@@ -2091,19 +2172,10 @@ static void build(void) {
     top = mac_hbox("ml-top");
     gtk_box_append(GTK_BOX(top), circle(TOOL(K_COMPOSE, MT("New Message", "Новое письмо", "Новий лист"), "new-message")));
     S.tools = mac_hbox("ml-tools");
-    S.grp[0] = cp = mac_capsule(TOOL(K_REPLY, MT("Reply", "Ответить", "Відповісти"), "reply"), vline(), TOOL(K_REPLYALL, MT("Reply All", "Ответить всем", "Відповісти всім"), "reply-all"), vline(), TOOL(K_FORWARD, MT("Forward", "Переслать", "Переслати"), "forward"), NULL);
-    gtk_widget_add_css_class(cp, "ml-cap"); gtk_box_append(GTK_BOX(S.tools), cp);
-    GtkWidget *j = TOOL(K_JUNK, MT("Junk", "В спам", "У спам"), "junk");
+    GtkWidget *j;
+    letter_tools(S.tools, S.grp, &j, &S.flagb);
     g_object_set_data(G_OBJECT(S.win), "junk", j);
-    S.grp[1] = cp = mac_capsule(TOOL(K_ARCHIVE, MT("Archive", "В архив", "До архіву"), "archive"), vline(), TOOL(K_TRASH, MT("Delete", "Удалить", "Видалити"), "delete"), vline(), j, NULL);
-    gtk_widget_add_css_class(cp, "ml-cap"); gtk_box_append(GTK_BOX(S.tools), cp);
-    S.grp[2] = cp = cap(tool_menu(K_FOLDER, MT("Move", "Переместить", "Перемістити"), G_CALLBACK(on_move), NULL), NULL, NULL, NULL);
-    gtk_box_append(GTK_BOX(S.tools), cp);
-    S.flagb = TOOL(K_FLAG, MT("Flag", "Флажок", "Прапорець"), "flag");
     S.flagi = gtk_button_get_child(GTK_BUTTON(S.flagb));
-    GtkWidget *fm = tool(K_DOWN, MT("Choose Flag", "Выбрать флажок", "Вибрати прапорець"), G_CALLBACK(on_flag_menu), NULL);
-    S.grp[3] = cp = mac_capsule(S.flagb, vline(), fm, NULL);
-    gtk_widget_add_css_class(cp, "ml-cap"); gtk_box_append(GTK_BOX(S.tools), cp);
     gtk_box_append(GTK_BOX(top), S.tools);
     S.sbox = mac_hbox("ma-capsule");
     gtk_widget_add_css_class(S.sbox, "ml-sbox");
@@ -2131,6 +2203,7 @@ static void build(void) {
     gtk_widget_set_can_focus(S.sugl, FALSE);
     gtk_popover_set_child(GTK_POPOVER(S.sug), S.sugl);
     gtk_widget_set_parent(S.sug, S.sbox);
+    gtk_widget_set_halign(S.sug, GTK_ALIGN_START);
     g_signal_connect(S.sugl, "row-activated", G_CALLBACK(on_sug), NULL);
     k = gtk_event_controller_focus_new();
     g_signal_connect_swapped(k, "leave", G_CALLBACK(gtk_popover_popdown), S.sug);
@@ -2176,7 +2249,7 @@ static void build(void) {
     reader_empty(&S.rd, MT("No Message Selected", "Письмо не выбрано", "Лист не вибрано"));
     S.src = src_new(SRC_INBOX, 0, NULL);
 }
-static void show_window(void) { gtk_widget_set_visible(S.win, TRUE); gtk_window_present(GTK_WINDOW(S.win)); }
+static void show_window(void) { gtk_widget_set_visible(S.win, TRUE); gtk_window_present(GTK_WINDOW(S.win)); if (!gtk_window_get_focus(GTK_WINDOW(S.win))) gtk_widget_grab_focus(S.list); }
 static void on_activate(GtkApplication *app G_GNUC_UNUSED, gpointer u G_GNUC_UNUSED) {
     if (S.win) { show_window(); return; }
     if (!db_open()) { g_printerr("mac-mail: %s\n", DB.dir); exit(1); }

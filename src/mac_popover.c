@@ -1059,6 +1059,28 @@ static void mac_remove_pid_leftbar_file_suffix(const char *suffix) {
     g_free(fpath);
 }
 
+/* One process may own windows with and without a sidebar: each one has a file of its own, "PID-wID" */
+static void mac_window_leftbar_file(GtkWidget *win, int sb_width) {
+    guint id = GTK_IS_APPLICATION_WINDOW(win) ? gtk_application_window_get_id(GTK_APPLICATION_WINDOW(win)) : 0;
+    const char *rt = g_get_user_runtime_dir();
+    if (!id || !rt || !*rt) return;
+    /* 0: not told yet, 1: no file, otherwise the width + 2 */
+    int was = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(win), "mac_lb_w")), now = sb_width < 0 ? 1 : sb_width + 2;
+    if (was == now) return;
+    g_object_set_data(G_OBJECT(win), "mac_lb_w", GINT_TO_POINTER(now));
+    char name[64], val[32];
+    snprintf(name, sizeof(name), "%d-w%u", (int)getpid(), id);
+    char *dir = g_build_filename(rt, "macw1y-lb", NULL), *path = g_build_filename(dir, name, NULL);
+    if (sb_width < 0) unlink(path);
+    else {
+        g_mkdir_with_parents(dir, 0700);
+        int len = snprintf(val, sizeof(val), "%d\n", sb_width);
+        g_file_set_contents(path, val, len, NULL);
+    }
+    g_free(path);
+    g_free(dir);
+}
+
 static void mac_sync_window_leftbar(GtkWidget *win) {
     if (!win || !GTK_IS_WINDOW(win)) return;
     if (gtk_widget_has_css_class(win, "desktopwindow")) return;
@@ -1099,6 +1121,7 @@ static void mac_sync_window_leftbar(GtkWidget *win) {
             mac_publish_pid_leftbar_width_file("-dlg", 0);
         }
     } else {
+        mac_window_leftbar_file(win, sb_w);
         mac_publish_pid_leftbar_width_file("", sb_w);
     }
 }
@@ -1173,6 +1196,7 @@ static void mac_win_unmap(GtkWidget *w) {
             mac_remove_pid_leftbar_file_suffix("-dlg");
         } else if (gtk_window_get_transient_for(GTK_WINDOW(w)) == NULL &&
                    !gtk_window_get_modal(GTK_WINDOW(w))) {
+            mac_window_leftbar_file(w, -1);
             mac_remove_pid_leftbar_file_suffix("");
         }
     }

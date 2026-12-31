@@ -7,6 +7,13 @@
 
 static GPtrArray *ACC; /* Account */
 static Account *account_of(gint64 id) { for (guint i = 0; ACC && i < ACC->len; i++) if (((Account *)ACC->pdata[i])->id == id) return ACC->pdata[i]; return NULL; }
+static const char *my_name(void) { /* GLib says "Unknown" when the system has no full name */
+    static char *n;
+    const char *r = g_get_real_name();
+    if (r && *r && strcmp(r, "Unknown")) return r;
+    if (!n) n = db_text("SELECT fullname FROM accounts WHERE fullname<>'' LIMIT 1", NULL);
+    return n ? n : "";
+}
 static gint64 now_s(void) { return g_get_real_time() / G_USEC_PER_SEC; }
 
 /* ---- Lists ---- */

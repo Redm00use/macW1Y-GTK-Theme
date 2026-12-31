@@ -22,7 +22,7 @@ static const char *const PATHS[K_N] = {
     [K_FLAGF] = "M4.4 17.6 L4.4 3.4 C6.4 2.4 8.2 2.6 10 3.4 C11.8 4.2 13.6 4.4 15.8 3.5 L15.8 11.4 C13.6 12.3 11.8 12.1 10 11.3 C8.2 10.5 6.4 10.4 4.4 11.4 F",
     [K_FILTER] = "M3 6 L17 6 M5.6 10 L14.4 10 M8.2 14 L11.8 14",
     [K_PERSON] = "O10 6.4 3.1 F M4 16.4 C4 13 6.6 11.2 10 11.2 C13.4 11.2 16 13 16 16.4 Z F",
-    [K_CART] = "M2 3.6 L4.2 3.6 L6.2 12.4 L15 12.4 L16.8 6 L4.9 6 M6.6 9.2 L15.8 9.2 O7.4 15.6 1 F O13.8 15.6 1 F",
+    [K_CART] = "M2 3.6 L4.2 3.6 L6.2 12.4 L15 12.4 L16.8 6 L4.9 6 M6.6 9.2 L15.8 9.2 S O7.4 15.6 1 F O13.8 15.6 1 F",
     [K_CHAT] = "M5 3.6 L15 3.6 C16.6 3.6 17.4 4.4 17.4 6 L17.4 11 C17.4 12.6 16.6 13.4 15 13.4 L9.4 13.4 L5.8 16.6 L5.8 13.4 L5 13.4 C3.4 13.4 2.6 12.6 2.6 11 L2.6 6 C2.6 4.4 3.4 3.6 5 3.6 Z M6 6.8 L14 6.8 M6 10 L11.4 10",
     [K_HORN] = "M3 8 L6 8 L15 3.8 L15 15.2 L6 11.6 L3 11.6 Z F M5.4 12 L6.6 16.4 L8.6 16.4 L7.8 12.6 M17.4 8 L17.4 11.4",
     [K_TRAY] = "M2.4 11 L5 4.9 C5.3 4.2 5.8 3.9 6.5 3.9 L13.5 3.9 C14.2 3.9 14.7 4.2 15 4.9 L17.6 11 L17.6 14.2 C17.6 15.4 16.9 16.1 15.7 16.1 L4.3 16.1 C3.1 16.1 2.4 15.4 2.4 14.2 Z M2.4 11 L6.8 11 C7 12.6 8.2 13.5 10 13.5 C11.8 13.5 13 12.6 13.2 11 L17.6 11",
@@ -37,24 +37,24 @@ static const char *const PATHS[K_N] = {
     [K_GLASSES] = "O5 10.6 3.4 O15 10.6 3.4 M8.4 10 C9.2 9.2 10.8 9.2 11.6 10",
     [K_HAND] = "M6 11 L6 5.2 C6 3.5 8.1 3.5 8.1 5.2 L8.1 9 L8.1 3.7 C8.1 2 10.3 2 10.3 3.7 L10.3 9 L10.3 4.5 C10.3 2.9 12.5 2.9 12.5 4.5 L12.5 9.8 L12.5 6.6 C12.5 5 14.6 5 14.6 6.6 L14.6 12.4 C14.6 15.8 12.8 17.8 10 17.8 C7.4 17.8 6 16.4 4.9 14.2 L3.2 10.8 C2.6 9.4 4.3 8.5 5.1 9.7 L6 11",
     [K_LETTER] = "R2.2 4.2 15.6 11.6 2 M2.8 5.4 L8.6 10.4 C9.5 11.2 10.5 11.2 11.4 10.4 L17.2 5.4",
-    [K_SMILE] = "O10 10 7.5 O7.4 8.2 .55 F O12.6 8.2 .55 F M6.4 11.6 C7.2 13.4 8.4 14.2 10 14.2 C11.6 14.2 12.8 13.4 13.6 11.6 Z",
+    [K_SMILE] = "O10 10 7.5 S O7.4 8.2 .55 F O12.6 8.2 .55 F M6.4 11.6 C7.2 13.4 8.4 14.2 10 14.2 C11.6 14.2 12.8 13.4 13.6 11.6 Z",
     [K_FIELDS] = "R1.8 4.2 16.4 11.6 2 M5 7.6 L8.6 7.6 M5 10 L8.6 10 M11 7.6 L15 7.6 M5 12.4 L15 12.4",
-    [K_LATER] = "M16.7 9 C16.3 5.4 13.4 2.6 9.8 2.6 C5.8 2.6 2.5 5.9 2.5 9.9 C2.5 13.5 5.1 16.5 8.6 17.1 M9.8 13 L9.8 6.6 M7.2 9 L9.8 6.4 L12.4 9 O14.6 14.2 3.7 F",
+    [K_LATER] = "M16.7 9 C16.3 5.4 13.4 2.6 9.8 2.6 C5.8 2.6 2.5 5.9 2.5 9.9 C2.5 13.5 5.1 16.5 8.6 17.1 M9.8 13 L9.8 6.6 M7.2 9 L9.8 6.4 L12.4 9 S O14.6 14.2 3.7 F",
     [K_UP] = "M10 16 L10 4.4 M5 9.2 L10 4.2 L15 9.2",
     [K_CLIP] = "M14.9 8.9 L9 14.8 C7.4 16.4 5.2 16.4 3.9 15.1 C2.6 13.8 2.6 11.7 4.1 10.2 L10.9 3.6 C12 2.5 13.6 2.5 14.6 3.4 C15.6 4.4 15.6 5.9 14.5 7 L8.2 13.2 C7.6 13.8 6.8 13.8 6.3 13.3 C5.8 12.8 5.8 12 6.4 11.4 L11.6 6.3",
     [K_CLIPS] = "M14.9 8.9 L9 14.8 C7.4 16.4 5.2 16.4 3.9 15.1 C2.6 13.8 2.6 11.7 4.1 10.2 L10.9 3.6 C12 2.5 13.6 2.5 14.6 3.4 C15.6 4.4 15.6 5.9 14.5 7 L8.2 13.2 C7.6 13.8 6.8 13.8 6.3 13.3 C5.8 12.8 5.8 12 6.4 11.4 L11.6 6.3",
-    [K_WARN] = "M10 2.8 L18 16.6 L2 16.6 Z M10 7.8 L10 11.8 O10 14.1 .5 F",
+    [K_WARN] = "M10 2.8 L18 16.6 L2 16.6 Z M10 7.8 L10 11.8 S O10 14.1 .5 F",
     [K_RULES] = "R2.2 7.2 15.6 10 1.8 M2.8 8.4 L8.6 12.8 C9.5 13.5 10.5 13.5 11.4 12.8 L17.2 8.4 M10 7 L10 1.8 M7.8 4 L10 1.8 L12.2 4",
     [K_SIGN] = "M2.4 12.6 C5 12.4 8.4 6.4 7.4 4.2 C6.4 2.2 4.4 6 5.4 10.4 C6.2 13.8 8 12.4 9 10.4 C9.6 12.8 10.6 12.6 11.4 10.8 C12 12.6 13 12.4 13.8 11.2 C14.6 12.4 16 12.4 17.6 11.8 M2.4 16.2 L17.6 16.2",
     [K_COMPOSE] = "M16.2 9.6 L16.2 14.4 C16.2 15.9 15.3 16.8 13.8 16.8 L5.6 16.8 C4.1 16.8 3.2 15.9 3.2 14.4 L3.2 6.2 C3.2 4.7 4.1 3.8 5.6 3.8 L10.4 3.8 M8 12 L8.5 9.6 L15.6 2.5 L17.5 4.4 L10.4 11.5 Z",
     [K_FONT] = "M2 15.4 L6.3 4.6 L10.6 15.4 M3.5 11.8 L9.1 11.8 M17.4 8.8 L17.4 15.4 O14.7 12.1 2.7",
     [K_DOWN] = "M6 8 L10 12 L14 8",
     [K_ALL] = "R2.6 2.6 6.2 6.2 1.6 R11.2 2.6 6.2 6.2 1.6 R2.6 11.2 6.2 6.2 1.6 R11.2 11.2 6.2 6.2 1.6",
-    [K_INFO] = "O10 10 7.5 M10 9.2 L10 14 O10 6.4 .6 F",
+    [K_INFO] = "O10 10 7.5 M10 9.2 L10 14 S O10 6.4 .6 F",
     [K_PHOTO] = "R2.2 3.8 15.6 12.4 2 O6.6 8 1.3 M2.8 14 L7.4 10.6 L10.4 12.8 L13.6 9.4 L17.4 12.8",
     [K_LIST] = "O3.6 5.4 .7 F O3.6 10 .7 F O3.6 14.6 .7 F M7.4 5.4 L17 5.4 M7.4 10 L17 10 M7.4 14.6 L17 14.6",
-    [K_INDENT] = "M3 4.4 L17 4.4 M9.4 8.2 L17 8.2 M9.4 11.8 L17 11.8 M3 15.6 L17 15.6 M3 7.8 L6 10 L3 12.2 Z F",
-    [K_OUTDENT] = "M3 4.4 L17 4.4 M9.4 8.2 L17 8.2 M9.4 11.8 L17 11.8 M3 15.6 L17 15.6 M6 7.8 L3 10 L6 12.2 Z F",
+    [K_INDENT] = "M3 4.4 L17 4.4 M9.4 8.2 L17 8.2 M9.4 11.8 L17 11.8 M3 15.6 L17 15.6 S M3 7.8 L6 10 L3 12.2 Z F",
+    [K_OUTDENT] = "M3 4.4 L17 4.4 M9.4 8.2 L17 8.2 M9.4 11.8 L17 11.8 M3 15.6 L17 15.6 S M6 7.8 L3 10 L6 12.2 Z F",
     [K_LEFT] = "M3 5 L17 5 M3 8.4 L12 8.4 M3 11.8 L17 11.8 M3 15.2 L12 15.2", [K_CENTER] = "M3 5 L17 5 M5.5 8.4 L14.5 8.4 M3 11.8 L17 11.8 M5.5 15.2 L14.5 15.2", [K_RIGHT] = "M3 5 L17 5 M8 8.4 L17 8.4 M3 11.8 L17 11.8 M8 15.2 L17 15.2",
     [K_LINK] = "M8.6 11.4 C7.2 10 7.2 8.2 8.6 6.8 L11.2 4.2 C12.6 2.8 14.4 2.8 15.8 4.2 C17.2 5.6 17.2 7.4 15.8 8.8 L14.2 10.4 M11.4 8.6 C12.8 10 12.8 11.8 11.4 13.2 L8.8 15.8 C7.4 17.2 5.6 17.2 4.2 15.8 C2.8 14.4 2.8 12.6 4.2 11.2 L5.8 9.6",
 };
@@ -71,6 +71,7 @@ static void glyph_path(cairo_t *c, const char *p) {
         else if (k == 'Z') cairo_close_path(c);
         else if (k == 'O') mg_ring(c, v[0], v[1], v[2]);
         else if (k == 'R') mg_round(c, v[0], v[1], v[2], v[3], v[4]);
+        else if (k == 'S') cairo_stroke(c); /* what is before is only a line */
         else if (k == 'F') { cairo_fill_preserve(c); cairo_stroke(c); }
     }
     cairo_stroke(c);
@@ -134,6 +135,9 @@ static struct {
     char *(*text_of)(gpointer);
     int (*print_run)(gpointer, GtkWindow *);
     gpointer (*finder)(gpointer);
+    const char *(*hit_link)(gpointer);
+    gboolean (*hit_selected)(gpointer);
+    void (*edit)(gpointer, const char *);
     void (*find)(gpointer, const char *, guint32, guint), (*find_next)(gpointer), (*find_prev)(gpointer), (*find_end)(gpointer);
 } WK;
 static void part_scheme(gpointer req, gpointer u G_GNUC_UNUSED) { /* macmail://part/<message>/<number>: a picture inside a letter */
@@ -159,7 +163,7 @@ static gboolean web_open(void) {
         {"webkit_web_view_load_html", &WK.load}, {"webkit_uri_scheme_request_finish", &WK.finish}, {"webkit_uri_scheme_request_finish_error", &WK.finish_error}, {"webkit_web_view_evaluate_javascript", &WK.evaluate}, {"webkit_web_view_set_background_color", &WK.background}, {"webkit_policy_decision_ignore", &WK.ignore},
         {"webkit_policy_decision_use", &WK.use}, {"webkit_web_view_set_zoom_level", &WK.zoom}, {"webkit_user_content_manager_register_script_message_handler", &WK.handler}, {"webkit_navigation_action_is_user_gesture", &WK.gesture}, {"webkit_uri_request_get_uri", &WK.uri_of}, {"webkit_uri_scheme_request_get_uri", &WK.scheme_uri},
         {"jsc_value_to_string", &WK.text_of}, {"webkit_print_operation_run_dialog", &WK.print_run},
-        {"webkit_web_view_get_find_controller", &WK.finder}, {"webkit_find_controller_search", &WK.find}, {"webkit_find_controller_search_next", &WK.find_next}, {"webkit_find_controller_search_previous", &WK.find_prev}, {"webkit_find_controller_search_finish", &WK.find_end}};
+        {"webkit_hit_test_result_get_link_uri", &WK.hit_link}, {"webkit_hit_test_result_context_is_selection", &WK.hit_selected}, {"webkit_web_view_execute_editing_command", &WK.edit}, {"webkit_web_view_get_find_controller", &WK.finder}, {"webkit_find_controller_search", &WK.find}, {"webkit_find_controller_search_next", &WK.find_next}, {"webkit_find_controller_search_previous", &WK.find_prev}, {"webkit_find_controller_search_finish", &WK.find_end}};
     for (gsize i = 0; i < G_N_ELEMENTS(F); i++) if (!g_module_symbol(m, F[i].n, F[i].f)) { g_warning("mail: no %s", F[i].n); return FALSE; }
     WK.ctx = WK.context_new();
     WK.session = WK.session_new(); /* nothing of the letters stays: no cookies, no cache */
@@ -260,13 +264,24 @@ static char *people_html(const char *list, int max) {
     g_ptr_array_unref(l);
     return g_string_free(o, FALSE);
 }
+static const char *role_name(const char *r, const char *name) {
+    if (!strcmp(r, "inbox")) return MT("Inbox", "Входящие", "Вхідні");
+    if (!strcmp(r, "drafts")) return MT("Drafts", "Черновики", "Чернетки");
+    if (!strcmp(r, "sent")) return MT("Sent", "Отправленные", "Надіслані");
+    if (!strcmp(r, "junk")) return MT("Junk", "Спам", "Спам");
+    if (!strcmp(r, "trash")) return MT("Trash", "Корзина", "Смітник");
+    if (!strcmp(r, "archive")) return MT("Archive", "Архив", "Архів");
+    if (!strcmp(r, "all")) return MT("All Mail", "Вся почта", "Уся пошта");
+    return name;
+}
 static char *svg(Glyph g, int size) { /* the same symbols for the page */
     GString *o = g_string_new(NULL);
     double v[6];
-    g_string_append_printf(o, "<svg width=\"%d\" height=\"%d\" viewBox=\"0 0 20 20\"><path d=\"", size, size);
+    g_string_append_printf(o, "<svg width=\"%d\" height=\"%d\" viewBox=\"0 0 20 20\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"", size, size);
     for (const char *p = PATHS[g]; *p;) {
         char k = *p++;
-        if (k == ' ' || k == 'F') continue;
+        if (k == ' ') continue;
+        if (k == 'F' || k == 'S') { g_string_append_printf(o, "\" fill=\"%s\"/><path d=\"", k == 'F' ? "currentColor" : "none"); continue; }
         int n = k == 'M' || k == 'L' ? 2 : k == 'C' ? 6 : k == 'O' ? 3 : k == 'R' ? 5 : 0;
         for (int i = 0; i < n; i++) { char *e; v[i] = g_ascii_strtod(p, &e); p = e; }
         char b[6][G_ASCII_DTOSTR_BUF_SIZE];
@@ -275,8 +290,7 @@ static char *svg(Glyph g, int size) { /* the same symbols for the page */
             g_string_append_printf(o, "M%s %sh%sa%s %s 0 0 1 %s %sv%sa%s %s 0 0 1 -%s %sh-%sa%s %s 0 0 1 -%s -%sv-%sa%s %s 0 0 1 %s -%s", x, b[1], ww, b[4], b[4], b[4], b[4], hh, b[4], b[4], b[4], b[4], ww, b[4], b[4], b[4], b[4], hh, b[4], b[4], b[4], b[4]); }
         else { g_string_append_c(o, k); for (int i = 0; i < n; i++) { g_ascii_dtostr(b[i], sizeof b[i], v[i]); g_string_append_printf(o, "%s%s", i ? " " : "", b[i]); } }
     }
-    gboolean fill = strchr(PATHS[g], 'F') != NULL && g != K_CART && g != K_LIST;
-    g_string_append_printf(o, "\" fill=\"%s\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", fill ? "currentColor" : "none");
+    g_string_append(o, "\" fill=\"none\"/></svg>");
     return g_string_free(o, FALSE);
 }
 
@@ -356,10 +370,10 @@ static const char *PAGE_CSS =
 static const char *PAGE_JS =
     "const say=t=>webkit.messageHandlers.m.postMessage(t);function fit(f){const d=f.contentDocument;if(!d||!d.body)return;const g=()=>{f.style.height='20px';const h=Math.max(d.body.scrollHeight,d.documentElement.scrollHeight),w=d.documentElement.scrollWidth,c=f.clientWidth;"
     "if(w>c+4&&c>50){const z=c/w;d.body.style.zoom=z;f.style.height=Math.ceil(Math.max(d.body.scrollHeight*1,20))+2+'px'}else f.style.height=h+2+'px'};g();d.querySelectorAll('img').forEach(i=>i.addEventListener('load',g));let last=f.clientWidth;new ResizeObserver(()=>{if(Math.abs(f.clientWidth-last)>1){last=f.clientWidth;d.body.style.zoom=1;g()}}).observe(f);"
-    "d.addEventListener('mouseover',e=>{const a=e.target.closest&&e.target.closest('a');say('over '+(a?a.href:''))});d.addEventListener('keydown',e=>key(e));d.addEventListener('contextmenu',e=>{const s=d.getSelection().toString();if(!s)e.preventDefault()})}"
+    "d.addEventListener('mouseover',e=>{const a=e.target.closest&&e.target.closest('a');say('over '+(a?a.href:''))});}"
     "function key(e){if(e.ctrlKey||e.metaKey||e.altKey)return;if(['Delete','Backspace','ArrowUp','ArrowDown','Escape'].includes(e.key)){e.preventDefault();say('key '+e.key)}}document.addEventListener('keydown',key);"
     "document.addEventListener('click',e=>{const t=e.target.closest('[data-do]');if(t){e.stopPropagation();say(t.dataset.do);return}const l=e.target.closest('.l');if(l&&l.classList.contains('short')){l.classList.remove('short');const f=l.querySelector('iframe');if(f)fit(f);say('open '+l.dataset.id);return}const h=e.target.closest('.h');if(h&&document.querySelectorAll('.l').length>1&&e.detail==1&&!getSelection().toString()&&!e.target.closest('.who'))l.classList.add('short')});"
-    "document.addEventListener('contextmenu',e=>{const w=e.target.closest('.who');e.preventDefault();if(w)say('who '+w.dataset.a);else{const l=e.target.closest('.l');if(l)say('menu '+l.dataset.id)}});document.querySelectorAll('iframe').forEach(f=>{f.addEventListener('load',()=>fit(f));if(f.contentDocument&&f.contentDocument.readyState=='complete')fit(f)});"
+    "document.querySelectorAll('iframe').forEach(f=>{f.addEventListener('load',()=>fit(f));if(f.contentDocument&&f.contentDocument.readyState=='complete')fit(f)});"
     "function step(n){const l=[...document.querySelectorAll('.l')];let i=l.findIndex(x=>x.getBoundingClientRect().top>60);if(i<0)i=l.length;const t=l[Math.max(0,Math.min(l.length-1,n>0?i+(l[i]&&l[i].getBoundingClientRect().top<90?1:0):i-2+1*(i==0)))];if(t)scrollTo({top:t.offsetTop-66,behavior:'smooth'})}";
 
 static char *hexa_of(const GdkRGBA *c) { return g_strdup_printf("#%02x%02x%02x", (int)(c->red * 255 + .5), (int)(c->green * 255 + .5), (int)(c->blue * 255 + .5)); }
@@ -381,7 +395,7 @@ static char *reader_page(GArray *ids, GHashTable *allowed, GHashTable *details, 
         int flags = sqlite3_column_int(q, 6), color = sqlite3_column_int(q, 7) % 7;
         gboolean full = g_hash_table_contains(details, GINT_TO_POINTER((int)id)), open = id == newest || !(flags & MF_SEEN), vip = db_int("SELECT 1 FROM vips WHERE addr=?", "s", addr);
         char *in = initials(name, addr), *n = g_markup_escape_text(*name ? name : addr, -1), *a = g_markup_escape_text(addr, -1), *s = g_markup_escape_text(*col(q, 4) ? col(q, 4) : MT("No Subject", "Без темы", "Без теми"), -1), *to = people_html(col(q, 2), full ? 500 : 2), *cc = people_html(col(q, 3), full ? 500 : 1),
-            *dt = when_text(sqlite3_column_int64(q, 5), 1), *pre = g_markup_escape_text(col(q, 11), -1), *box = g_markup_escape_text(!strcmp(col(q, 13), "inbox") ? MT("Inbox", "Входящие", "Вхідні") : col(q, 12), -1), *acn = g_markup_escape_text(col(q, 14), -1);
+            *dt = when_text(sqlite3_column_int64(q, 5), 1), *pre = g_markup_escape_text(col(q, 11), -1), *box = g_markup_escape_text(!strcmp(col(q, 13), "inbox") ? MT("Inbox", "Входящие", "Вхідні") : role_name(col(q, 13), col(q, 12)), -1), *acn = g_markup_escape_text(col(q, 14), -1);
         const char **g = AVATAR[g_str_hash(addr) % G_N_ELEMENTS(AVATAR)];
         gboolean remote = !opt("block-remote", 1) || g_hash_table_contains(allowed, GINT_TO_POINTER((int)id)), blocked = FALSE, paper = FALSE;
         MmMsg *m = msg_load(id);

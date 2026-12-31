@@ -2205,7 +2205,7 @@ install_mac_cli_and_overlays() {
         mac-clipboard mac-widget-picker mac-login-sound
         mac-sound-play mac-sound-daemon mac-force-quit
         mac-archive-utility mac-preview mac-time-machine
-        mac-activity-monitor mac-clock mac-notes mac-calculator
+        mac-activity-monitor mac-clock mac-notes mac-calculator mac-mail
         mac-generate-slider-glass.py update-mac-styling-css update-bms-menubar-blur
         mac-ensure-extensions.sh mac-sanitize-favorites.sh mac-generate-bookmarks.sh
         macW1Y mac_i18n.py mac_info.py mac-update-checker
@@ -2287,7 +2287,7 @@ install_settings_overlay() {
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
         org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
-        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop; do
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop org.macw1y.Mail.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             cp -f "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/"
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
@@ -3763,7 +3763,7 @@ EOF_CUR_THEME_UP
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
         org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
-        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop; do
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop org.macw1y.Mail.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             sync_or_update_file "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/$core_df" false
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true

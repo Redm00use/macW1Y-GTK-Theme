@@ -220,7 +220,7 @@
         "50",
         "51"
       ],
-      "sha256": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
+      "sha256": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -232,9 +232,9 @@
       "has_custom_patches": true,
       "patch_description": "Full frosted blur on net.nokyan.Resources, removal of 345px clip, custom pipeline; macW1Y horizontal Cairo battery indicator",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
-      "dir_hash": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
-      "hash": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
+      "pinned_sha256": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
+      "dir_hash": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
+      "hash": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
       "files": {
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
         "extension.js": "f08dda30e392c27cf892d4568d99285c0ca7c229f1a02753906615eb3d0de938",
@@ -722,7 +722,7 @@
         "50",
         "51"
       ],
-      "sha256": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
+      "sha256": "ddb968ba865e62635db2cbff92a57a44d9405e37ed2de4d9e6b311607a3a068e",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -733,10 +733,10 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
+      "pinned_sha256": "ddb968ba865e62635db2cbff92a57a44d9405e37ed2de4d9e6b311607a3a068e",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7",
-      "dir_hash": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
-      "hash": "667a4b95a885675b7de1a8edb7080e14942dc45c13f2867815710f6d3149466e",
+      "dir_hash": "ddb968ba865e62635db2cbff92a57a44d9405e37ed2de4d9e6b311607a3a068e",
+      "hash": "ddb968ba865e62635db2cbff92a57a44d9405e37ed2de4d9e6b311607a3a068e",
       "files": {
         "airpods-spatial-profile.json": "bfd13a7a7c7131bdb4962451fef393ee5df7ee7363457a35b499056852b71346",
         "airpods_backend.py": "80f7817e6d17d4beaf29372a78d46fcbdbdfce00f19b758d6cd5685496406620",

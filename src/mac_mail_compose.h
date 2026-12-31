@@ -121,6 +121,7 @@ static void field_changed(GtkEditable *e, gpointer u) {
         sqlite3_stmt *s = db_q(q, NULL);
         while (s && sqlite3_step(s) == SQLITE_ROW) {
             GtkWidget *r = gtk_list_box_row_new(), *h = mac_hbox("ml-sug");
+            gtk_box_set_spacing(GTK_BOX(h), 7);
             gtk_box_append(GTK_BOX(h), mac_label(*col(s, 0) ? col(s, 0) : col(s, 1), "b", 0));
             if (*col(s, 0)) gtk_box_append(GTK_BOX(h), mac_label(col(s, 1), "d", 0));
             gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(r), h);
@@ -632,6 +633,10 @@ static GtkWidget *format_bar(Comp *c) {
     for (int i = 0; i < 2; i++) {
         t = gtk_color_dialog_button_new(gtk_color_dialog_new());
         gtk_color_dialog_button_set_rgba(GTK_COLOR_DIALOG_BUTTON(t), &cc[i]);
+        GtkWidget *sw = gtk_widget_get_first_child(t);
+        if (sw && GTK_IS_BUTTON(sw)) sw = gtk_button_get_child(GTK_BUTTON(sw));
+        if (sw) gtk_widget_set_size_request(sw, 18, 18); /* 48x32 of its own otherwise */
+        gtk_widget_set_valign(t, GTK_ALIGN_CENTER);
         g_object_set_data(G_OBJECT(t), "cmd", (gpointer)cn[i]);
         gtk_widget_set_tooltip_text(t, ct[i]);
         g_signal_connect(t, "notify::rgba", G_CALLBACK(color_done), c);
@@ -824,6 +829,7 @@ static Comp *comp_window(CompKind kind) {
     gtk_widget_set_halign(c->from, GTK_ALIGN_START);
     if (!ACC || ACC->len < 2) gtk_widget_add_css_class(c->from, "one");
     r = line(MT("From:", "От:", "Від:"), c->from);
+    gtk_widget_set_valign(gtk_widget_get_first_child(r), GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(r), mac_label(MT("Signature:", "Подпись:", "Підпис:"), "ml-name", 1));
     c->sign = gtk_drop_down_new_from_strings((const char *[]){"", NULL});
     gtk_widget_set_size_request(c->sign, 104, -1);

@@ -7412,7 +7412,11 @@ void main() {
                     const pid = win.get_pid?.();
                     if (pid && pid > 0) {
                         const name = isDlg ? `${pid}-dlg` : String(pid);
-                        const p = GLib.build_filenamev([lbRuntimeDir, name]);
+                        // A window of its own number comes first: another window of the program may have no sidebar
+                        const id = isDlg ? null : win.get_gtk_window_object_path?.()?.match(/\/window\/(\d+)$/)?.[1];
+                        let p = id ? GLib.build_filenamev([lbRuntimeDir, `${pid}-w${id}`]) : null;
+                        if (!p || !GLib.file_test(p, GLib.FileTest.EXISTS))
+                            p = GLib.build_filenamev([lbRuntimeDir, name]);
                         if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
                             const [ok, bytes] = GLib.file_get_contents(p);
                             if (ok && bytes) {
