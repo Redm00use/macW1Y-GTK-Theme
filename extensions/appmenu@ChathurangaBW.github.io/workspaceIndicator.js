@@ -985,23 +985,8 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         });
 
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.set_pivot_point(0.5, 1.0);
-            const mon = Main.layoutManager.primaryMonitor;
-            const monH = mon ? mon.height : 1080;
-            const h = (wsDisplay.height && wsDisplay.height > 200) ? wsDisplay.height : (monH - 180);
-            const deltaH = (PANEL_EXPANDED_HEIGHT - PANEL_NORMAL_HEIGHT) + 8;
-            const targetScale = Math.max(0.70, (h - deltaH) / h);
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            wsDisplay.ease({
-                scale_x: targetScale,
-                scale_y: targetScale,
-                duration: 220,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
+        const height = Main.layoutManager.primaryMonitor?.height ?? 1080;
+        this._scaleWindows((height - (PANEL_EXPANDED_HEIGHT - PANEL_NORMAL_HEIGHT) - 8) / height, 220);
 
         this._startStageMotionTracking();
     }
@@ -1047,27 +1032,21 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
             });
         }
 
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            if (instant || this._isHiding || !Main.overview.visible || Main.overview._hiding) {
-                wsDisplay.scale_x = 1.0;
-                wsDisplay.scale_y = 1.0;
-                wsDisplay.set_pivot_point(0.0, 0.0);
-            } else {
-                wsDisplay.ease({
-                    scale_x: 1.0,
-                    scale_y: 1.0,
-                    duration: 200,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                    onComplete: () => {
-                        if (!this._isExpanded) {
-                            wsDisplay.set_pivot_point(0.0, 0.0);
-                        }
-                    },
-                });
-            }
+        const still = instant || this._isHiding || !Main.overview.visible || Main.overview._hiding;
+        this._scaleWindows(1.0, still ? 0 : 200);
+    }
+
+    // The windows make room for the thumbnails; the desktop under them stays full size
+    _scaleWindows(scale, duration) {
+        const view = this._getWorkspacesDisplay()?._workspacesViews?.[Main.layoutManager.primaryIndex];
+        for (const {_container: windows} of view?._workspaces ?? []) {
+            windows.set_pivot_point(0.5, 0.92);
+            windows.remove_transition('scale-x');
+            windows.remove_transition('scale-y');
+            if (duration > 0)
+                windows.ease({scale_x: scale, scale_y: scale, duration, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            else
+                windows.set_scale(scale, scale);
         }
     }
 
@@ -1088,14 +1067,6 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
         }
         this._isRenaming = false;
         this._collapse(true);
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            wsDisplay.scale_x = 1.0;
-            wsDisplay.scale_y = 1.0;
-            wsDisplay.set_pivot_point(0.0, 0.0);
-        }
     }
 
     destroy() {
@@ -1118,14 +1089,6 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
             this._pillAllocId = 0;
         }
         this._collapse(true);
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            wsDisplay.scale_x = 1.0;
-            wsDisplay.scale_y = 1.0;
-            wsDisplay.set_pivot_point(0.0, 0.0);
-        }
         super.destroy();
     }
 });
