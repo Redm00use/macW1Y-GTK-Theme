@@ -116,6 +116,7 @@ static GtkWidget *tool_menu(Glyph g, const char *tip, GCallback cb, gpointer d) 
     gtk_button_set_child(GTK_BUTTON(b), h);
     gtk_box_append(GTK_BOX(h), k);
     gtk_box_append(GTK_BOX(h), glyph(K_DOWN, 13));
+    gtk_widget_set_halign(h, GTK_ALIGN_CENTER); /* the box is as wide as the button otherwise and the icons stay at its left edge */
     gtk_widget_add_css_class(b, "ml-wide");
     g_object_unref(k);
     return b;
