@@ -727,6 +727,19 @@ compare_semver() {
 # ------------------------------------------------------------------------------
 # File synchronizer helper functions
 # ------------------------------------------------------------------------------
+# The programs of GNOME that macW1Y has its own version of leave the menu
+hide_replaced_apps() {
+    local APP_DIR="$1"
+    local old_df
+    for old_df in org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop org.gnome.clocks.desktop; do
+        if [ -f "/usr/share/applications/$old_df" ]; then
+            printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "${old_df%.desktop}" > "$APP_DIR/$old_df"
+        else
+            rm -f "$APP_DIR/$old_df"
+        fi
+    done
+}
+
 sync_or_update_file() {
     local src="$1"
     local dest="$2"
@@ -2271,15 +2284,7 @@ install_settings_overlay() {
         fi
     done
 
-    # The programs of GNOME that macW1Y has its own version of leave the menu
-    local old_df
-    for old_df in org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop org.gnome.clocks.desktop; do
-        if [ -f "/usr/share/applications/$old_df" ]; then
-            printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "${old_df%.desktop}" > "$APP_DIR/$old_df"
-        else
-            rm -f "$APP_DIR/$old_df"
-        fi
-    done
+    hide_replaced_apps "$APP_DIR"
 
     # Register Super+Alt+Escape shortcut for mac-force-quit without clobbering existing custom keybindings
     run_as_user python3 -c "
@@ -3754,6 +3759,7 @@ EOF_CUR_THEME_UP
             chmod +x "$APP_DIR/$core_df" 2>/dev/null || true
         fi
     done
+    hide_replaced_apps "$APP_DIR"
 
     # Selective optional third-party desktop files
     if [ -x "/snap/bin/steam" ] || [ -x "/usr/games/steam" ] || [ -x "/usr/bin/steam" ] || { which flatpak >/dev/null 2>&1 && flatpak list 2>/dev/null | grep -q "com.valvesoftware.Steam"; }; then
