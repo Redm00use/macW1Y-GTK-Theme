@@ -2,7 +2,7 @@
 /* Settings of Mail and the sheet that adds an account; a part of mac_mail.c */
 
 /* ---- Adding an account ---- */
-typedef struct { GtkWidget *win, *box, *name, *pass, *err, *next, *spin, *f[8]; char *email; Servers s; gboolean manual, busy; int gen; } Add;
+typedef struct { GtkWidget *win, *box, *name, *pass, *err, *next, *spin, *f[8]; char *email; Servers s; gboolean manual, busy; int gen;  gboolean first; } Add;
 typedef struct { Account *a; char *err; gboolean auth; GtkWidget *box; int gen; } Try;
 static void add_fill(Add *d, int step);
 static void prefs_fill(void);
@@ -44,6 +44,7 @@ static gboolean try_over(gpointer u) {
             if (!t->auth && !d->manual && !known) { d->manual = TRUE; add_fill(d, 2); }
             char *m = t->auth ? g_strdup(app_password(t->a->kind) ? MT("The name or the password was not accepted. This service needs an app-specific password.", "Имя или пароль не приняты. Этой службе нужен пароль приложения.", "Ім’я або пароль не прийнято. Цій службі потрібен пароль програми.") : MT("The name or the password was not accepted.", "Имя или пароль не приняты.", "Ім’я або пароль не прийнято."))
                 : g_strdup_printf("%s\n%s", MT("Unable to connect to the server.", "Не удалось соединиться с сервером.", "Не вдалося з’єднатися з сервером."), t->err);
+            if (t->auth && strcmp(t->err, "no password")) { char *x = g_strdup_printf("%s\n%s: %s", m, MT("The server says", "Ответ сервера", "Відповідь сервера"), t->err); g_free(m); m = x; }
             gtk_label_set_text(GTK_LABEL(d->err), m);
             gtk_widget_set_visible(d->err, TRUE);
             g_free(m);
@@ -82,6 +83,11 @@ static void add_try(Add *d, Account *a) {
     gtk_spinner_start(GTK_SPINNER(d->spin));
     g_thread_unref(g_thread_new("mail-try", try_thread, t));
 }
+static char *no_spaces(const char *s) { /* Google shows an app password as four groups, a copy brings the spaces along */
+    GString *o = g_string_new(NULL);
+    for (; *s; s = g_utf8_next_char(s)) { gunichar c = g_utf8_get_char(s); if (!g_unichar_isspace(c) && !g_unichar_iszerowidth(c)) g_string_append_unichar(o, c); }
+    return g_string_free(o, FALSE);
+}
 static void add_next(GtkWidget *w G_GNUC_UNUSED, gpointer u) {
     Add *d = u;
     if (d->busy) return;
@@ -104,16 +110,16 @@ static void add_next(GtkWidget *w G_GNUC_UNUSED, gpointer u) {
         if (!strcmp(d->s.imap, "127.0.0.1") || !strcmp(d->s.imap, "localhost")) d->s.isec = d->s.ssec = SEC_NONE; /* a server on this computer */
     }
     Account *a = account_new(kind_name(d->s.kind, d->email), d->email, full, *user ? user : d->email, d->s.imap, d->s.iport, d->s.isec, d->s.smtp, d->s.sport, d->s.ssec, d->s.kind, "");
-    a->pass = g_strdup(pass);
+    a->pass = app_password(d->s.kind) ? no_spaces(pass) : g_strdup(pass);
     add_try(d, a);
 }
 static void add_back(GtkWidget *w G_GNUC_UNUSED, gpointer u) { Add *d = u; d->gen++; d->busy = FALSE; d->manual = FALSE; add_fill(d, 1); }
 static void add_manual(GtkWidget *w G_GNUC_UNUSED, gpointer u) { Add *d = u; if (d->busy) return; d->manual = TRUE; add_fill(d, 2); }
 static void add_link(GtkWidget *w G_GNUC_UNUSED, gpointer uri) { open_uri(uri); }
-static void add_system(GtkWidget *w, gpointer u G_GNUC_UNUSED) {
+static void add_system(GtkWidget *w G_GNUC_UNUSED, gpointer u) {
     GError *e = NULL;
     char *v[] = {"gnome-control-center", "online-accounts", NULL};
-    mac_sheet_close(w);
+    add_fill(u, 1); /* the account made there is offered here as soon as this window is active again */
     if (!g_spawn_async(NULL, v, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &e)) { trouble(MT("System Settings could not be opened.", "Не удалось открыть Системные настройки.", "Не вдалося відкрити Системні параметри."), e->message); g_error_free(e); }
 }
 /* accounts that are already in System Settings */
@@ -174,6 +180,7 @@ static void add_fill(Add *d, int step) { /* 1 address, 2 password, 3 sign in thr
     char *keep = d->pass ? g_strdup(gtk_editable_get_text(GTK_EDITABLE(d->pass))) : NULL;
     for (GtkWidget *c; (c = gtk_widget_get_first_child(d->box));) gtk_box_remove(GTK_BOX(d->box), c);
     d->pass = NULL;
+    d->first = step == 1;
     GtkWidget *w, *r;
     const char *pn = d->email ? kind_name(d->s.kind, d->email) : "";
     gtk_box_append(GTK_BOX(d->box), mac_label(step == 1 ? MT("Add Account", "Добавление учётной записи", "Додавання облікового запису") : pn, "ma-title", 0));
@@ -208,7 +215,7 @@ static void add_fill(Add *d, int step) { /* 1 address, 2 password, 3 sign in thr
             : MT("Google: sign in under System Settings → Online Accounts, or enter an app password.", "Google: войдите в «Системные настройки» → «Сетевые учётные записи» или введите пароль приложения.", "Google: увійдіть у «Системні параметри» → «Мережеві облікові записи» або введіть пароль програми."), "ml-hint", 0);
         gtk_label_set_wrap(GTK_LABEL(w), TRUE); gtk_label_set_max_width_chars(GTK_LABEL(w), 52);
         gtk_box_append(GTK_BOX(d->box), w);
-        gtk_box_append(GTK_BOX(d->box), mac_button(MT("Open System Settings", "Открыть Системные настройки", "Відкрити Системні параметри"), "ma-wide", G_CALLBACK(add_system), NULL));
+        gtk_box_append(GTK_BOX(d->box), mac_button(MT("Open System Settings", "Открыть Системные настройки", "Відкрити Системні параметри"), "ma-wide", G_CALLBACK(add_system), d));
     }
     if (step == 2) {
         const char *link = app_password(d->s.kind), *real = my_name();
@@ -263,6 +270,14 @@ static void add_fill(Add *d, int step) { /* 1 address, 2 password, 3 sign in thr
     if (step == 2 && gtk_widget_get_root(d->box)) gtk_widget_grab_focus(d->pass);
     g_free(keep);
 }
+static void add_again(GObject *w, GParamSpec *p G_GNUC_UNUSED, gpointer box) {
+    Add *d = g_object_get_data(G_OBJECT(box), "add");
+    if (!d || d->busy || d->pass || !d->first || !gtk_window_is_active(GTK_WINDOW(w))) return;
+    char *t = g_strdup(gtk_editable_get_text(GTK_EDITABLE(d->name)));
+    add_fill(d, 1);
+    gtk_editable_set_text(GTK_EDITABLE(d->name), t);
+    g_free(t);
+}
 static void account_sheet_on(GtkWidget *win) {
     Add *d = g_new0(Add, 1);
     d->win = win;
@@ -271,13 +286,18 @@ static void account_sheet_on(GtkWidget *win) {
     g_object_set_data_full(G_OBJECT(d->box), "add", d, add_free);
     d->s.kind = "imap";
     add_fill(d, 1);
+    g_signal_connect_object(win, "notify::is-active", G_CALLBACK(add_again), d->box, 0);
     mac_sheet(win, d->box, NULL);
     gtk_widget_grab_focus(d->name);
 }
-static void account_sheet(void) { account_sheet_on(S.win); }
 
 /* ---- Settings ---- */
 static struct { GtkWidget *win, *stack, *title, *tab[9], *accs, *accd, *signs, *signname, *signtext, *rules, *blocked; const char *page; gboolean quiet; int sign; gint64 acc; } P;
+static void account_sheet(void) { /* over the window in use; an open sheet stays the only one */
+    GtkWidget *w = P.win && gtk_widget_get_visible(P.win) && gtk_window_is_active(GTK_WINDOW(P.win)) ? P.win : S.win;
+    gtk_window_present(GTK_WINDOW(w));
+    if (gtk_widget_get_sensitive(gtk_overlay_get_child(GTK_OVERLAY(g_object_get_data(G_OBJECT(w), "ma-overlay"))))) account_sheet_on(w);
+}
 static void reading_new(void) { refresh(); if (S.rd.shown) reader_load(&S.rd); }
 static void check_set(GObject *w, GParamSpec *p G_GNUC_UNUSED, gpointer key) {
     if (P.quiet) return;

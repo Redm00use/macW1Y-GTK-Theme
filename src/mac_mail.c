@@ -1477,6 +1477,7 @@ static void side_menu(GtkGestureClick *g, int n G_GNUC_UNUSED, double x, double 
     GtkWidget *m = menu_at(w, x, y);
 #define IT(k, t) mac_menu_add(m, t, FALSE, G_CALLBACK(side_do), GINT_TO_POINTER(k))
     IT(0, MT("New Mailbox…", "Новый ящик…", "Нова скринька…")); IT(9, MT("New Smart Mailbox…", "Новый смарт-ящик…", "Нова розумна скринька…"));
+    menu_act(m, MT("Add Account…", "Добавить учётную запись…", "Додати обліковий запис…"), FALSE, "add-account");
     mac_menu_sep(m);
     if (s->kind == SRC_SMART) IT(5, MT("Edit Smart Mailbox…", "Изменить смарт-ящик…", "Змінити розумну скриньку…"));
     if (s->kind == SRC_SMART || (s->kind == SRC_BOX && !*role) || (s->kind == SRC_VIP && *s->key) || (s->kind == SRC_FLAG && s->id)) IT(1, MT("Rename…", "Переименовать…", "Перейменувати…"));

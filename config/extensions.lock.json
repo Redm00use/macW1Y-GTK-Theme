@@ -20,7 +20,7 @@
         "50",
         "51"
       ],
-      "sha256": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
+      "sha256": "2f9456a59b0fa53392a75ef6518b90682b2c301ad2a164ba90a97b84fa2613e2",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -32,9 +32,9 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Monterey style spotlight, main menu, finder naming, wine exclusions; clipboard dialog copy-and-close & click-to-paste injection",
       "last_verified": "2026-12-22",
-      "pinned_sha256": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
-      "dir_hash": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
-      "hash": "e026fa1285ff21aeda9cb2acaa337f7a7624a649632ac75525dfcb474a5c5723",
+      "pinned_sha256": "2f9456a59b0fa53392a75ef6518b90682b2c301ad2a164ba90a97b84fa2613e2",
+      "dir_hash": "2f9456a59b0fa53392a75ef6518b90682b2c301ad2a164ba90a97b84fa2613e2",
+      "hash": "2f9456a59b0fa53392a75ef6518b90682b2c301ad2a164ba90a97b84fa2613e2",
       "files": {
         "applications_menu.js": "6376ec6a9923a1bd7e21b96422cd20bffc4e915a808d9e0c84d6d6d702768aa3",
         "applications_menu_v5.js": "6376ec6a9923a1bd7e21b96422cd20bffc4e915a808d9e0c84d6d6d702768aa3",
