@@ -555,6 +555,10 @@ static gboolean pump(Account *a, Conn *c, GError **e);
 
 /* ---- Done here at once, on the server when there is a connection ---- */
 static void op_add(gint64 account, const char *path, gint64 uid, const char *kind, const char *arg) { db_run("INSERT INTO ops(account,path,uid,kind,arg) VALUES(?,?,?,?,?)", "isiss", account, path, uid, kind, arg); }
+/* The same for a letter that is here. One that has just been moved has no number yet: it is found by its Message-ID */
+static gint64 op_msg(gint64 account, const char *path, gint64 id, const char *kind, const char *arg) {
+    return db_run("INSERT INTO ops(account,path,uid,kind,arg,msg,msgid) SELECT ?,?,uid,?,?,id,msgid FROM msgs WHERE id=?", "isssi", account, path, kind, arg, id);
+}
 static gboolean do_append(Account *a, Conn *c, const char *path, const char *flags, const char *file, GError **e) {
     char *d = NULL, tag[16], *q = imap_quote(path);
     gsize n;
@@ -567,19 +571,34 @@ static gboolean do_append(Account *a, Conn *c, const char *path, const char *fla
 }
 static gboolean flush_ops(Account *a, Conn *c, GError **e) {
     for (;;) {
-        sqlite3_stmt *q = db_q("SELECT id, path, uid, kind, arg FROM ops WHERE account=? ORDER BY id LIMIT 1", "i", a->id);
+        sqlite3_stmt *q = db_q("SELECT id, path, uid, kind, arg, msgid FROM ops WHERE account=? ORDER BY id LIMIT 1", "i", a->id);
         if (sqlite3_step(q) != SQLITE_ROW) { sqlite3_finalize(q); return TRUE; }
         gint64 id = sqlite3_column_int64(q, 0), uid = sqlite3_column_int64(q, 2);
-        char *path = g_strdup(col(q, 1)), *kind = g_strdup(col(q, 3)), *arg = g_strdup(col(q, 4)), *qa = imap_quote(arg);
+        char *path = g_strdup(col(q, 1)), *kind = g_strdup(col(q, 3)), *arg = g_strdup(col(q, 4)), *mid = g_strdup(col(q, 5)), *qa = imap_quote(arg);
         sqlite3_finalize(q);
         GError *err = NULL;
-        gboolean ok;
+        gboolean ok, single = !uid && *mid;
+        if (single) {
+            GArray *u = g_array_new(FALSE, FALSE, sizeof(gint64));
+            char *qm = imap_quote(mid);
+            ok = imap_select(a, c, path, NULL, &err) && imap_cmd(c, search_row, u, NULL, a->cancel, &err, "UID SEARCH HEADER MESSAGE-ID %s", qm);
+            g_array_sort(u, cmp_desc);
+            if (ok && u->len) uid = g_array_index(u, gint64, 0);
+            g_array_unref(u); g_free(qm);
+            if (!ok && !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_FAILED)) { g_propagate_error(e, err); g_free(path); g_free(kind); g_free(arg); g_free(mid); g_free(qa); return FALSE; }
+            g_clear_error(&err);
+        }
+        if (!uid && (*kind == '+' || *kind == '-' || !strcmp(kind, "move") || !strcmp(kind, "erase") || !strcmp(kind, "copy"))) { /* it is not there any more */
+            db_run("DELETE FROM ops WHERE id=?", "i", id);
+            g_free(path); g_free(kind); g_free(arg); g_free(mid); g_free(qa);
+            continue;
+        }
         GString *u = g_string_new(NULL);
         g_string_append_printf(u, "%ld", (long)uid);
         if (*kind == '+' || *kind == '-' || !strcmp(kind, "move")) { /* neighbours of the same kind go in one command */
             GString *ids = g_string_new(NULL);
             q = db_q("SELECT id, uid, path, kind, arg FROM ops WHERE account=? AND id>? ORDER BY id LIMIT 400", "ii", a->id, id);
-            while (sqlite3_step(q) == SQLITE_ROW && !strcmp(col(q, 2), path) && !strcmp(col(q, 3), kind) && !strcmp(col(q, 4), arg)) { g_string_append_printf(u, ",%s", col(q, 1)); g_string_append_printf(ids, ",%s", col(q, 0)); }
+            while (!single && sqlite3_step(q) == SQLITE_ROW && !strcmp(col(q, 2), path) && !strcmp(col(q, 3), kind) && !strcmp(col(q, 4), arg) && sqlite3_column_int64(q, 1)) { g_string_append_printf(u, ",%s", col(q, 1)); g_string_append_printf(ids, ",%s", col(q, 0)); }
             sqlite3_finalize(q);
             g_string_prepend(ids, " ");
             g_string_append_printf(ids, "%s%ld", ids->len > 1 ? "," : "", (long)id);
@@ -602,7 +621,7 @@ static gboolean flush_ops(Account *a, Conn *c, GError **e) {
             else ok = TRUE;
             if (ok || g_error_matches(err, G_IO_ERROR, G_IO_ERROR_FAILED)) db_run("DELETE FROM ops WHERE id=?", "i", id);
         }
-        g_string_free(u, TRUE); g_free(path); g_free(kind); g_free(arg); g_free(qa);
+        g_string_free(u, TRUE); g_free(path); g_free(kind); g_free(arg); g_free(mid); g_free(qa);
         if (!ok && err && !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_FAILED)) { g_propagate_error(e, err); return FALSE; }
         if (err) { g_message("mail: the server refused: %s", err->message); g_error_free(err); }
     }
@@ -1018,9 +1037,8 @@ static gpointer send_thread(gpointer p) {
         db_run("DELETE FROM outbox WHERE id=?", "i", w->id);
         if (reply) {
             char *path = db_text("SELECT b.path FROM msgs m JOIN boxes b ON b.id=m.box WHERE m.id=?", "i", reply);
-            gint64 uid = db_int("SELECT uid FROM msgs WHERE id=?", "i", reply);
             db_run("UPDATE msgs SET flags=flags|? WHERE id=?", "ii", (gint64)(fwd ? MF_FORWARDED : MF_ANSWERED), reply);
-            if (path && uid) op_add(db_int("SELECT account FROM msgs WHERE id=?", "i", reply), path, uid, "+", fwd ? "$Forwarded" : "\\Answered");
+            if (path) op_msg(db_int("SELECT account FROM msgs WHERE id=?", "i", reply), path, reply, "+", fwd ? "$Forwarded" : "\\Answered");
             g_free(path);
         }
         tell(E_SENT, a->id, w->id, NULL);

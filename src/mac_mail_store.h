@@ -10,7 +10,7 @@
 
 enum { MF_SEEN = 1, MF_ANSWERED = 2, MF_FLAGGED = 4, MF_DELETED = 8, MF_DRAFT = 16, MF_FORWARDED = 32, MF_JUNK = 64 };
 enum { CAT_PRIMARY, CAT_TRANSACTIONS, CAT_UPDATES, CAT_PROMOTIONS };
-static struct { sqlite3 *h; GRecMutex lock; char *dir; JsonObject *set; } DB;
+static struct { sqlite3 *h; GRecMutex lock, setl; char *dir; JsonObject *set; } DB;
 
 static char *mail_dir(void) { return g_build_filename(g_get_user_data_dir(), "mac-mail", NULL); }
 /* i: gint64, s: text. The arguments follow the ? of the query */
@@ -91,9 +91,9 @@ static gboolean db_open(void) {
         "CREATE INDEX IF NOT EXISTS m_un ON msgs(box) WHERE NOT flags & 1; CREATE INDEX IF NOT EXISTS m_fl ON msgs(color) WHERE flags & 4;"
         "CREATE TABLE IF NOT EXISTS links(msgid TEXT PRIMARY KEY, thread INT) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS l_thr ON links(thread);"
         "CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(who, subject, body, files, tokenize='unicode61 remove_diacritics 0');"
-        "CREATE TABLE IF NOT EXISTS ops(id INTEGER PRIMARY KEY, account INT, path TEXT, uid INT, kind TEXT, arg TEXT);"
+        "CREATE TABLE IF NOT EXISTS ops(id INTEGER PRIMARY KEY, account INT, path TEXT, uid INT, kind TEXT, arg TEXT, msg INT DEFAULT 0, msgid TEXT DEFAULT '');"
         "CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, account INT, file TEXT, rcpt TEXT, due INT, state INT DEFAULT 0, err TEXT DEFAULT '', later INT DEFAULT 0, subject TEXT, tos TEXT, reply_id INT DEFAULT 0, fwd INT DEFAULT 0, draft INT DEFAULT 0);"
-        "CREATE TABLE IF NOT EXISTS vips(addr TEXT PRIMARY KEY, name TEXT); CREATE TABLE IF NOT EXISTS blocked(addr TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS junkers(addr TEXT PRIMARY KEY);"
+        "CREATE TABLE IF NOT EXISTS vips(addr TEXT PRIMARY KEY, name TEXT); CREATE TABLE IF NOT EXISTS blocked(addr TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS junkers(addr TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS catof(addr TEXT PRIMARY KEY, cat INT); CREATE TABLE IF NOT EXISTS muted(thread INTEGER PRIMARY KEY);"
         "CREATE TABLE IF NOT EXISTS people(addr TEXT PRIMARY KEY, name TEXT, used INT, sent INT DEFAULT 0);", NULL, NULL, &err);
     if (err) { g_warning("mail db: %s", err); sqlite3_free(err); return FALSE; }
     return TRUE;
@@ -115,12 +115,13 @@ static void set_save(void) {
     g_file_set_contents_full(f, t, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL);
     g_free(t); json_node_free(n); g_free(f);
 }
-static gint64 opt(const char *k, gint64 def) { return json_object_get_int_member_with_default(DB.set, k, def); }
+/* opt() is asked by the threads of the accounts too; everything else about the settings belongs to the window */
+static gint64 opt(const char *k, gint64 def) { g_rec_mutex_lock(&DB.setl); gint64 r = json_object_get_int_member_with_default(DB.set, k, def); g_rec_mutex_unlock(&DB.setl); return r; }
 static const char *opts(const char *k, const char *def) { return json_object_get_string_member_with_default(DB.set, k, def); }
-static void opt_set(const char *k, gint64 v) { json_object_set_int_member(DB.set, k, v); set_save(); }
-static void opts_set(const char *k, const char *v) { json_object_set_string_member(DB.set, k, v); set_save(); }
+static void opt_set(const char *k, gint64 v) { g_rec_mutex_lock(&DB.setl); json_object_set_int_member(DB.set, k, v); g_rec_mutex_unlock(&DB.setl); set_save(); }
+static void opts_set(const char *k, const char *v) { g_rec_mutex_lock(&DB.setl); json_object_set_string_member(DB.set, k, v); g_rec_mutex_unlock(&DB.setl); set_save(); }
 static JsonArray *opt_list(const char *k) {
-    if (!json_object_has_member(DB.set, k) || !JSON_NODE_HOLDS_ARRAY(json_object_get_member(DB.set, k))) json_object_set_array_member(DB.set, k, json_array_new());
+    if (!json_object_has_member(DB.set, k) || !JSON_NODE_HOLDS_ARRAY(json_object_get_member(DB.set, k))) { g_rec_mutex_lock(&DB.setl); json_object_set_array_member(DB.set, k, json_array_new()); g_rec_mutex_unlock(&DB.setl); }
     return json_object_get_array_member(DB.set, k);
 }
 
