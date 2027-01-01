@@ -2640,45 +2640,69 @@ popover.menu button:active,
   border-radius: 8px;
 }
 
+popover.mac-sequoia-tile-popover > arrow {
+  min-width: 24px;
+  min-height: 12px;
+  background-color: transparent;
+  border: none;
+}
+
+popover.mac-sequoia-tile-popover .mac-tile-chevron {
+  font-size: 19px;
+  margin: -6px 0 -3px 0;
+}
+
 popover.mac-sequoia-tile-popover > contents {
   border-radius: 14px;
-  padding: 6px;
-  min-width: 196px;
+  padding: 10px 0 5px 0;
+  min-width: 198px;
 }
 
 popover.mac-sequoia-tile-popover .mac-tile-section-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: rgba(0, 0, 0, 0.48);
-  padding: 4px 10px 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: alpha(currentColor, 0.45);
+  padding: 0 15px 3px 15px;
+}
+
+popover.mac-sequoia-tile-popover .mac-tile-row {
+  padding: 0 11px;
 }
 
 popover.mac-sequoia-tile-popover separator {
   min-height: 1px;
-  margin: 5px 8px;
-  background-color: rgba(0, 0, 0, 0.10);
+  margin: 8px 15px;
+  background-color: alpha(currentColor, 0.16);
+}
+
+popover.mac-sequoia-tile-popover button.mac-tile-cell {
+  min-width: 37px;
+  min-height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
 }
 
 popover.mac-sequoia-tile-popover button.mac-tile-item {
-  min-height: 26px;
-  padding: 4px 10px;
-  margin: 1px 0;
-  border-radius: 8px;
+  min-height: 24px;
+  padding: 1px 10px;
+  margin: 0 5px;
+  border-radius: 7px;
   border: none;
   box-shadow: none;
   background: transparent;
-  color: var(--mac-text-primary, rgba(0, 0, 0, 0.88));
+  color: inherit;
   font-size: 13px;
   font-weight: 500;
 }
 
+popover.mac-sequoia-tile-popover button.mac-tile-cell:hover,
+popover.mac-sequoia-tile-popover button.mac-tile-cell:focus-visible,
 popover.mac-sequoia-tile-popover button.mac-tile-item:hover,
 popover.mac-sequoia-tile-popover button.mac-tile-item:focus-visible {
-  background-color: rgba(0, 0, 0, 0.07);
-  color: var(--mac-text-primary, rgba(0, 0, 0, 0.88));
-}
-
-popover.mac-sequoia-tile-popover button.mac-tile-item:active {
   background-color: @accent_bg_color;
   color: @accent_fg_color;
 }

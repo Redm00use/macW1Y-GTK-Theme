@@ -493,7 +493,8 @@ class FullscreenWorkspaceManager {
     }
 
     _goesFullscreenWhenMaximized(window) {
-        return this._windowSignals.has(window) && !this._isDesktopWindow(window) &&
+        // filling the desktop under the menu bar was asked for: it stays as it is
+        return !window._macFill && this._windowSignals.has(window) && !this._isDesktopWindow(window) &&
             window.get_window_type() === Meta.WindowType.NORMAL && !window.get_transient_for();
     }
 

@@ -720,6 +720,8 @@ export function populateUniversalWifiContent(container, options = {}) {
         }
     }
 
+    if (!onOpenSettings)
+        return;
     addItemToContainer(container, createMacSeparator());
 
 

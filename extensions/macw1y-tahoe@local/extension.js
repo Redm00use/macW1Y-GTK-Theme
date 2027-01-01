@@ -373,103 +373,6 @@ class QuickSpawn {
     }
 }
 
-// Every new widget is compared with every rule. The Dock brings one set of
-// rules for each edge of the screen, and only one edge is in use.
-class DockRules {
-    constructor(changed) {
-        this._sheets = new Map();
-        this._inject = new InjectionManager();
-        const sheets = this._sheets;
-        this._inject.overrideMethod(St.Theme.prototype, 'unload_stylesheet', original => function (file) {
-            const lean = sheets.get(file.get_uri());
-            if (lean)
-                original.call(this, lean);
-            original.call(this, file);
-        });
-        const source = Gio.SettingsSchemaSource.get_default();
-        const dir = `${GLib.get_user_data_dir()}/gnome-shell/extensions/dash2dock-motion@unmade.space/schemas`;
-        try {
-            const schema = Gio.SettingsSchemaSource.new_from_directory(dir, source, false)
-                .lookup('org.gnome.shell.extensions.dash2dock-motion', true);
-            this._settings = new Gio.Settings({settings_schema: schema});
-            this._settings.connectObject('changed::dock-position', changed, this);
-        } catch {}
-    }
-
-    // The sheet to load in place of the given one
-    lean(file) {
-        if (!this._settings || !file.get_uri().includes('/dash2dock-motion@'))
-            return file;
-        const side = ['top', 'right', 'bottom', 'left'][this._settings.get_enum('dock-position')];
-        const [, bytes] = file.load_contents(null);
-        const other = new RegExp(`#dashtodockContainer\\.(?!${side}\\b)(top|right|bottom|left)\\b`);
-        const base = file.get_parent().get_uri();
-        const css = new TextDecoder().decode(bytes).replace(/\/\*[^]*?\*\//g, '')
-            .replace(/([^{}]+)\{([^{}]*)\}/g, (rule, names, body) => {
-                const kept = names.split(',').filter(n => !other.test(n));
-                return kept.length ? `${kept.join(',')}{${body}}` : '';
-            })
-            .replace(/url\(\s*["']?(?!\w+:|\/)([^"')]+)["']?\s*\)/g, `url("${base}/$1")`);
-        const path = `${GLib.get_user_cache_dir()}/macw1y/dock-${side}.css`;
-        GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
-        GLib.file_set_contents(path, css);
-        const lean = Gio.File.new_for_path(path);
-        this._sheets.set(file.get_uri(), lean);
-        return lean;
-    }
-
-    restore(theme) {
-        const sheets = [...this._sheets];
-        this._sheets.clear();
-        for (const [uri, lean] of sheets) {
-            theme.unload_stylesheet(lean);
-            theme.load_stylesheet(Gio.File.new_for_uri(uri));
-        }
-    }
-
-    destroy() {
-        this.restore(St.ThemeContext.get_for_stage(global.stage).get_theme());
-        this._inject.clear();
-        this._settings?.disconnectObject(this);
-    }
-}
-
-class LeanTheme {
-    constructor() {
-        this._context = St.ThemeContext.get_for_stage(global.stage);
-        this._dock = new DockRules(() => {
-            this._dock.restore(this._context.get_theme());
-            this._trim();
-        });
-        this._id = this._context.connect('changed', () => this._trim());
-        this._trim();
-    }
-
-    _trim() {
-        const theme = this._context.get_theme();
-        if (!theme?.default_stylesheet || !theme.application_stylesheet)
-            return;
-        try {
-            // Our theme is a whole one: the default one below it only doubles the rules
-            if (!theme.application_stylesheet.get_uri().includes('/macW1Y'))
-                return;
-            const lean = new St.Theme({application_stylesheet: theme.application_stylesheet});
-            const sheets = theme.get_custom_stylesheets().map(file => this._dock.lean(file));
-            for (const file of new Map(sheets.map(f => [f.get_uri(), f])).values())
-                lean.load_stylesheet(file);
-            this._context.set_theme(lean);
-        } catch (e) {
-            console.warn(`[macw1y-tahoe] theme: ${e.message}`);
-        }
-    }
-
-    destroy() {
-        this._context.disconnect(this._id);
-        this._dock.destroy();
-        Main.loadTheme();
-    }
-}
-
 // A desktop slides with everything that is on it. Desktop icons hide their
 // window from the window list, and the menu bar comes back only when the slide
 // from a full-screen window is over, so both used to pop in at the end.
@@ -679,7 +582,7 @@ export default class Tahoe extends Extension {
     enable() {
         this._settings = this.getSettings();
         globalThis._macTahoeSettings = this._settings;
-        this._parts = [QuickSpawn, LeanTheme, Appearance, MenuBar, Clock, VolumeFeedback, StartupSound, SpaceContents, Look, Focus].map(Part => {
+        this._parts = [QuickSpawn, Appearance, MenuBar, Clock, VolumeFeedback, StartupSound, SpaceContents, Look, Focus].map(Part => {
             try {
                 return new Part(this._settings);
             } catch (e) {

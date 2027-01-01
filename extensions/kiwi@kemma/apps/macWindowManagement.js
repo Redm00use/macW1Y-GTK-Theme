@@ -13,6 +13,7 @@
 
 
 
+import { arrangeWindows } from './windowTiling.js';
 import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
@@ -51,7 +52,7 @@ const _SEQUOIA_TILE_GAP = 8;
 const _SEQUOIA_EDGE_PX = 24;
 const _SEQUOIA_CORNER_PX = 64;
 
-function _computeSequoiaTileRect(zone, wa) {
+export function _computeSequoiaTileRect(zone, wa) {
     const g = _SEQUOIA_TILE_GAP;
     const x0 = wa.x + g;
     const y0 = wa.y + g;
@@ -94,7 +95,7 @@ function _detectSequoiaTileZone(px, py, wa, isNearMenubar) {
     if (py >= wa.y + wa.height - _SEQUOIA_EDGE_PX)
         return 'bottom';
     if (isNearMenubar)
-        return 'fullscreen';
+        return 'fill';
     return null;
 }
 
@@ -181,8 +182,23 @@ function _animateWindowFrameMorph(win, fromRect, toRect, duration = 220) {
     } catch (_) {}
 }
 
-function _applySequoiaTile(win, zone) {
+// The whole desktop between the menu bar and the Dock: no gaps and no round corners,
+// both stay in sight. Full screen on a desktop of its own is the green button's work.
+export function fillDesktop(win, from = null) {
+    if (!win || win.window_type !== Meta.WindowType.NORMAL || !win.can_maximize()) return false;
+    const old = from ?? win.get_frame_rect();
+    win._macFill = true;
+    win._macSequoiaTiled = false;
+    if (win.is_fullscreen()) win.unmake_fullscreen();
+    win.maximize();
+    const wa = Main.layoutManager.getWorkAreaForMonitor(win.get_monitor());
+    _animateWindowFrameMorph(win, old, wa, 240);
+    return true;
+}
+
+export function _applySequoiaTile(win, zone) {
     if (!win || !zone) return false;
+    if (zone === 'fill') return fillDesktop(win);
     try {
         const monitor = win.get_monitor?.() ?? Main.layoutManager.primaryIndex;
         const wa = Main.layoutManager.getWorkAreaForMonitor(monitor);
@@ -193,6 +209,26 @@ function _applySequoiaTile(win, zone) {
             if (fromRect && fromRect.width >= 200 && fromRect.height >= 150) {
                 win._macPreTileRect = { x: fromRect.x, y: fromRect.y, width: fromRect.width, height: fromRect.height };
             }
+        }
+        if (win.is_fullscreen()) {
+            // back on the desktop first: the menu bar and the Dock take their room there again
+            animateExitFullscreen(win, () => {
+                // once the Dock has slid back and its room is known
+                let [room, tries] = ['', 14];
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 110, () => {
+                    if (!win.get_compositor_private() || win.is_fullscreen())
+                        return GLib.SOURCE_REMOVE;
+                    const a = Main.layoutManager.getWorkAreaForMonitor(win.get_monitor());
+                    const now = [a.x, a.y, a.width, a.height].join();
+                    if (now !== room && --tries > 0) {
+                        room = now;
+                        return GLib.SOURCE_CONTINUE;
+                    }
+                    _applySequoiaTile(win, zone);
+                    return GLib.SOURCE_REMOVE;
+                });
+            });
+            return true;
         }
         win._macSequoiaTiled = true;
         if (win.maximized_horizontally || win.maximized_vertically)
@@ -771,15 +807,14 @@ function _onGrabOpBegin(_display, window, op) {
             const isNearMenubar = _dragLeftMenubar && !_draggingWindow._macExitingFullscreen && (frame.y <= menubarBottom + 14 || py <= menubarBottom + 16) && py >= 0;
             const zone = _detectSequoiaTileZone(px, py, wa, isNearMenubar);
 
-            if (zone === 'fullscreen') {
-                if (_snapTileZone !== 'fullscreen' || !_showingTilePreview) {
-                    _snapTileZone = 'fullscreen';
+            if (zone === 'fill') {
+                if (_snapTileZone !== 'fill' || !_showingTilePreview) {
+                    _snapTileZone = 'fill';
                     _snapTileRect = null;
                     _showingTilePreview = true;
                     _snapWindow = _draggingWindow;
                     try {
-                        const mon = Main.layoutManager.monitors[monitor] || Main.layoutManager.primaryMonitor;
-                        _showSequoiaPreview({ x: mon.x + 8, y: mon.y + 8, w: mon.width - 16, h: mon.height - 16 });
+                        _showSequoiaPreview({ x: wa.x + 8, y: wa.y + 8, w: wa.width - 16, h: wa.height - 16 });
                     } catch (_) {}
                 }
             } else if (zone) {
@@ -825,13 +860,12 @@ function _onGrabOpEnd(_display, window, _op) {
         const targetWin = _snapWindow || window || _draggingWindow;
         const zone = _snapTileZone;
         if (targetWin && targetWin.window_type === Meta.WindowType.NORMAL && !targetWin.is_destroyed?.()) {
-            const startRect = targetWin._macPreDragRect || targetWin.get_frame_rect?.();
             targetWin._macPreDragRect = null;
             GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 try {
                     if (targetWin.is_destroyed?.()) return GLib.SOURCE_REMOVE;
-                    if (zone === 'fullscreen') {
-                        animateEnterFullscreen(targetWin, startRect);
+                    if (zone === 'fill') {
+                        fillDesktop(targetWin);
                     } else if (zone) {
                         _applySequoiaTile(targetWin, zone);
                     }
@@ -891,6 +925,7 @@ function _onSizeChange(_wm, actor, whichChange, oldFrameRect) {
     } catch (_) {}
 
     if (whichChange === Meta.SizeChange.UNMAXIMIZE) {
+        win._macFill = false;
         _restoreShrunkActors(false);
         _queueRecomputeFullscreen();
         return;
@@ -1023,7 +1058,7 @@ function _startFullscreenWatcher() {
                             : menubarBottom + 16;
 
                         if (py <= snapY && py >= 0) {
-                            animateEnterFullscreen(win, win.get_frame_rect());
+                            fillDesktop(win);
                         }
                         _queueRecomputeFullscreen();
                     }
@@ -1431,6 +1466,10 @@ function _exportWmDbus() {
                 return JSON.stringify(out);
             },
             TileFocusedWindow(action) {
+                if (action === 'menu') {
+                    globalThis._macTileMenuAt = GLib.get_monotonic_time();
+                    return true;
+                }
                 const win = global.display?.get_focus_window?.();
                 if (!win || !action) return false;
                 if (action === 'fullscreen') {
@@ -1451,6 +1490,8 @@ function _exportWmDbus() {
                     }
                     return false;
                 }
+                if (action.startsWith('arrange:'))
+                    return arrangeWindows(win, action.slice('arrange:'.length));
                 return _applySequoiaTile(win, action);
             },
         };

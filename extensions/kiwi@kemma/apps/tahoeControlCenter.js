@@ -403,6 +403,7 @@ let _enabled = false;
 let _settings = null;
 
 let _ = (m) => m;
+let _ourOpen = null;
 let _origOpen = null;
 let _origClose = null;
 let _origToggle = null;
@@ -1371,6 +1372,12 @@ export async function testOpenPowerModeSubmenu() {
     return false;
 }
 
+// For buttons outside of the Control Center, e.g. the one on the lock screen
+export function openNetworkMenu(sourceActor, nmClient) {
+    return _openWifiSubmenu(sourceActor, { nm: nmClient ?? null });
+}
+globalThis._macOpenNetworkMenu = openNetworkMenu;
+
 async function _openWifiSubmenu(sourceActor, state) {
     if (_activeSubmenu) {
         const wasOpen = _activeSubmenu._sourceActor === sourceActor;
@@ -1427,7 +1434,8 @@ async function _openWifiSubmenu(sourceActor, state) {
             },
             isControlCenter: false,
             onClose: () => _closeActiveSubmenu(),
-            onOpenSettings: (p) => {
+            // no way into the settings past the lock screen
+            onOpenSettings: Main.sessionMode.isLocked || Main.sessionMode.isGreeter ? null : (p) => {
                 try { GLib.spawn_command_line_async('gnome-control-center ' + p); } catch (_) {}
                 _closeActiveSubmenu();
                 _closePanel();
@@ -6512,7 +6520,7 @@ export function enable(settings, gettextFunc) {
         _origOpen = menu.open;
         _origClose = menu.close;
         _origToggle = menu.toggle;
-        menu.open = () => {
+        menu.open = _ourOpen = () => {
             _openPanel();
             return true;
         };
@@ -6544,7 +6552,8 @@ export function disable() {
     }
     try {
         const menu = Main.panel?.statusArea?.quickSettings?.menu;
-        if (menu) {
+        // only what is ours: extensions are not always switched off in reverse order
+        if (menu && menu.open === _ourOpen) {
             if (_origOpen) {
                 menu.open = _origOpen;
                 _origOpen = null;

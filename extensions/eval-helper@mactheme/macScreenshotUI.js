@@ -1789,12 +1789,14 @@ class MacScreenshotController {
             if (!globalThis._macScreenshotNotifPatch && MessageTray.Source?.prototype?.addNotification) {
                 const origAddNotif = MessageTray.Source.prototype.addNotification;
                 globalThis._macScreenshotNotifPatch = origAddNotif;
+                // in the language of the shell, whichever it is
+                const shellTitle = GLib.dgettext('gnome-shell', 'Screenshot captured');
                 MessageTray.Source.prototype.addNotification = function (notification) {
                     try {
                         if (globalThis._macSuppressScreenshotNotif) {
                             const sid = String(this?.id || '');
                             const title = String(notification?.title || '');
-                            if (sid.includes('screenshot') || /знім|screenshot|screen\s*capture/i.test(title)) {
+                            if (sid.includes('screenshot') || title === shellTitle || /знім|screenshot|screen\s*capture/i.test(title)) {
                                 return;
                             }
                         }
@@ -2199,6 +2201,9 @@ class MacScreenshotController {
 
             const scale = St.ThemeContext.get_for_stage(global.stage).scaleFactor || 1;
             const dark = isDarkTheme();
+            const natural = new Gio.Settings({
+                schema_id: 'org.gnome.desktop.peripherals.touchpad',
+            }).get_boolean('natural-scroll');
             const posX = mon.x + mon.width - 186;
             const posY = mon.y + mon.height - 200;
             const cardW = 166;
@@ -2249,11 +2254,11 @@ class MacScreenshotController {
                         return;
                     }
                     thumbBtn.reactive = false;
+                    // on its own it leaves the same way it is thrown
                     thumbBtn.ease({
-                        opacity: 0,
-                        translation_x: 30,
-                        duration: 180,
-                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                        translation_x: mon.x + mon.width - posX + 40,
+                        duration: 320,
+                        mode: Clutter.AnimationMode.EASE_IN_QUAD,
                         onComplete: () => { try { thumbBtn.destroy(); } catch (_) {} },
                     });
                 }
@@ -2396,6 +2401,86 @@ class MacScreenshotController {
                 } else {
                     restorePreviewCard();
                 }
+            });
+
+            // Two fingers to the right throw it past the edge of the screen; let go too
+            // early and it springs back. Finger and card move together.
+            const away = mon.x + mon.width - posX + 40;
+            let speed = 0;
+            let lastAt = 0;
+            let swiping = false;
+            const throwAway = () => {
+                if (this._floatingThumb !== thumbBtn) return;
+                this._floatingThumb = null;
+                thumbBtn.reactive = false;
+                thumbBtn.remove_all_transitions();
+                const left = Math.max(0, away - thumbBtn.translation_x);
+                thumbBtn.ease({
+                    translation_x: away,
+                    duration: Math.round(Math.min(320, Math.max(140, left / Math.max(0.6, speed)))),
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onComplete: () => { try { thumbBtn.destroy(); } catch (_) {} },
+                });
+            };
+            const endSwipe = () => {
+                if (!swiping || this._floatingThumb !== thumbBtn) return;
+                swiping = false;
+                if (thumbBtn.translation_x > cardW * 0.4 || (speed > 0.5 && thumbBtn.translation_x > 12)) {
+                    throwAway();
+                    return;
+                }
+                thumbBtn.ease({
+                    translation_x: 0,
+                    duration: 380,
+                    mode: Clutter.AnimationMode.EASE_OUT_BACK,
+                });
+                scheduleHide();
+            };
+            let settleId = 0;
+            thumbBtn.connect('destroy', () => {
+                if (settleId) GLib.source_remove(settleId);
+                settleId = 0;
+            });
+            thumbBtn.connect('scroll-event', (_a, ev) => {
+                if (state.dragging || this._floatingThumb !== thumbBtn)
+                    return Clutter.EVENT_STOP;
+                if (ev.get_scroll_direction() !== Clutter.ScrollDirection.SMOOTH) {
+                    if (ev.get_scroll_direction() === Clutter.ScrollDirection.RIGHT) throwAway();
+                    return Clutter.EVENT_STOP;
+                }
+                const [dx] = ev.get_scroll_delta();
+                const now = ev.get_time();
+                // content follows the fingers with natural scrolling, and so must the card
+                const sign = natural ? -1 : 1;
+                const step = dx * sign * 10;
+                if (step !== 0) {
+                    if (!swiping) {
+                        swiping = true;
+                        speed = 0;
+                        thumbBtn.remove_all_transitions();
+                        thumbBtn.opacity = 255;
+                        if (this._thumbTimeoutId) GLib.source_remove(this._thumbTimeoutId);
+                        this._thumbTimeoutId = 0;
+                    } else {
+                        speed = speed * 0.6 + step / Math.max(1, now - lastAt) * 0.4;
+                    }
+                    const x = thumbBtn.translation_x + step;
+                    // to the left there is nowhere to go: it only gives a little
+                    thumbBtn.translation_x = x < 0 ? Math.max(-24, thumbBtn.translation_x + step * 0.25) : x;
+                    lastAt = now;
+                }
+                if (settleId) GLib.source_remove(settleId);
+                settleId = 0;
+                if (ev.get_scroll_finish_flags?.() & Clutter.ScrollFinishFlags.HORIZONTAL || (dx === 0 && swiping)) {
+                    endSwipe();
+                } else if (swiping) {
+                    settleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
+                        settleId = 0;
+                        endSwipe();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                }
+                return Clutter.EVENT_STOP;
             });
 
             thumbBtn.connect('enter-event', () => {

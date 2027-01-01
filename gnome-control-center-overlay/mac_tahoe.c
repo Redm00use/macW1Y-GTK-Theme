@@ -329,6 +329,17 @@ static void tahoe_init_css(void) {
         C ".tahoe-wall-pic { border-radius: 6px; background-color: alpha(@window_fg_color, 0.08); }\n"
         C "button.tahoe-wall, " C "button.tahoe-wall:hover { background: none; background-color: transparent; border: none; box-shadow: none; padding: 0; min-width: 0; border-radius: 8px; }\n"
         C "button.tahoe-wall:hover .tahoe-wall-pic { filter: brightness(1.08); }\n"
+        /* Clock Appearance */
+        W "popover.tahoe-clock-pop.tahoe-clock-pop > contents { border-radius: 16px; padding: 10px; background-color: @popover_bg_color; border: 1px solid alpha(@window_fg_color, 0.14); box-shadow: 0 6px 22px rgba(0,0,0,0.28); }\n"
+        C ".tahoe-clock-tip { color: @popover_bg_color; }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card { margin: 0; border: none; box-shadow: none; border-radius: 9px; background-color: alpha(@window_fg_color, 0.05); }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row { min-height: 36px; padding: 0; margin: 0 10px; border-radius: 0; background: none; box-shadow: none; border: none; }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row:not(:last-child) { border-bottom: 1px solid alpha(@window_fg_color, 0.08); }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row label { font-size: 13px; font-weight: 400; }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row > box.header { min-height: 36px; margin: 0; padding: 0; }\n"
+        W ".tahoe-clock-fonts { margin: 11px 0; }\n"
+        W "button.tahoe-clock-font { padding: 0; min-width: 0; min-height: 0; border-radius: 5px; border: 2px solid transparent; background: none; box-shadow: none; }\n"
+        W "button.tahoe-clock-font.chosen { border-color: @accent_bg_color; }\n"
         C ".tahoe-wall-add { border-radius: 6px; background-color: alpha(@window_fg_color, 0.07); padding: 6px 0; }\n"
         );
 #undef C
@@ -354,9 +365,9 @@ static GSettings *tahoe_settings(const char *id) {
     GSettings *s = g_hash_table_lookup(cache, id);
     if (s) return s;
     GSettingsSchemaSource *src = g_settings_schema_source_get_default();
-    GSettingsSchema *schema = src ? g_settings_schema_source_lookup(src, id, TRUE) : NULL;
-    if (!schema) {
-        /* extensions keep their schemas in their own folder */
+    GSettingsSchema *schema = NULL;
+    {
+        /* an extension's own folder first: a copy in the system may be older */
         const char *uuid = g_str_has_suffix(id, "dash2dock-motion") ? "dash2dock-motion@unmade.space"
             : g_str_has_suffix(id, "compiz-alike-magic-lamp-effect") ? TAHOE_LAMP
             : g_str_has_suffix(id, "extensions.kiwi") ? "kiwi@kemma"
@@ -374,11 +385,20 @@ static GSettings *tahoe_settings(const char *id) {
             }
         }
     }
+    if (!schema && src) schema = g_settings_schema_source_lookup(src, id, TRUE);
     if (!schema) return NULL;
     s = g_settings_new_full(schema, NULL, NULL);
     g_settings_schema_unref(schema);
     g_hash_table_insert(cache, g_strdup(id), s);
     return s;
+}
+static gboolean tahoe_has(GSettings *s, const char *key) {
+    GSettingsSchema *schema = NULL;
+    if (!s) return FALSE;
+    g_object_get(s, "settings-schema", &schema, NULL);
+    gboolean has = g_settings_schema_has_key(schema, key);
+    g_settings_schema_unref(schema);
+    return has;
 }
 static GSettings *tahoe_dock(void) { return tahoe_settings("org.gnome.shell.extensions.dash2dock-motion"); }
 

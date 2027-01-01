@@ -477,6 +477,8 @@ const DockedDash = GObject.registerClass({
         this._glassSlab = new Glass.GlassSlab(
             this.dash, this, DockManager.settings);
 
+        this._presetEdges();
+
 
 
         if (Main.layoutManager._startingUp && !macStartupControlled) {
@@ -599,6 +601,9 @@ const DockedDash = GObject.registerClass({
         this.dash.destroy();
         this._intellihide.destroy();
         this._themeManager.destroy();
+        if (this._edgesId)
+            GLib.source_remove(this._edgesId);
+        this._edgesId = 0;
 
         if (this._marginLater) {
             Utils.laterRemove(this._marginLater);
@@ -1523,6 +1528,36 @@ const DockedDash = GObject.registerClass({
 
 
 
+
+    // The icons sit in eight containers, one inside the other. St marks each of them as
+    // the first and then as the last child some time after the icons are in, and every mark
+    // makes it style all the icons again: 14 times, a quarter of a second at login. Marks
+    // that are there already cost nothing, so they are set while the dock is still empty.
+    _presetEdges() {
+        const edges = ['first-child', 'last-child'];
+        const marked = [];
+        for (let actor = this.dash._box; actor && actor !== this; actor = actor.get_parent()) {
+            const parent = actor.get_parent();
+            if (!(actor instanceof St.Widget) || !(parent instanceof St.Widget))
+                continue;
+            const shown = parent.get_children().filter(child => child.visible);
+            edges.forEach((edge, i) => {
+                if (shown.at(-i) === actor && !actor.has_style_pseudo_class(edge)) {
+                    actor.add_style_pseudo_class(edge);
+                    marked.push([actor, parent, edge, i]);
+                }
+            });
+        }
+        // Something may still be put beside them before St looks
+        this._edgesId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            this._edgesId = 0;
+            for (const [actor, parent, edge, i] of marked) {
+                if (parent.get_children().filter(child => child.visible).at(-i) !== actor)
+                    actor.remove_style_pseudo_class(edge);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
 
     _optionalScrollWorkspaceSwitch() {
         const isEnabled = () =>
