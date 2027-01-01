@@ -11920,3 +11920,5 @@ Task #938:
    - `bin/mac-session-preload` перевірено: він лише читає файли кешу в RAM (нічого не видаляє).
    - Перевірено наживо: `Detroit` (`1222140`) має збережений `nvidiav1/GLCache` (`194M`, від `Dec 31 15:15`) і `fozpipelinesv6` (`556M`); причина повторної компіляції у Detroit / завантажень Steam сьогодні — найімовірніше оновлення ядра (`linux-image-7.0.0-48 -> 7.0.0-56`) та запуск `/snap/bin/steam` напряму через `~/.local/share/applications/steam_steam.desktop` (миминаючи `/usr/local/bin/steam`, тому Detroit о `16:35` знову писав у `anv_a7a8`/`iris_*`).
    - Валідація: `bash -n install.sh` OK (`0` кирилиці), `bash -n bin/steam` OK.
+
+1485. 2027-01-01 — Звук входу грає один раз, а не тричі: його запускали автозапуск GNOME (`libcanberra-login-sound`), `eval-helper@mactheme` через `mac-login-sound` і `macw1y-tahoe@local`. Лишився останній, ним керує «Відтворювати звук під час запуску» в «Параметрах» (`autostart/libcanberra-login-sound.desktop`, `install.sh`).

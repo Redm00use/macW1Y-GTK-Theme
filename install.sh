@@ -191,6 +191,7 @@ if [ "${1:-}" = "--mac-update" ]; then
             for _lib in "$SRC_ROOT/lib/"*.so; do
                 [ -f "$HOME/.local/lib/$(basename "$_lib")" ] && cp -f --remove-destination "$_lib" "$HOME/.local/lib/"
             done
+            [ -d "$HOME/.config/autostart" ] && cp -f --remove-destination "$SRC_ROOT/autostart/libcanberra-login-sound.desktop" "$HOME/.config/autostart/" 2>/dev/null
             mkdir -p "$HOME/.local/share/applications"
             if [ -d "$SRC_ROOT/applications" ]; then
                 for _df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
@@ -1906,6 +1907,7 @@ install_sounds() {
     if [ -f "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" ]; then
         mkdir -p "$TARGET_HOME/.config/autostart"
         cp "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" "$TARGET_HOME/.config/autostart/"
+        cp "$SCRIPT_DIR/autostart/libcanberra-login-sound.desktop" "$TARGET_HOME/.config/autostart/"
         chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/autostart"
         log_success "macW1Y startup chime autostart entry added!"
     fi
@@ -3749,6 +3751,7 @@ EOF_CUR_THEME_UP
     fi
     if [ -f "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" ]; then
         sync_or_update_file "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" "$TARGET_HOME/.config/autostart/macw1y-login-sound.desktop" false
+        sync_or_update_file "$SCRIPT_DIR/autostart/libcanberra-login-sound.desktop" "$TARGET_HOME/.config/autostart/libcanberra-login-sound.desktop" false
     fi
     if [ -f "/usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop" ]; then
         sudo sed -i 's/^X-GNOME-Autostart-enabled=.*/X-GNOME-Autostart-enabled=false/' /usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop 2>/dev/null || true
@@ -4324,6 +4327,7 @@ run_clean_update() {
     rm -rf "$TARGET_HOME/.local/share/sounds/macW1Y"
     sudo rm -rf /usr/share/sounds/macW1Y 2>/dev/null || true
     rm -f "$TARGET_HOME/.config/autostart/macw1y-login-sound.desktop"
+    rm -f "$TARGET_HOME/.config/autostart/libcanberra-login-sound.desktop"
     sudo rm -f /usr/local/bin/mac-login-sound
     run_as_user gsettings set org.gnome.desktop.sound theme-name 'macW1Y' 2>/dev/null || true
 

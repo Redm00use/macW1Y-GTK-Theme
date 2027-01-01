@@ -722,7 +722,7 @@
         "50",
         "51"
       ],
-      "sha256": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
+      "sha256": "1954d01aa06b95f4d1022906060f281650487cf99d3e416574921df2b01d2761",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -733,10 +733,10 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
+      "pinned_sha256": "1954d01aa06b95f4d1022906060f281650487cf99d3e416574921df2b01d2761",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7",
-      "dir_hash": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
-      "hash": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
+      "dir_hash": "1954d01aa06b95f4d1022906060f281650487cf99d3e416574921df2b01d2761",
+      "hash": "1954d01aa06b95f4d1022906060f281650487cf99d3e416574921df2b01d2761",
       "files": {
         "airpods-spatial-profile.json": "bfd13a7a7c7131bdb4962451fef393ee5df7ee7363457a35b499056852b71346",
         "airpods_backend.py": "80f7817e6d17d4beaf29372a78d46fcbdbdfce00f19b758d6cd5685496406620",

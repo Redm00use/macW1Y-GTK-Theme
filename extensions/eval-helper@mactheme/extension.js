@@ -5195,10 +5195,6 @@ void main() {
                             });
                         }
 
-                        try {
-                            GLib.spawn_command_line_async('/usr/local/bin/mac-login-sound');
-                        } catch (_) {}
-
                         if (lm._systemBackground) {
                             try { lm._systemBackground.destroy(); } catch (_) {}
                             lm._systemBackground = null;
