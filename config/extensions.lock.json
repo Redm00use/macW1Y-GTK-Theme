@@ -1242,7 +1242,7 @@
         "50",
         "51"
       ],
-      "sha256": "c932aa5ffa91832bbdbbae2ccf65f4b010b6183811e1f5e82149ca7ab06f9bab",
+      "sha256": "e6815c582d54a74e522518c73387369e27dd328eab26105cbd352af26af9616e",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -1303,15 +1303,15 @@
         "dist/osdManager.js": "143779f9fba9ced397540b43a44393a73c33e37f13db110f5801c9a74c139c27",
         "dist/panelMenuManager.js": "fb022e30f6e28f4a73ae0447a887f0fe0895a97f422fb70aa6f3a50bb9228796",
         "dist/quickSettingsManager.js": "0d35423c00d6fd202792502adc1fdc74123079485976077dd4aaf91e96fed154",
-        "dist/uiManager.js": "0933ecd3d017a701905da5992d4a559bfbeebe2214edb55c9589f89c22c078a9",
+        "dist/uiManager.js": "9a8216551dfc55e0123c6dc9c36a6e1b20598d6b3bfe694b21b39fcbbc96043d",
         "dist/uniformCompat.js": "04026378d8b31ec0899c60bc9d9b4135e86a55998e80e54b418042b76c39f987",
         "dist/utils.js": "8681e3747833154a9dcf2c62f537688940f29bfeab51987942747d57586f3724",
         "dist/windowListService.js": "d3269524445c9faf0f5688d3188885c792fd18ff691219fd48eda9531c8bb2a5",
         "dist/rendering/backdropGlass.js": "0ea3e4304d810634924b6432a9b0e76158fb0e1685dc07c56e7ea7bdf2de4a2a"
       },
-      "pinned_sha256": "c932aa5ffa91832bbdbbae2ccf65f4b010b6183811e1f5e82149ca7ab06f9bab",
-      "dir_hash": "c932aa5ffa91832bbdbbae2ccf65f4b010b6183811e1f5e82149ca7ab06f9bab",
-      "hash": "c932aa5ffa91832bbdbbae2ccf65f4b010b6183811e1f5e82149ca7ab06f9bab"
+      "pinned_sha256": "e6815c582d54a74e522518c73387369e27dd328eab26105cbd352af26af9616e",
+      "dir_hash": "e6815c582d54a74e522518c73387369e27dd328eab26105cbd352af26af9616e",
+      "hash": "e6815c582d54a74e522518c73387369e27dd328eab26105cbd352af26af9616e"
     },
     "macw1y-touchpad-gestures@mactheme": {
       "uuid": "macw1y-touchpad-gestures@mactheme",

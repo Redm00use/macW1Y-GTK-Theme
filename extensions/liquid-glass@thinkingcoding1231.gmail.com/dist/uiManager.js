@@ -868,6 +868,10 @@ export class UIManager {
 
         if (isUnpositioned && this.menu) {
             const bp = this.menu._boxPointer;
+            // The shell shows a menu before telling it which item it hangs from. Until then
+            // the glass would stand in the middle of the screen, away from the text.
+            if (bp && !bp._sourceActor && this.menu.sourceActor?.mapped)
+                bp.setPosition(this.menu.sourceActor, this.menu._arrowAlignment ?? 0);
             if (bp && bp._sourceActor && bp._sourceActor.mapped && typeof bp._reposition === 'function') {
                 try {
                     const box = new Clutter.ActorBox();
