@@ -93,11 +93,6 @@ export default class DashAnimatorExtension extends Extension {
       }, 500);
     }
 
-    global.display.connectObject(
-      'in-fullscreen-changed', () => this._onFullScreen(),
-      this
-    );
-
     this.animator.enable();
     this._connectThemeSettings();
     this._initWaylandDndBridge();
@@ -1131,21 +1126,6 @@ export default class DashAnimatorExtension extends Extension {
   _endAnimation() {
     if (this.animator)
       this.animator._endAnimation();
-  }
-
-  _onFullScreen() {
-
-    const isFullscreen = global.display.get_monitor_in_fullscreen(
-      global.display.get_current_monitor()
-    );
-    if (isFullscreen) {
-      if (this.dashContainer && this.dashContainer._animateOut)
-        this.dashContainer._animateOut(0.1, 0);
-    } else {
-
-      if (this.dashContainer && this.dashContainer._animateIn)
-        this.dashContainer._animateIn(0.3, 0.1);
-    }
   }
 
   _startAnimation() {

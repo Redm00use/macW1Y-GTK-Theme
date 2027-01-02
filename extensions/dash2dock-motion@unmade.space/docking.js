@@ -448,8 +448,7 @@ const DockedDash = GObject.registerClass({
 
 
 
-        this.connect('notify::allocation',
-            Main.layoutManager._queueUpdateRegions.bind(Main.layoutManager));
+        this.connect('notify::allocation', () => this._syncStrut());
 
 
 
@@ -528,17 +527,24 @@ const DockedDash = GObject.registerClass({
 
     _untrackDock() {
         Main.layoutManager.untrackChrome(this);
+        this._dropStrut();
     }
 
     _trackDock() {
         if (DockManager.settings.dockFixed) {
             if (this.get_parent())
                 Main.layoutManager.removeChrome(this);
-            Main.layoutManager.addChrome(this, {
-                trackFullscreen: false,
-                affectsStruts: true,
-            });
+            Main.layoutManager.addChrome(this, {trackFullscreen: false});
+            this._strut ??= new Clutter.Actor({name: 'dashtodockStrut', opacity: 0});
+            if (!this._strut.get_parent()) {
+                Main.layoutManager.addChrome(this._strut, {
+                    trackFullscreen: false,
+                    affectsStruts: true,
+                });
+            }
+            this._syncStrut();
         } else {
+            this._dropStrut();
             if (this.get_parent())
                 Main.layoutManager.removeChrome(this);
             Main.layoutManager.addChrome(this);
@@ -546,6 +552,31 @@ const DockedDash = GObject.registerClass({
 
 
         this._resetPosition();
+    }
+
+    // The place windows leave for the Dock. It is an actor of its own: as the
+    // strut followed the sliding Dock, every frame changed the work area, laid
+    // the windows out again and restarted the animation of the Dock itself.
+    _syncStrut() {
+        if (!this._strut?.get_parent()) {
+            Main.layoutManager._queueUpdateRegions();
+            return;
+        }
+        if (DockManager.settings.manualhide) {
+            this._strut.set_size(0, 0);
+        } else if (this._slider.slide_x === 1) {
+            const [x, y] = this.get_transformed_position();
+            const [width, height] = this.get_transformed_size();
+            if ([x, y, width, height].every(Number.isFinite)) {
+                this._strut.set_position(Math.round(x), Math.round(y));
+                this._strut.set_size(Math.round(width), Math.round(height));
+            }
+        }
+    }
+
+    _dropStrut() {
+        this._strut?.destroy();
+        this._strut = null;
     }
 
     _initialize() {
@@ -588,6 +619,7 @@ const DockedDash = GObject.registerClass({
             GLib.source_remove(this._fullscreenBarrierIdleId);
             this._fullscreenBarrierIdleId = 0;
         }
+        this._dropStrut();
         this._magnifier.destroy();
         this._magnifier = null;
         this._glassSlab.destroy();
@@ -1034,7 +1066,27 @@ const DockedDash = GObject.registerClass({
         }
     }
 
+    // While desktops slide, the Dock is part of the desktop that owns it and
+    // stands where the slide puts it; nothing else may move it then.
+    followSlide(shown) {
+        if (!this._inSlide) {
+            this._inSlide = true;
+            this.dash.iconAnimator.start();
+        }
+        this._removeAnimations();
+        this._slider.slide_x = shown;
+    }
+
+    endSlide() {
+        if (!this._inSlide || this._isDestroyed)
+            return;
+        this._inSlide = false;
+        this._updateDashVisibility();
+    }
+
     _animateIn(time, delay) {
+        if (this._inSlide)
+            return;
         if (this._intellihideIsEnabled)
             this._disableUnredirect();
         this._dockState = State.SHOWING;
@@ -1066,6 +1118,8 @@ const DockedDash = GObject.registerClass({
     }
 
     _animateOut(time, delay) {
+        if (this._inSlide)
+            return;
         this._dockState = State.HIDING;
 
         try { globalThis._liquidGlassDockSync?.(); } catch (_e) {}

@@ -14,6 +14,8 @@
 
 
 import { arrangeWindows } from './windowTiling.js';
+import { setRevealed } from './menuBarReveal.js';
+import * as Transition from './fullscreenTransition.js';
 import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
@@ -358,7 +360,14 @@ function _restoreShrunkActors(animated = true) {
     _shrunkActors.clear();
 }
 
+let _panelDark = false;
+let _panelOwnStyle = null;
+
 function _setPanelSolidDarkStyle(enable) {
+    // Clearing a style that was never set wiped the transparent look of the bar
+    if (_panelDark === enable)
+        return;
+    _panelDark = enable;
     try {
         const panelBox = _getPanelBox();
         const panel = Main.panel;
@@ -369,6 +378,7 @@ function _setPanelSolidDarkStyle(enable) {
                 panelBox.set_style('background-color: #000000 !important; background: #000000 !important; border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.60) !important;');
             }
             if (panel) {
+                _panelOwnStyle = panel.get_style();
                 panel.set_style('background-color: #000000 !important; background: #000000 !important; background-gradient-direction: none !important;');
                 panel.remove_style_class_name('tahoe-ink-dark');
                 panel.add_style_class_name('tahoe-ink-light');
@@ -381,7 +391,7 @@ function _setPanelSolidDarkStyle(enable) {
                 panelBox.set_style('');
             }
             if (panel) {
-                panel.set_style('');
+                panel.set_style(_panelOwnStyle ?? '');
             }
             if (bmsBg) {
                 bmsBg.opacity = 255;
@@ -393,6 +403,7 @@ function _setPanelSolidDarkStyle(enable) {
                 panel.queue_redraw?.();
             }
         }
+        setRevealed(enable);
     } catch (_) {}
 }
 
@@ -480,8 +491,11 @@ export function animateEnterFullscreen(win, startRect = null) {
     }
 }
 
-function _startMenubarDockUnfullscreenAnim() {
+function _startMenubarDockUnfullscreenAnim(win) {
     _isUnfullscreenAnimating = true;
+    // The desktop slides in with its own menu bar and Dock
+    if (win._kiwi_slidesBack)
+        return;
 
     const panelBox = _getPanelBox();
     const panelHeight = _getPanelHeight();
@@ -524,9 +538,11 @@ function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null
     _isUnfullscreenAnimating = false;
     if (win) {
         win._macExitingFullscreen = false;
+        // The next full screen starts from wherever the window is by then
+        win._macFullscreenFromRect = null;
         _destroyFullscreenAnimClone(win);
         const actor = win.get_compositor_private();
-        if (actor && !actor.is_finalized?.()) {
+        if (actor && !actor.is_finalized?.() && !Transition.isRunning(actor)) {
             actor.opacity = 255;
             actor.translation_x = 0;
             actor.translation_y = 0;
@@ -554,7 +570,7 @@ function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null
     _queueRecomputeFullscreen();
 }
 function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, callUnmakeFullscreen, onComplete = null) {
-    _startMenubarDockUnfullscreenAnim();
+    _startMenubarDockUnfullscreenAnim(win);
     const animGen = (win._macFsAnimGen = (win._macFsAnimGen || 0) + 1);
     _destroyFullscreenAnimClone(win);
 
@@ -583,6 +599,10 @@ function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, cal
         }
         return GLib.SOURCE_REMOVE;
     });
+
+    // The picture of the window is moved by fullscreenTransition
+    if (Transition.isEnabled())
+        return;
 
     try {
         const scaleX = fsRect.width / Math.max(1, targetRect.width);
@@ -1291,14 +1311,40 @@ function _queueRecomputeFullscreen() {
     });
 }
 
+// The bar keeps its place among the struts while it slides in over a full-screen
+// window; read from where it is drawn, it gave the space to every window behind
+function _holdPanelStrut(hold) {
+    const box = _getPanelBox();
+    if (!box)
+        return;
+    delete box.get_transformed_position;
+    if (hold) {
+        box.get_transformed_position = function () {
+            const [x, y] = Object.getPrototypeOf(this).get_transformed_position.call(this);
+            return [x, y - this.translation_y];
+        };
+    }
+}
+
+function _activeSpaceIsFullscreen() {
+    const ws = global.workspace_manager?.get_active_workspace();
+    return !!ws?.list_windows().some(w => !w.minimized && w.is_fullscreen() &&
+        w.window_type === Meta.WindowType.NORMAL && w.get_monitor() === Main.layoutManager.primaryIndex);
+}
+
+// A full-screen space has no menu bar: it comes and goes with Mission Control
+function _followMissionControl() {
+    if (!Main.overview.visible)
+        return;
+    const shown = _activeSpaceIsFullscreen()
+        ? Math.min(1, Main.overview._overview.controls._stateAdjustment.value) : 1;
+    _getPanelBox().opacity = Math.round(255 * shown);
+}
+
 function _recomputeFullscreen() {
     let hasFS = false;
     try {
-        const ws = global.workspace_manager?.get_active_workspace();
-        if (ws) {
-            const windows = ws.list_windows?.() || [];
-            hasFS = windows.some(w => !w.minimized && w.is_fullscreen() && w.window_type === Meta.WindowType.NORMAL);
-        }
+        hasFS = _activeSpaceIsFullscreen();
         if (!hasFS) {
             hasFS = global.display.get_monitor_in_fullscreen(Main.layoutManager.primaryIndex);
         }
@@ -1329,7 +1375,9 @@ function _recomputeFullscreen() {
         _startFullscreenWatcher();
 
 
-        _hideDockAnimated();
+        // A fixed Dock follows the slide and hides by itself
+        if (_dockRevealed)
+            _hideDockAnimated();
 
 
         if (!Main.overview?.visible && !_isAnyPanelMenuOpen() && !_panelRevealed) {
@@ -1386,10 +1434,6 @@ function _recomputeFullscreen() {
             _panelRevealed = false;
             _panelHiding = false;
 
-            const dc = _getDockContainer();
-            if (dc && typeof dc._animateIn === 'function') {
-                try { dc._animateIn(0.3, 0.1); } catch (_) {}
-            }
             _dockRevealed = false;
         }
     }
@@ -1560,24 +1604,23 @@ export function enable() {
                 panelBox.translation_y = 0;
             }
             _setPanelTrackFullscreen(false);
+            if (panelBox)
+                panelBox.visible = true;
+            _followMissionControl();
         })]);
-        _signals.push([Main.overview, Main.overview.connect('hiding', () => {
-            if (_hasFullscreen && !_isAnyPanelMenuOpen()) {
-                _cancelPanelHide();
-                _panelRevealed = false;
-                _panelHiding = false;
-                _setPanelSolidDarkStyle(false);
-                const panelBox = _getPanelBox();
-                if (panelBox) {
-                    panelBox.remove_all_transitions();
-                    panelBox.translation_y = 0;
-                    panelBox.visible = false;
-                }
-                _setPanelTrackFullscreen(true);
-                try { Main.layoutManager?._updateVisibility?.(); } catch (_) {}
-            }
+        const state = Main.overview._overview?.controls?._stateAdjustment;
+        if (state)
+            _signals.push([state, state.connect('notify::value', _followMissionControl)]);
+        _signals.push([Main.overview, Main.overview.connect('hidden', () => {
+            const panelBox = _getPanelBox();
+            panelBox?.remove_all_transitions();
+            if (_hasFullscreen && !_panelRevealed && panelBox)
+                panelBox.visible = false;
+            _setPanelTrackFullscreen(true);
+            if (panelBox)
+                panelBox.opacity = 255;
+            _queueRecomputeFullscreen();
         })]);
-        _signals.push([Main.overview, Main.overview.connect('hidden', () => _queueRecomputeFullscreen())]);
         _signals.push([Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => {
             if (_hasFullscreen)
                 _createEdgeTriggers();
@@ -1586,6 +1629,7 @@ export function enable() {
         console.warn(`[macWindowManagement] connect error: ${e}`);
     }
 
+    _holdPanelStrut(true);
     _queueRecomputeFullscreen();
     _enableGlobalWindowCorners();
 }
@@ -1824,6 +1868,7 @@ export function disable() {
     _enabled = false;
     _disableGlobalWindowCorners();
 
+    _holdPanelStrut(false);
     if (globalThis._macWindowManagement) {
         delete globalThis._macWindowManagement;
     }

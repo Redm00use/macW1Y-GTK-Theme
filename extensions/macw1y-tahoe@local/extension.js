@@ -432,15 +432,20 @@ class SpaceContents {
     }
 
     _menuBars(slide, monitor) {
-        const full = g => g.workspace.list_windows().some(w => w.get_monitor() === monitor.index && w.is_fullscreen());
+        const full = g => g.workspace._macWasFullscreen || g.workspace.list_windows().some(w => w.get_monitor() === monitor.index && w.is_fullscreen());
         const groups = slide._workspaceGroups;
         // Between two desktops the menu bar stands still.
         if (!groups.some(full))
             return;
         const box = Main.layoutManager.panelBox;
         for (const group of groups) {
-            if (full(group))
+            if (full(group)) {
+                // A full-screen space has no wallpaper, only black
+                group._background?.add_child(new St.Widget({
+                    style: 'background-color: black;', width: monitor.width, height: monitor.height,
+                }));
                 continue;
+            }
             group.add_child(new Clutter.Clone({source: box, width: monitor.width, height: Main.panel.height}));
         }
         // The Dock goes down and comes up along with the slide, not after it.
@@ -449,12 +454,13 @@ class SpaceContents {
         const follow = () => {
             const p = Math.max(0, Math.min(groups.length - 1, slide.progress));
             const at = Math.floor(p);
-            const part = shown[at] + ((shown[at + 1] ?? shown[at]) - shown[at]) * (p - at);
-            dock._slider.remove_all_transitions();
-            dock._slider.slide_x = part;
+            dock.followSlide(shown[at] + ((shown[at + 1] ?? shown[at]) - shown[at]) * (p - at));
         };
-        if (dock?._slider && !dock._autohideIsEnabled)
+        if (dock?.followSlide && dock.has_style_class_name('fixed')) {
             slide.connect('notify::progress', follow);
+            slide.connect('destroy', () => dock.endSlide());
+            follow();
+        }
         this._slides = (this._slides ?? 0) + 1;
         box.opacity = 0;
         slide.connect('destroy', () => {

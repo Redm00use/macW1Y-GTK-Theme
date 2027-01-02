@@ -710,6 +710,7 @@ class FullscreenWorkspaceManager {
 
 
         window._kiwi_isolated = true;
+        window._kiwi_slidesBack = true;
         window._kiwi_fullscreenWorkspaceIndex = finalTargetIndex;
         this._fullscreenWorkspaces.set(finalTargetIndex, window);
 
@@ -797,6 +798,17 @@ class FullscreenWorkspaceManager {
         }
     }
 
+    // The desktop that is left keeps the look of a full-screen one in the slide,
+    // although its window is no longer there
+    _slideFrom(index, activate) {
+        const left = index === undefined ? null : this._getWorkspaceManager()?.get_workspace_by_index(index);
+        if (left)
+            left._macWasFullscreen = true;
+        activate();
+        if (left)
+            delete left._macWasFullscreen;
+    }
+
     _executeWindowRestore(window, originalIndex, fullscreenWsIndex) {
         const wm = this._getWorkspaceManager();
         if (!wm)
@@ -814,11 +826,12 @@ class FullscreenWorkspaceManager {
         if (targetWs) {
             window.change_workspace(targetWs);
 
-            this._activateWorkspaceWithSlowAnimation(targetWs, window);
+            this._slideFrom(fullscreenWsIndex, () => this._activateWorkspaceWithSlowAnimation(targetWs, window));
         }
 
 
         window._kiwi_originalWorkspaceIndex = undefined;
+        window._kiwi_slidesBack = false;
 
 
         if (fullscreenWsIndex !== undefined && fullscreenWsIndex > 0) {
@@ -858,7 +871,7 @@ class FullscreenWorkspaceManager {
                 originalIndex !== undefined && originalIndex >= 0 && originalIndex < wm.n_workspaces) {
                 const ws = wm.get_workspace_by_index(originalIndex);
                 if (ws && !ws.active) {
-                    this._activateWorkspaceWithSlowAnimation(ws);
+                    this._slideFrom(fullscreenWsIndex, () => this._activateWorkspaceWithSlowAnimation(ws));
                 }
             }
 
