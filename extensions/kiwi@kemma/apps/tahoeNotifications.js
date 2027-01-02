@@ -2471,6 +2471,8 @@ function _syncNcHeight(p) {
             }
             listH = Math.max(lh || 0, sumH);
         }
+        if (p.widgets)
+            listH += p.widgets.height + 60; // with the paddings and the row of "Edit Widgets"
         const neededH = Math.max(70, listH + 70);
         const targetH = Math.min(maxH, neededH);
 
@@ -2487,6 +2489,7 @@ function _syncNcHeight(p) {
             onUpdate: () => {
                 try {
                     p.panelBg.set_size(p.box.width, p.box.height);
+                    p.widgets?._place();
                     for (const s of p.stacks) {
                         if (s.kind === 'cards')
                             _syncCards(p, monitor, s);
@@ -3198,7 +3201,9 @@ function _buildPanel(merges = null) {
         x_expand: true,
         y_expand: false,
     });
-    scroll.add_child(list);
+    const stream = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_expand: false, style: 'padding-bottom: 12px;'});
+    stream.add_child(list);
+    scroll.add_child(stream);
     box.add_child(scroll);
 
     const editFooter = new St.BoxLayout({
@@ -3221,9 +3226,10 @@ function _buildPanel(merges = null) {
             editWidgetsBtn.set_style(editWidgetsBtn.hover ? EDIT_PILL_HOVER : EDIT_PILL_STYLE);
         } catch (_) {}
     });
-    editWidgetsBtn.connect('clicked', async () => {
-        try { _close(true); } catch (_) {}
-        await _openWidgetGallery();
+    editWidgetsBtn.visible = !!_widgetController();
+    editWidgetsBtn.connect('clicked', () => {
+        try { closeNC(); } catch (_) {}
+        _openWidgetGallery('nc');
     });
     editFooter.add_child(editWidgetsBtn);
     box.add_child(editFooter);
@@ -3241,6 +3247,8 @@ function _buildPanel(merges = null) {
         box,
         panelBg,
         list,
+        stream,
+        widgets: null,
         scroll,
         editWidgetsBtn,
         gbfEffect,
@@ -3252,6 +3260,7 @@ function _buildPanel(merges = null) {
         _closing: false,
     };
     _nc = p;
+    _showNcWidgets(p);
 
     try {
         p.inkUnwatch = watchInk(() => _applyNcInk());
@@ -3266,6 +3275,7 @@ function _buildPanel(merges = null) {
                 panelBg.set_size(box.width, box.height);
             } catch (_) {}
             try {
+                p.widgets?._place();
                 for (const s of p.stacks) {
                     if (s.kind === 'cards')
                         _syncCards(p, monitor, s);
@@ -3285,6 +3295,7 @@ function _buildPanel(merges = null) {
         if (vadj) {
             const vadjId = vadj.connect('notify::value', () => {
                 try {
+                    p.widgets?._place();
                     for (const s of p.stacks || []) {
                         if (s.kind === 'cards')
                             _syncCards(p, monitor, s);
@@ -3897,21 +3908,43 @@ function _getDesktopWidgetsSettings() {
     }
 }
 
-async function _openWidgetGallery() {
+// The widgets of the desktop-widgets extension, while it is on.
+function _widgetController() {
+    const ext = Main.extensionManager?.lookup?.('desktop-widgets@r3nhick');
+    return ext?.stateObj?._controller ?? null;
+}
+function _openWidgetGallery(target = 'desktop') {
     try {
-        if (globalThis.__macWidgetGallery?.open) {
-            await globalThis.__macWidgetGallery.open();
-            return;
-        }
-        const galUri = `${resolveExtUri('desktop-widgets@r3nhick', 'widgetGallery.js')}?v=${Date.now()}`;
-        const { WidgetGallery } = await import(galUri);
-        const dwExt = Main.extensionManager?.lookup?.('desktop-widgets@r3nhick');
-        const ctrl = dwExt?.stateObj?._controller || null;
-        const gal = new WidgetGallery(ctrl);
-        globalThis.__macWidgetGallery = gal;
-        await gal.open();
+        _widgetController()?.openGallery(target);
     } catch (e) {
-        console.warn(`[tahoe-nc] _openWidgetGallery error: ${e}`);
+        console.warn(`[tahoe-nc] widget gallery: ${e}`);
+    }
+}
+// The widgets under the notifications, as in the Notification Center of macOS.
+function _showNcWidgets(p) {
+    const ctrl = _widgetController();
+    try {
+        p.widgets?.destroy();
+        p.widgets = null;
+        if (!ctrl)
+            return;
+        const column = ctrl.buildNotificationCenter(() => {
+            if (_nc === p && !p._closing)
+                _showNcWidgets(p);
+        });
+        if (!column.get_n_children()) {
+            column.destroy();
+        } else {
+            column.x_align = Clutter.ActorAlign.CENTER;
+            column.x_expand = true;
+            column.y_align = Clutter.ActorAlign.START;
+            p.widgets = column;
+            column.connect('destroy', () => { if (p.widgets === column) p.widgets = null; });
+            p.stream.add_child(column);
+        }
+        _syncNcHeight(p);
+    } catch (e) {
+        console.warn(`[tahoe-nc] widgets: ${e}`);
     }
 }
 

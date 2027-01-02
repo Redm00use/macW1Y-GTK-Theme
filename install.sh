@@ -2154,11 +2154,6 @@ install_extensions() {
     run_as_user gsettings set org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com shadow-radius 51.0 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com shadow-intensity 0.0 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com glass-blur-downscale 1 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick style-border-radius 35 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick blur-radius-px 1 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick tint-alpha-pct 20 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick style-shadow-size 30 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick show-panel-icon false 2>/dev/null || true
     # Dash2Dock Motion (Primary macW1Y Dock)
     run_as_user gsettings set org.gnome.shell.extensions.dash2dock-motion dash-max-icon-size 54 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.dash2dock-motion icon-size-fixed true 2>/dev/null || true
