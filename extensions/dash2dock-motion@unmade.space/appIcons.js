@@ -2709,7 +2709,7 @@ export function positionItemLabel(item) {
 
 export function itemShowLabel() {
     /* eslint-disable no-invalid-this */
-    if (!this._labelText || !this.label.get_stage())
+    if (!this._labelText || !this.label?.get_stage())
         return;
 
     try {

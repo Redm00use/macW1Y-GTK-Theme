@@ -2176,6 +2176,99 @@ class MacScreenshotController {
         return pill;
     }
 
+    // Lays an invisible window of a small client over the thumbnail, see thumbDrag.js.
+    // Returns null where there is no Wayland client to speak of: the shell's own
+    // dragging stays in charge then.
+    _launchThumbClient(filePath, x, y, w, h, dark, onEvent, onReady) {
+        if (Meta.is_wayland_compositor && !Meta.is_wayland_compositor())
+            return null;
+        const argv = ['gjs', '-m', this._extensionDir.get_child('thumbDrag.js').get_path(),
+            filePath, `${w}`, `${h}`, dark ? '1' : '0'];
+        let client = null;
+        let proc = null;
+        try {
+            const launcher = new Gio.SubprocessLauncher({
+                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE,
+            });
+            launcher.setenv('GDK_BACKEND', 'wayland', true);
+            launcher.setenv('GSK_RENDERER', 'cairo', true);
+            if (Meta.WaylandClient.new_subprocess) {
+                client = Meta.WaylandClient.new_subprocess(global.context, launcher, argv);
+                proc = client.get_subprocess();
+            } else {
+                try {
+                    client = Meta.WaylandClient.new(global.context, launcher);
+                } catch (_) {
+                    client = Meta.WaylandClient.new(launcher);
+                }
+                proc = client.spawnv(global.display, argv);
+            }
+            launcher.close?.();
+        } catch (e) {
+            console.warn(`[screenshot] thumbnail client: ${e.message}`);
+            return null;
+        }
+
+        let closed = false;
+        let createdId = 0;
+        const unhook = () => {
+            if (createdId) global.display.disconnect(createdId);
+            createdId = 0;
+        };
+        createdId = global.display.connect('window-created', (_d, win) => {
+            if (!client.owns_window(win))
+                return;
+            unhook();
+            const focused = global.display.focus_window;
+            try {
+                if (win.hide_from_window_list) win.hide_from_window_list();
+                else client.hide_from_window_list?.(win);
+            } catch (_) {}
+            try {
+                if (win.set_type) win.set_type(Meta.WindowType.DOCK);
+                else client.make_dock?.(win);
+            } catch (_) {}
+            const place = () => {
+                win.make_above();
+                win.stick();
+                win.move_frame(true, x, y);
+            };
+            place();
+            const actor = win.get_compositor_private();
+            const shown = actor?.connect('first-frame', () => {
+                actor.disconnect(shown);
+                if (closed) return;
+                place();
+                if (global.display.focus_window === win)
+                    focused?.focus(global.get_current_time());
+                onReady();
+            });
+        });
+
+        const out = Gio.DataInputStream.new(proc.get_stdout_pipe());
+        const next = () => out.read_line_async(GLib.PRIORITY_DEFAULT, null, (_o, res) => {
+            let line = null;
+            try {
+                [line] = out.read_line_finish_utf8(res);
+            } catch (_) {}
+            if (line === null) {
+                unhook();
+                if (!closed) onEvent(['gone']);
+                return;
+            }
+            if (!closed) onEvent(line.split(' '));
+            next();
+        });
+        next();
+
+        return () => {
+            if (closed) return;
+            closed = true;
+            unhook();
+            proc.force_exit();
+        };
+    }
+
     _cleanupFloatingThumb() {
         if (this._thumbTimeoutId) {
             try { GLib.source_remove(this._thumbTimeoutId); } catch (_) {}
@@ -2241,6 +2334,8 @@ class MacScreenshotController {
                 dragging: false,
                 dropHandled: false,
             };
+            let closeClient = null;
+            thumbBtn.connect('destroy', () => closeClient?.());
 
             const dismiss = (instantly = false) => {
                 if (this._thumbTimeoutId) {
@@ -2253,6 +2348,7 @@ class MacScreenshotController {
                         try { thumbBtn.destroy(); } catch (_) {}
                         return;
                     }
+                    closeClient?.();
                     thumbBtn.reactive = false;
                     // on its own it leaves the same way it is thrown
                     thumbBtn.ease({
@@ -2412,6 +2508,7 @@ class MacScreenshotController {
             const throwAway = () => {
                 if (this._floatingThumb !== thumbBtn) return;
                 this._floatingThumb = null;
+                closeClient?.();
                 thumbBtn.reactive = false;
                 thumbBtn.remove_all_transitions();
                 const left = Math.max(0, away - thumbBtn.translation_x);
@@ -2441,37 +2538,27 @@ class MacScreenshotController {
                 if (settleId) GLib.source_remove(settleId);
                 settleId = 0;
             });
-            thumbBtn.connect('scroll-event', (_a, ev) => {
-                if (state.dragging || this._floatingThumb !== thumbBtn)
-                    return Clutter.EVENT_STOP;
-                if (ev.get_scroll_direction() !== Clutter.ScrollDirection.SMOOTH) {
-                    if (ev.get_scroll_direction() === Clutter.ScrollDirection.RIGHT) throwAway();
-                    return Clutter.EVENT_STOP;
+            const swipe = (step, now) => {
+                if (step === 0) return;
+                if (!swiping) {
+                    swiping = true;
+                    speed = 0;
+                    thumbBtn.remove_all_transitions();
+                    thumbBtn.opacity = 255;
+                    if (this._thumbTimeoutId) GLib.source_remove(this._thumbTimeoutId);
+                    this._thumbTimeoutId = 0;
+                } else {
+                    speed = speed * 0.6 + step / Math.max(1, now - lastAt) * 0.4;
                 }
-                const [dx] = ev.get_scroll_delta();
-                const now = ev.get_time();
-                // content follows the fingers with natural scrolling, and so must the card
-                const sign = natural ? -1 : 1;
-                const step = dx * sign * 10;
-                if (step !== 0) {
-                    if (!swiping) {
-                        swiping = true;
-                        speed = 0;
-                        thumbBtn.remove_all_transitions();
-                        thumbBtn.opacity = 255;
-                        if (this._thumbTimeoutId) GLib.source_remove(this._thumbTimeoutId);
-                        this._thumbTimeoutId = 0;
-                    } else {
-                        speed = speed * 0.6 + step / Math.max(1, now - lastAt) * 0.4;
-                    }
-                    const x = thumbBtn.translation_x + step;
-                    // to the left there is nowhere to go: it only gives a little
-                    thumbBtn.translation_x = x < 0 ? Math.max(-24, thumbBtn.translation_x + step * 0.25) : x;
-                    lastAt = now;
-                }
+                const x = thumbBtn.translation_x + step;
+                // to the left there is nowhere to go: it only gives a little
+                thumbBtn.translation_x = x < 0 ? Math.max(-24, thumbBtn.translation_x + step * 0.25) : x;
+                lastAt = now;
+            };
+            const settle = finished => {
                 if (settleId) GLib.source_remove(settleId);
                 settleId = 0;
-                if (ev.get_scroll_finish_flags?.() & Clutter.ScrollFinishFlags.HORIZONTAL || (dx === 0 && swiping)) {
+                if (finished) {
                     endSwipe();
                 } else if (swiping) {
                     settleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
@@ -2480,14 +2567,30 @@ class MacScreenshotController {
                         return GLib.SOURCE_REMOVE;
                     });
                 }
+            };
+            // content follows the fingers with natural scrolling, and so must the card
+            const sign = natural ? -1 : 1;
+            thumbBtn.connect('scroll-event', (_a, ev) => {
+                if (state.dragging || this._floatingThumb !== thumbBtn)
+                    return Clutter.EVENT_STOP;
+                if (ev.get_scroll_direction() !== Clutter.ScrollDirection.SMOOTH) {
+                    if (ev.get_scroll_direction() === Clutter.ScrollDirection.RIGHT) throwAway();
+                    return Clutter.EVENT_STOP;
+                }
+                const [dx] = ev.get_scroll_delta();
+                swipe(dx * sign * 10, ev.get_time());
+                settle(Boolean(ev.get_scroll_finish_flags?.() & Clutter.ScrollFinishFlags.HORIZONTAL) || (dx === 0 && swiping));
                 return Clutter.EVENT_STOP;
             });
 
-            thumbBtn.connect('enter-event', () => {
+            const hold = () => {
                 if (this._thumbTimeoutId) {
                     try { GLib.source_remove(this._thumbTimeoutId); } catch (_) {}
                     this._thumbTimeoutId = 0;
                 }
+            };
+            thumbBtn.connect('enter-event', () => {
+                hold();
                 return Clutter.EVENT_PROPAGATE;
             });
             thumbBtn.connect('leave-event', () => {
@@ -2496,9 +2599,7 @@ class MacScreenshotController {
                 return Clutter.EVENT_PROPAGATE;
             });
 
-            thumbBtn.connect('button-release-event', (_a, ev) => {
-                if (ev.get_button() !== 1 || state.dragging)
-                    return Clutter.EVENT_PROPAGATE;
+            const openPicture = () => {
                 this._copyFileToClipboard(filePath);
                 try {
                     Gio.app_info_launch_default_for_uri(
@@ -2507,7 +2608,65 @@ class MacScreenshotController {
                     );
                 } catch (_) {}
                 dismiss(false);
+            };
+            thumbBtn.connect('button-release-event', (_a, ev) => {
+                if (ev.get_button() !== 1 || state.dragging)
+                    return Clutter.EVENT_PROPAGATE;
+                openPicture();
                 return Clutter.EVENT_STOP;
+            });
+
+            const onClientEvent = ([what, ...rest]) => {
+                if (this._floatingThumb !== thumbBtn) return;
+                switch (what) {
+                case 'enter':
+                    hold();
+                    break;
+                case 'leave':
+                    if (!state.dragging && !swiping) scheduleHide();
+                    break;
+                case 'click':
+                    openPicture();
+                    break;
+                case 'scroll':
+                    if (state.dragging) break;
+                    if (rest[0] === 'wheel') {
+                        if (Number(rest[1]) > 0) throwAway();
+                    } else {
+                        swipe(Number(rest[1]) * sign, Number(rest[2]));
+                        settle(false);
+                    }
+                    break;
+                case 'scroll-end':
+                    settle(true);
+                    break;
+                case 'drag-begin':
+                    state.dragging = true;
+                    hold();
+                    thumbBtn.remove_all_transitions();
+                    thumbBtn.opacity = 0;
+                    break;
+                case 'drag-end': {
+                    state.dragging = false;
+                    const [px, py] = global.get_pointer();
+                    // the dock takes files by itself and the client never learns of it
+                    if (rest[0] === 'taken' || globalThis._macDockStacksOver?.(px, py))
+                        dismiss(true);
+                    else
+                        restorePreviewCard();
+                    break;
+                }
+                case 'gone':
+                    // it died: back to what the shell can do alone
+                    state.dragging = false;
+                    thumbBtn.reactive = true;
+                    restorePreviewCard();
+                    break;
+                }
+            };
+            closeClient = this._launchThumbClient(filePath, posX, posY, cardW, cardH, dark, onClientEvent, () => {
+                if (this._floatingThumb === thumbBtn && !state.dragging)
+                    thumbBtn.reactive = false;
             });
 
             thumbBtn.ease({

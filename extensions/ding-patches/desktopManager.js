@@ -24,6 +24,7 @@ const Gdk = imports.gi.Gdk;
 const Gio = imports.gi.Gio;
 const GioUnix = imports.gi.GioUnix;
 const ByteArray = imports.byteArray;
+const System = imports.system;
 
 const FileItem = imports.fileItem;
 const stackItem = imports.stackItem;
@@ -736,6 +737,21 @@ var DesktopManager = class {
             this.dragHotspotY = 0;
             return GLib.SOURCE_REMOVE;
         });
+        this._releaseDragContext();
+    }
+
+    // GTK 3 drops the data of the *current* drag when the context of a finished one is
+    // freed, and the collector may free it in the middle of the next drag: the target
+    // application then gets nothing. So it is freed here, while nothing is being dragged.
+    _releaseDragContext() {
+        for (const delay of [60, 700]) {
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                if (!this._draggedItems) {
+                    System.gc();
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        }
     }
 
     onDragDataReceived(context, xDestination, yDestination, selection, info, forceLocal, forceCopy) {
@@ -833,8 +849,22 @@ var DesktopManager = class {
         DesktopIconsUtil.writeTextFileToDesktop(body, filename, dropCoordinates);
     }
 
+    /**
+     * The files gathered under a stack, or null when the item is not one
+     *
+     * @param {object} item an icon of the desktop
+     */
+    getStackFiles(item) {
+        if (!item || !item.isStackMarker || !this._allFileList) {
+            return null;
+        }
+        return this._allFileList.filter(f => !f.isSpecial && !f.isDirectory && !f._isValidDesktopFile &&
+            (f.attributeContentType === item.attributeContentType));
+    }
+
     fillDragDataGet(info) {
-        let fileList = this.getCurrentSelection(false);
+        const stack = this.getStackFiles(this.dragItem);
+        let fileList = stack ?? this.getCurrentSelection(false);
         if (fileList == null) {
             return null;
         }
@@ -855,7 +885,7 @@ var DesktopManager = class {
         let data = '';
         for (let fileItem of fileList) {
             data += fileItem.uri;
-            if (info === Enums.DndTargetInfo.GNOME_ICON_LIST) {
+            if (!stack && info === Enums.DndTargetInfo.GNOME_ICON_LIST) {
                 let coordinates = fileItem.getCoordinates();
                 if (coordinates != null) {
                     data += `\r${coordinates[0]}:${coordinates[1]}:${coordinates[2] - coordinates[0] + 1}:${coordinates[3] - coordinates[1] + 1}`;
