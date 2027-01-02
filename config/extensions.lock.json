@@ -496,7 +496,7 @@
         "50",
         "51"
       ],
-      "sha256": "9d7c5c7a8e9545dc7794343802f849555475b07107f2e2c3e9561669befb75e1",
+      "sha256": "b7b50fa02cb07fa7be6de3f38e537a466af142008c582cdf5545c2aea03f9638",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -505,17 +505,17 @@
       "has_custom_patches": true,
       "patch_description": "Extended paint volume & parent queue_redraw during mesh deform to prevent clipping at dock/background window boundaries",
       "last_verified": "2026-11-14",
-      "pinned_sha256": "9d7c5c7a8e9545dc7794343802f849555475b07107f2e2c3e9561669befb75e1",
-      "dir_hash": "9d7c5c7a8e9545dc7794343802f849555475b07107f2e2c3e9561669befb75e1",
-      "hash": "9d7c5c7a8e9545dc7794343802f849555475b07107f2e2c3e9561669befb75e1",
+      "pinned_sha256": "b7b50fa02cb07fa7be6de3f38e537a466af142008c582cdf5545c2aea03f9638",
+      "dir_hash": "b7b50fa02cb07fa7be6de3f38e537a466af142008c582cdf5545c2aea03f9638",
+      "hash": "b7b50fa02cb07fa7be6de3f38e537a466af142008c582cdf5545c2aea03f9638",
       "files": {
         "LICENSE": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b",
-        "extension.js": "31c73dfe0dc6ee7c53e528ffce482ab486a2bf2236151263754da99e1dd0a339",
+        "extension.js": "1c74705c3efe1f0c9531657044240b374eadee5721e5e1243543595efaba0a6b",
         "metadata.json": "f274b335799de4a1b29cdeb008518aac29451199cd27fc146e0b6d96dd879555",
-        "prefs.js": "dcd43ab6d6ca4b4269c2342b9b4495210c3afb78417988d9783bbc02907cc4e5",
-        "settings_data.js": "62c362570cad356d72f20b228712cb08a08d9cdef36346f259bd7466b6d5c08b",
-        "schemas/gschemas.compiled": "ec188dc6024f2dcce1f3bf038c10fcc153cd1316706be4cbeae73c06c8bdf4c5",
-        "schemas/org.gnome.shell.extensions.com.github.hermes83.compiz-alike-magic-lamp-effect.gschema.xml": "10cd29fbc861a371a9293da0c4e98327240ed1fa11230271da2d158ce1b8a759"
+        "prefs.js": "a64ca696d7f2fb2b10dec643ce44bc26fc74e011b3f963260222aaceeb351272",
+        "settings_data.js": "05b1a86f2b9ff64ecd2f8e37222cdd818f0bab459f5e2efd0b871a6257ffbd45",
+        "schemas/gschemas.compiled": "908d8ea12a9145c1736a2f1aa2982e072e69417398504b4b157a650a1a03f721",
+        "schemas/org.gnome.shell.extensions.com.github.hermes83.compiz-alike-magic-lamp-effect.gschema.xml": "e18a6abf0e7b5f31282267fa7b43e9e58d6b4939a4cdf01ab39902c90032b1a8"
       }
     },
     "cupertino-dock-lite@rinzler69-wastaken.github.com": {
@@ -852,7 +852,7 @@
         "50",
         "51"
       ],
-      "sha256": "d538e6d3837c4a57a74c358f6e223d0c681efee64abd0817bf52730d6a8123e3",
+      "sha256": "4a092bc2329b40eb9d0923b84420cd0bb4e33dcf8bac2faf0244c7c176204b1c",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -865,11 +865,11 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Control Center submenus (Wi-Fi, Bluetooth, Sound, Power Mode, Display) backed by hardware-accelerated BackdropGlass liquid glass shader with transparent background and no dark border; macW1Y Screen Recording and Screen Sharing menubar indicator (circular disc with square cutout) with live timer, details card, and stop controls; macW1Y Tahoe/Sequoia OSD segmented slider UI in Control Center for Volume and Brightness; TahoeSlider dragging repaint fix for volume/brightness; macW1Y horizontal Cairo battery indicator; fullscreen drag-to-top menubar reveal with 100% solid dark background and window shrink; authentic unfullscreen window shrink animation and menubar slide-down with solid dark dimming backdrop; fullscreen window controls on revealed panel and LMB headerbar/tabbar unfullscreen drag; authentic 22px OSD and CC slider rounded rectangle corner radius",
       "last_verified": "2026-12-22",
-      "pinned_sha256": "d538e6d3837c4a57a74c358f6e223d0c681efee64abd0817bf52730d6a8123e3",
+      "pinned_sha256": "4a092bc2329b40eb9d0923b84420cd0bb4e33dcf8bac2faf0244c7c176204b1c",
       "expected_hash": "d7d391f17d291fe98b899ee1af85d1bb9c11017ff2e7be5f6b5ab4a555211bcf",
-      "dir_hash": "d538e6d3837c4a57a74c358f6e223d0c681efee64abd0817bf52730d6a8123e3",
+      "dir_hash": "4a092bc2329b40eb9d0923b84420cd0bb4e33dcf8bac2faf0244c7c176204b1c",
       "integrity": "ec7c44ad7fa2c4fd48b21576722dd4c6bee2391fa0884ec33a6288af17545501",
-      "hash": "d538e6d3837c4a57a74c358f6e223d0c681efee64abd0817bf52730d6a8123e3",
+      "hash": "4a092bc2329b40eb9d0923b84420cd0bb4e33dcf8bac2faf0244c7c176204b1c",
       "files": {
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
         "extension.js": "5c30574b1d637f3fe03c4bb2eebc175cef285ed6732fb96a0a4466cafe7ece39",
@@ -1115,7 +1115,7 @@
         "apps/quickSettingsDnDRemoval.js": "291e07baa4b5ab43cdbabaeb70e82a6cd72926cf8825464955eef6c71e57af66",
         "apps/quickSettingsMedia.js": "9b69924653ebe4702727df9306874a12af4810b4de0d3c65566dd7dfa79e75ad",
         "apps/quickSettingsNotifications.js": "d361838f1db419484c1d57ead1d8540a2654e9359838a2e72b13bb2b52accdf3",
-        "apps/reduceWindowAnimations.js": "47a4b7ac7049f24ddc56962a2544fd998182f48d1276eb630e7ed8ee0513bbb5",
+        "apps/reduceWindowAnimations.js": "f266a2b8930d4b00b1d1672e93170962b98a941029eb36a4c2dcb1a840e5d126",
         "apps/skipOverviewOnLogin.js": "0228950cff1201bb65aee81ccf4c518bd0b8c3c0a0670967ce7aa88f50e0ed40",
         "apps/stressProfiler.js": "2d1f06efd0d13c47667363c85daa443b2625418251a20e5249571ed705c08d75",
         "apps/tahoeApps.js": "1e7d1982e1647d11c6273e2fe0844fe0a204d32a2a88d7d7f34f80ad0bf987e9",
