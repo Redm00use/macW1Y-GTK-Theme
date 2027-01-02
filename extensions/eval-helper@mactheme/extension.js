@@ -281,6 +281,9 @@ class OverviewWallpaperManager {
     }
 }
 
+// On recordings of macOS a menu is there in one frame and fades out in place
+const MENU_CLOSE_MS = 200;
+
 class MacMenuHoverGlide {
     constructor(menu) {
         this._menu = menu;
@@ -297,7 +300,6 @@ class MacMenuHoverGlide {
         if (!this._menuOpenSignalId) {
             this._menuOpenSignalId = this._menu.connectObject('open-state-changed', (_m, open) => {
                 if (open) {
-                    this._animateMenuOpen();
                     this._ensurePill();
                     this._updateItems();
                     const activeChild = this._findActiveChild();
@@ -305,7 +307,6 @@ class MacMenuHoverGlide {
                         this._glideTo(activeChild);
                     }
                 } else {
-                    this._animateMenuClose();
                     this._hidePill(true);
                 }
             }, this);
@@ -344,70 +345,6 @@ class MacMenuHoverGlide {
         }
         const src = this._menu?.sourceActor;
         return !!(src && Main.panel?.contains?.(src));
-    }
-
-    _animateMenuOpen() {
-        const box = this._menu?.box;
-        if (!box || !box.ease) return;
-        try {
-            box.remove_all_transitions();
-            if (this._isMenubarMenu()) {
-                box.set_pivot_point(0.5, 0.0);
-                box.opacity = 0;
-                box.translation_y = -6;
-                box.scale_x = 0.98;
-                box.scale_y = 0.72;
-                box.ease({
-                    opacity: 255,
-                    translation_y: 0,
-                    scale_x: 1.0,
-                    scale_y: 1.0,
-                    duration: 165,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-            } else {
-                box.set_pivot_point(0.5, 0.5);
-                box.opacity = 0;
-                box.translation_y = 0;
-                box.scale_x = 0.92;
-                box.scale_y = 0.92;
-                box.ease({
-                    opacity: 255,
-                    scale_x: 1.0,
-                    scale_y: 1.0,
-                    duration: 170,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-            }
-        } catch (_) {}
-    }
-
-    _animateMenuClose() {
-        const box = this._menu?.box;
-        if (!box || !box.ease) return;
-        try {
-            box.remove_all_transitions();
-            if (this._isMenubarMenu()) {
-                box.set_pivot_point(0.5, 0.0);
-                box.ease({
-                    opacity: 0,
-                    translation_y: -8,
-                    scale_x: 0.985,
-                    scale_y: 0.92,
-                    duration: 120,
-                    mode: Clutter.AnimationMode.EASE_IN_QUAD,
-                });
-            } else {
-                box.set_pivot_point(0.5, 0.5);
-                box.ease({
-                    opacity: 0,
-                    scale_x: 0.94,
-                    scale_y: 0.94,
-                    duration: 120,
-                    mode: Clutter.AnimationMode.EASE_IN_QUAD,
-                });
-            }
-        } catch (_) {}
     }
 
     _scheduleMenuResize() {
@@ -5777,7 +5714,7 @@ void main() {
                     }
 
 
-                    this._closeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+                    this._closeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
                         this._closeTimeoutId = 0;
                         finalizeClose();
                         return GLib.SOURCE_REMOVE;
@@ -5796,8 +5733,8 @@ void main() {
                             bg.remove_all_transitions();
                             bg.ease({
                                 opacity: 0,
-                                duration: 70,
-                                mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                                duration: MENU_CLOSE_MS,
+                                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                                 onComplete: () => {
                                     bg._isClosingAnimation = false;
                                     bg.hide();
@@ -5814,8 +5751,8 @@ void main() {
 
                     this.ease({
                         opacity: 0,
-                        duration: 70,
-                        mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                        duration: MENU_CLOSE_MS,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                         onComplete: finalizeClose
                     });
                 };

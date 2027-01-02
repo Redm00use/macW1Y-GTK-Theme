@@ -38,6 +38,7 @@ import { applyGradientBlurFade } from './gradientBlurFade.js?v=gbf_v3';
 import {getPanelInk, watchInk} from './tahoeInk.js';
 import {closeAllCenters} from './centerManager.js';
 import {dismissible} from './dismiss.js';
+import {springTo, SLIDE_IN, SLIDE_OUT} from './tahoeSpring.js';
 import {
     buildNotificationCard,
 } from './tahoeNotificationCard.js?v=notif_v16';
@@ -220,10 +221,8 @@ const TOAST_Y_PAD = 12;
 const TOAST_ICON = 36;
 const TOAST_SPACING = 10;
 const TOAST_MAX = 4;
-const TOAST_ANIM_MS = 770;
 const TOAST_TIMEOUT_MS = 6000;
 const TOAST_TIMEOUT_CRITICAL_MS = 10000;
-const TOAST_GONE_MS = 790;
 const TOAST_PILL_CORNER = 40;
 
 let _ = (m) => m;
@@ -431,18 +430,15 @@ function _makeMacCard(item, onCloseCb, width = NC_W - 40) {
             const card = data.banner;
             card.remove_all_transitions();
 
-            card.ease({
+            springTo(card, {
                 translation_x: 480,
-                opacity: 0,
-                duration: 220,
-                mode: Clutter.AnimationMode.EASE_IN_CUBIC,
                 onComplete: () => {
                     try { item.n.destroy(2); } catch (_) {}
                     try { card.destroy(); } catch (_) {}
                     if (onCloseCb) onCloseCb();
                     _rebuild();
                 },
-            });
+            }, SLIDE_OUT);
         },
         onClick: () => {
             try { _activate(item); } catch (_) {}
@@ -463,12 +459,9 @@ function _clearAll() {
 
     kids.forEach((card, i) => {
         card.remove_all_transitions();
-        card.ease({
+        springTo(card, {
             translation_x: 480,
-            opacity: 0,
             delay: i * 35,
-            duration: 220,
-            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
                 try { card.destroy(); } catch (_) {}
                 remaining--;
@@ -493,7 +486,7 @@ function _clearAll() {
                     }
                 }
             },
-        });
+        }, SLIDE_OUT);
     });
 }
 
@@ -589,6 +582,8 @@ function _ensureToastBox() {
         _toastBox.set_position(
             monitor.x + monitor.width - TOAST_W - TOAST_X_PAD,
             monitor.y + panelH + TOAST_Y_PAD);
+        // A banner travels opaque: it must not cross a monitor standing to the right
+        _toastBox.set_clip(-60, -60, TOAST_W + 60 + TOAST_X_PAD, monitor.height);
         _toastBox.set_name('tahoe-toast-area');
         Main.layoutManager.uiGroup.add_child(_toastBox);
         return true;
@@ -1130,18 +1125,15 @@ function _dismissToast(slot) {
     _toastLifeStop(slot);
     try {
         slot.remove_all_transitions();
-        slot.ease({
+        springTo(slot, {
             translation_x: TOAST_W + 30,
-            opacity: 0,
-            duration: 250,
-            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
                 if (!slot._merging) {
                     _toastClearTimers(slot);
                     _destroyToastSlot(slot, false);
                 }
             },
-        });
+        }, SLIDE_OUT);
     } catch (_) {
         _destroyToastSlot(slot, false);
     }
@@ -1162,11 +1154,7 @@ function _destroyToastSlot(slot, glide = true) {
             for (const b of below) {
                 try {
                     b.translation_y = h + TOAST_SPACING;
-                    b.ease({
-                        translation_y: 0,
-                        duration: TOAST_ANIM_MS,
-                        mode: Clutter.AnimationMode.EASE_OUT_QUINT,
-                    });
+                    springTo(b, {translation_y: 0}, SLIDE_IN);
                 } catch (_) {}
             }
         }
@@ -1238,18 +1226,15 @@ function _showToast(item) {
 
     try {
         slot.translation_x = TOAST_W + 30;
-        slot.opacity = 0;
+        slot.opacity = 255;
         slot._content.opacity = 255;
         slot.remove_all_transitions();
-        slot.ease({
+        springTo(slot, {
             translation_x: 0,
-            opacity: 255,
-            duration: 280,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 slot._entered = true;
             },
-        });
+        }, SLIDE_IN);
     } catch (_) {
         try {
             slot.translation_x = 0;
@@ -3102,6 +3087,7 @@ function _buildPanel(merges = null) {
         reactive: true,
         x: monitor.x, y: monitor.y,
         width: monitor.width, height: monitor.height,
+        clip_to_allocation: true,
     });
     overlay._tahoeNCOverlay = true;
     overlay.connect('button-press-event', (actor, event) => {
@@ -3443,31 +3429,23 @@ function _buildPanel(merges = null) {
     try {
         box.set_pivot_point(1.0, 0.0);
         box.translation_x = 480;
-        box.opacity = 0;
+        box.opacity = 255;
         panelBg.set_pivot_point(1.0, 0.0);
         panelBg.translation_x = 480;
-        panelBg.opacity = 0;
+        panelBg.opacity = 255;
         for (const s of p.stacks) {
             s.bgActor.opacity = 0;
             s.bgActor.visible = false;
             s.bgActor.translation_x = 0;
             s.bgActor.translation_y = 0;
         }
-        box.ease({
+        springTo(box, {
             translation_x: 0,
-            opacity: 255,
-            duration: 300,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 try { _ncSettle(p); } catch (_) {}
             },
-        });
-        panelBg.ease({
-            translation_x: 0,
-            opacity: 255,
-            duration: 300,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
+        }, SLIDE_IN);
+        springTo(panelBg, {translation_x: 0}, SLIDE_IN);
     } catch (_) {
         try {
             box.translation_x = 0;
@@ -3699,33 +3677,20 @@ export function closeNC(immediate = false) {
                     if (!bg || (typeof bg.is_finalized === 'function' && bg.is_finalized()))
                         continue;
                     bg.remove_all_transitions();
-                    bg.ease({
-                        translation_x: slideOffset,
-                        opacity: 0,
-                        duration: 180,
-                        mode: Clutter.AnimationMode.EASE_IN_CUBIC,
-                    });
+                    springTo(bg, {translation_x: slideOffset}, SLIDE_OUT);
                 } catch (_) {}
             }
         } catch (_) {}
         try {
-            p.panelBg.ease({
-                translation_x: slideOffset,
-                opacity: 0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_IN_CUBIC,
-            });
+            springTo(p.panelBg, {translation_x: slideOffset}, SLIDE_OUT);
         } catch (_) {}
         try {
-            p.box.ease({
+            springTo(p.box, {
                 translation_x: slideOffset,
-                opacity: 0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_IN_CUBIC,
                 onComplete: () => {
                     _destroyNC(p);
                 },
-            });
+            }, SLIDE_OUT);
         } catch (_) {
             _destroyNC(p);
         }
