@@ -95,4 +95,4 @@ Run `./install.sh` and select **Uninstall** in the installer menu.
 - **AirPods:** Optional menu from [AirPods Native](https://github.com/Redm00use/airpods-native) (AGPLv3), GNOME 51; enabled when its services are installed.
 - **Author:** Vitaliy ([w1nyear](https://github.com/w1nyear))
 - **License:** GNU General Public License v3.0 (GPLv3).
-- **Version:** 0.12
+- **Version:** 0.13

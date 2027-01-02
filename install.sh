@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  macW1Y Transformation Modpack (macW1Y Release)
-#  Installer & Maintenance System - Version 0.12
+#  Installer & Maintenance System - Version 0.13
 # ==============================================================================
 
 set -e
@@ -54,7 +54,7 @@ get_project_version() {
             fi
         fi
     done
-    echo "0.12"
+    echo "0.13"
 }
 NEW_VERSION="$(get_project_version)"
 
@@ -324,7 +324,7 @@ fi
 
 source "$SCRIPT_DIR/dependencies/boot-tools.sh"
 
-# Default component selection: preserve full macW1Y v0.12 installation flow by default,
+# Default component selection: preserve full macW1Y v0.13 installation flow by default,
 # while allowing modular --only-components / --no-* / --with-* overrides and --dry-run planning.
 OPT_GTK="true"
 OPT_EXTENSIONS="true"
@@ -4416,7 +4416,7 @@ get_debug_installed_version() {
     elif [ -f "$TARGET_HOME/.local/share/macW1Y/debug.version" ]; then
         cat "$TARGET_HOME/.local/share/macW1Y/debug.version" 2>/dev/null | tr -d 'v \n\r'
     elif [ -x "/usr/local/bin/macW1Y" ] || [ -x "/usr/bin/macW1Y" ]; then
-        echo "${NEW_VERSION:-0.12}"
+        echo "${NEW_VERSION:-0.13}"
     fi
 }
 
