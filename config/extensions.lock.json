@@ -220,7 +220,7 @@
         "50",
         "51"
       ],
-      "sha256": "5c3c9d35cbe6ace89e0ffe36e7803d3938e37cad710c9fa0aefdb15a959d10af",
+      "sha256": "7766e666235c8e7ee6610a6d601c82b16dcfdd468185801c965c021627624f60",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -232,9 +232,9 @@
       "has_custom_patches": true,
       "patch_description": "Full frosted blur on net.nokyan.Resources, removal of 345px clip, custom pipeline; macW1Y horizontal Cairo battery indicator",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "5c3c9d35cbe6ace89e0ffe36e7803d3938e37cad710c9fa0aefdb15a959d10af",
-      "dir_hash": "5c3c9d35cbe6ace89e0ffe36e7803d3938e37cad710c9fa0aefdb15a959d10af",
-      "hash": "5c3c9d35cbe6ace89e0ffe36e7803d3938e37cad710c9fa0aefdb15a959d10af",
+      "pinned_sha256": "7766e666235c8e7ee6610a6d601c82b16dcfdd468185801c965c021627624f60",
+      "dir_hash": "7766e666235c8e7ee6610a6d601c82b16dcfdd468185801c965c021627624f60",
+      "hash": "7766e666235c8e7ee6610a6d601c82b16dcfdd468185801c965c021627624f60",
       "files": {
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
         "extension.js": "f08dda30e392c27cf892d4568d99285c0ca7c229f1a02753906615eb3d0de938",
@@ -338,8 +338,8 @@
         "components/mac_feathered_backdrop_blur.js": "ef9f1f31ebb075d6f82c31ebf2471e162a931b177ae99544eba75950470859a0",
         "components/mac_i18n.js": "547e8bf3a692cdd331ab796a114a2532a923c5462fb6c5a72c2ebd16df5d51c7",
         "components/mac_input_switcher_v11.js": "3430bcbd9548039e3d7a766ce3f47cd07ec3d7d156bb63344bce5b613d88b257",
-        "components/mac_menus_shared_v5.js": "0ef4e931c36bed0234630b6ab1632c38df123f28d796b2ce603c4c5cabaf9489",
-        "components/menubar_v29.js": "be680aa6700f872ed5a80c32228278b02b41a1aba89fdf68b89a8ae87ca5d168",
+        "components/mac_menus_shared_v5.js": "1db0f2a3ddebdff1a106102a5615f36b65aa85da96f7109164631663ffdc80a8",
+        "components/menubar_v29.js": "00e3bbe225a23905ed536cd2cd32905df6a6959f5fcbf902e4c183c8a03781b7",
         "components/notifications_v4.js": "6fd3cbe4bf615836fed37fdc08d2d484ac7adc27fc0ffc365105e440ada0a3ea",
         "components/overview.js": "fdea1d7a4e4c2039b322cf5c8cbac060ed003982abaf6547dda37b5c8b5a6a36",
         "components/panel.js": "1a4e7de534c4374ebcfdb591647365b51ec024403072e1bea4647a9e0ae93155",

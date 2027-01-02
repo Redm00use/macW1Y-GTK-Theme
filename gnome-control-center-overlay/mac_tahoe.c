@@ -237,9 +237,9 @@ static void tahoe_init_css(void) {
         C "list.boxed-list > row image.lowres-icon, " C "list.boxed-list > row image.icon-dropshadow, " C "list.boxed-list > row image.normal-icons {"
         "  -gtk-icon-size: 26px; min-width: 26px; min-height: 26px; }\n"
         /* switch: 36x16 with a wide knob */
-        C "switch { min-width: 36px; min-height: 16px; padding: 0; border-radius: 9999px; border: none; background-color: alpha(@window_fg_color, 0.17); }\n"
+        C "switch { min-width: 36px; min-height: 16px; padding: 0; border-radius: 9999px; border: none; background-color: alpha(@window_fg_color, 0.10); }\n"
         C "switch:checked { background-color: @accent_bg_color; }\n"
-        C "switch > slider { min-width: 21px; min-height: 13px; margin: 1.5px -4.5px 1.5px 1.5px; padding: 0; border: none; border-radius: 9999px; background-color: #ffffff; transition: margin 200ms ease, background-color 200ms ease; box-shadow: 0 0.5px 1.5px rgba(0,0,0,0.25); }\n"
+        C "switch > slider { min-width: 21px; min-height: 13px; margin: 1.5px -4.5px 1.5px 1.5px; padding: 0; border: none; border-radius: 9999px; background-color: #ffffff; transition: margin 400ms cubic-bezier(0.3,1.25,0.5,1), background-color 200ms ease; box-shadow: 0 1px 7px rgba(0,0,0,0.10); }\n"
         C "switch:checked > slider { margin: 1.5px 1.5px 1.5px -4.5px; }\n"
         C "switch > image { min-width: 0; min-height: 0; -gtk-icon-size: 0px; padding: 0; margin: 0; }\n"
         /* popup button: the value and a small capsule with two chevrons */
